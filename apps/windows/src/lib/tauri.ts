@@ -95,3 +95,22 @@ export interface SyncStats {
 export async function syncFolder(peerAddress: string): Promise<SyncStats> {
   return await invoke("sync_folder", { peerAddress });
 }
+
+export interface ActiveTransferMeta {
+  transfer_id: string;
+  destination: string;
+  source_device_id: string;
+  expected_size: number;
+  current_size: number;
+  sha256?: string;
+  created_at: number;
+  updated_at: number;
+}
+
+export async function getActiveTransfers(): Promise<ActiveTransferMeta[]> {
+  return await invoke("get_active_transfers");
+}
+
+export async function cancelTransfer(transferId: string): Promise<void> {
+  return await invoke("cancel_transfer", { transferId });
+}

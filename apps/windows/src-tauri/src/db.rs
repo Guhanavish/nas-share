@@ -22,13 +22,22 @@ pub struct SharedFolder {
     pub enabled: bool,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SyncRecord {
+    pub path: String,
+    pub last_sha256: String,
+    pub last_synced_at: i64,
+    pub is_tombstone: bool,
+}
+
 #[derive(Clone)]
 pub struct Database {
     conn: Arc<Mutex<Connection>>,
 }
 
 impl Database {
-    pub fn init() -> Result<Self, String> {        let app_dir = dirs::data_dir()
+    pub fn init() -> Result<Self, String> {
+        let app_dir = dirs::data_dir()
             .ok_or_else(|| "Cannot find data directory".to_string())?
             .join("nas-share");
         fs::create_dir_all(&app_dir).map_err(|e| e.to_string())?;
@@ -58,6 +67,13 @@ impl Database {
             CREATE TABLE IF NOT EXISTS settings (
                 key TEXT PRIMARY KEY,
                 value TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS sync_history (
+                path TEXT PRIMARY KEY,
+                last_sha256 TEXT NOT NULL,
+                last_synced_at INTEGER NOT NULL,
+                is_tombstone INTEGER NOT NULL DEFAULT 0
             );
             "#,
         )
@@ -108,6 +124,13 @@ impl Database {
                 key TEXT PRIMARY KEY,
                 value TEXT NOT NULL
             );
+
+            CREATE TABLE IF NOT EXISTS sync_history (
+                path TEXT PRIMARY KEY,
+                last_sha256 TEXT NOT NULL,
+                last_synced_at INTEGER NOT NULL,
+                is_tombstone INTEGER NOT NULL DEFAULT 0
+            );
             "#,
         )
         .map_err(|e| e.to_string())?;
@@ -150,10 +173,8 @@ impl Database {
             .map_err(|e| e.to_string())?;
 
         let mut list = Vec::new();
-        for r in rows {
-            if let Ok(dev) = r {
-                list.push(dev);
-            }
+        for dev in rows.flatten() {
+            list.push(dev);
         }
         Ok(list)
     }
@@ -185,6 +206,43 @@ impl Database {
         Ok(())
     }
 
+    pub fn get_trusted_device(&self, device_id: &str) -> Result<Option<TrustedDevice>, String> {
+        let conn = self.conn.lock().map_err(|e| e.to_string())?;
+        let mut stmt = conn
+            .prepare("SELECT device_id, device_name, pubkey, pinned_at, last_seen, is_revoked FROM trusted_devices WHERE device_id = ?1")
+            .map_err(|e| e.to_string())?;
+
+        let mut rows = stmt
+            .query_map(params![device_id], |row| {
+                Ok(TrustedDevice {
+                    device_id: row.get(0)?,
+                    device_name: row.get(1)?,
+                    pubkey: row.get(2)?,
+                    pinned_at: row.get(3)?,
+                    last_seen: row.get(4)?,
+                    is_revoked: row.get::<_, i32>(5)? != 0,
+                })
+            })
+            .map_err(|e| e.to_string())?;
+
+        if let Some(res) = rows.next() {
+            let dev = res.map_err(|e| e.to_string())?;
+            Ok(Some(dev))
+        } else {
+            Ok(None)
+        }
+    }
+
+    pub fn update_last_seen(&self, device_id: &str, last_seen: i64) -> Result<(), String> {
+        let conn = self.conn.lock().map_err(|e| e.to_string())?;
+        conn.execute(
+            "UPDATE trusted_devices SET last_seen = ?1 WHERE device_id = ?2",
+            params![last_seen, device_id],
+        )
+        .map_err(|e| e.to_string())?;
+        Ok(())
+    }
+
     pub fn get_shared_folders(&self) -> Result<Vec<SharedFolder>, String> {
         let conn = self.conn.lock().map_err(|e| e.to_string())?;
         let mut stmt = conn
@@ -204,10 +262,8 @@ impl Database {
             .map_err(|e| e.to_string())?;
 
         let mut list = Vec::new();
-        for r in rows {
-            if let Ok(f) = r {
-                list.push(f);
-            }
+        for f in rows.flatten() {
+            list.push(f);
         }
         Ok(list)
     }
@@ -234,6 +290,52 @@ impl Database {
         conn.execute(
             "UPDATE shared_folders SET enabled = ?1 WHERE id = ?2",
             params![if enabled { 1 } else { 0 }, id],
+        )
+        .map_err(|e| e.to_string())?;
+        Ok(())
+    }
+
+    pub fn get_all_sync_records(
+        &self,
+    ) -> Result<std::collections::HashMap<String, SyncRecord>, String> {
+        let conn = self.conn.lock().map_err(|e| e.to_string())?;
+        let mut stmt = conn
+            .prepare("SELECT path, last_sha256, last_synced_at, is_tombstone FROM sync_history")
+            .map_err(|e| e.to_string())?;
+
+        let rows = stmt
+            .query_map([], |row| {
+                Ok(SyncRecord {
+                    path: row.get(0)?,
+                    last_sha256: row.get(1)?,
+                    last_synced_at: row.get(2)?,
+                    is_tombstone: row.get::<_, i32>(3)? != 0,
+                })
+            })
+            .map_err(|e| e.to_string())?;
+
+        let mut map = std::collections::HashMap::new();
+        for r in rows.flatten() {
+            map.insert(r.path.clone(), r);
+        }
+        Ok(map)
+    }
+
+    pub fn save_sync_record(&self, record: &SyncRecord) -> Result<(), String> {
+        let conn = self.conn.lock().map_err(|e| e.to_string())?;
+        conn.execute(
+            "INSERT OR REPLACE INTO sync_history (path, last_sha256, last_synced_at, is_tombstone) VALUES (?1, ?2, ?3, ?4)",
+            params![record.path, record.last_sha256, record.last_synced_at, if record.is_tombstone { 1 } else { 0 }],
+        )
+        .map_err(|e| e.to_string())?;
+        Ok(())
+    }
+
+    pub fn mark_tombstone(&self, path: &str, now: i64) -> Result<(), String> {
+        let conn = self.conn.lock().map_err(|e| e.to_string())?;
+        conn.execute(
+            "INSERT OR REPLACE INTO sync_history (path, last_sha256, last_synced_at, is_tombstone) VALUES (?1, '', ?2, 1)",
+            params![path, now],
         )
         .map_err(|e| e.to_string())?;
         Ok(())

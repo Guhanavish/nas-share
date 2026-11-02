@@ -4,6 +4,8 @@ import android.content.Context
 import android.util.Log
 import com.nas.app.NasApplication
 import com.nas.app.data.SharedFolderEntity
+import com.nas.app.data.SyncHistoryEntity
+import com.nas.app.security.PathSecurity
 import com.nas.app.protocol.FileProtoClient
 import com.nas.protocol.SyncManifestEntry
 import kotlinx.coroutines.Dispatchers
@@ -56,6 +58,9 @@ class SyncEngine(private val context: Context) {
                 return@withContext SyncResult(error = "Failed to fetch remote manifest: ${e.message}")
             }
             val remoteManifest = remoteEntries.associateBy { it.path }
+            val historyList = db.syncHistoryDao().getAll()
+            val history = historyList.associateBy { it.path }
+            val now = System.currentTimeMillis()
 
             val allPaths = (localManifest.keys + remoteManifest.keys).toList()
             val totalSteps = allPaths.size.coerceAtLeast(1)
@@ -66,9 +71,15 @@ class SyncEngine(private val context: Context) {
                 val progressVal = 0.25f + 0.7f * (currentStep.toFloat() / totalSteps.toFloat())
                 val local = localManifest[path]
                 val remote = remoteManifest[path]
+                val hist = history[path]
 
                 if (local == null && remote != null) {
-                    // Case 1: Remote only -> Download
+                    // Case 1: Remote only
+                    if (hist != null && (hist.isTombstone || hist.lastSha256.equals(remote.sha256, ignoreCase = true))) {
+                        // Deleted locally -> Do not resurrect
+                        continue
+                    }
+
                     onProgress("Downloading ${remote.path}...", progressVal)
                     val targetFile = resolveLocalDestination(path, sharedFolders)
                     if (targetFile != null) {
@@ -76,17 +87,44 @@ class SyncEngine(private val context: Context) {
                             client.downloadFile(peerAddress, remote.path, targetFile)
                             downloaded++
                             totalBytes += remote.size
+                            db.syncHistoryDao().upsert(
+                                SyncHistoryEntity(
+                                    path = path,
+                                    lastSha256 = remote.sha256,
+                                    lastSyncedAt = now,
+                                    isTombstone = false
+                                )
+                            )
                         } catch (e: Exception) {
                             Log.e("SyncEngine", "Download failed for ${remote.path}", e)
                         }
+                    } else {
+                        Log.w("SyncEngine", "Skipping download for ${remote.path} (folder is read-only)")
                     }
                 } else if (local != null && remote == null) {
-                    // Case 2: Local only -> Upload
+                    // Case 2: Local only
+                    if (hist != null && !hist.isTombstone && hist.lastSha256.equals(local.sha256, ignoreCase = true)) {
+                        // Deleted on remote -> Propagate deletion locally
+                        if (local.isWritable) {
+                            local.file.delete()
+                            db.syncHistoryDao().markTombstone(path, now)
+                        }
+                        continue
+                    }
+
                     onProgress("Uploading ${local.relPath}...", progressVal)
                     try {
                         client.uploadFile(peerAddress, local.file, local.relPath)
                         uploaded++
                         totalBytes += local.file.length()
+                        db.syncHistoryDao().upsert(
+                            SyncHistoryEntity(
+                                path = path,
+                                lastSha256 = local.sha256,
+                                lastSyncedAt = now,
+                                isTombstone = false
+                            )
+                        )
                     } catch (e: Exception) {
                         Log.e("SyncEngine", "Upload failed for ${local.relPath}", e)
                     }
@@ -94,30 +132,80 @@ class SyncEngine(private val context: Context) {
                     // Case 3: Both exist
                     if (local.sha256.equals(remote.sha256, ignoreCase = true)) {
                         // Identical -> Up to date
+                        db.syncHistoryDao().upsert(
+                            SyncHistoryEntity(
+                                path = path,
+                                lastSha256 = local.sha256,
+                                lastSyncedAt = now,
+                                isTombstone = false
+                            )
+                        )
                         continue
                     }
 
-                    // Divergent content! Keep-Both Policy
-                    conflicts++
-                    if (remote.mtime > local.file.lastModified()) {
-                        // Remote is newer: preserve local with conflict suffix, then download remote
-                        val conflictFile = makeConflictFile(local.file, "local")
-                        local.file.renameTo(conflictFile)
-                        try {
-                            client.downloadFile(peerAddress, remote.path, local.file)
-                            downloaded++
-                            totalBytes += remote.size
-                        } catch (e: Exception) {
-                            Log.e("SyncEngine", "Conflict download failed for ${remote.path}", e)
+                    // Content differs -> Check history
+                    if (hist != null && hist.lastSha256.equals(local.sha256, ignoreCase = true)) {
+                        // Only remote changed
+                        if (local.isWritable) {
+                            try {
+                                client.downloadFile(peerAddress, remote.path, local.file)
+                                downloaded++
+                                totalBytes += remote.size
+                                db.syncHistoryDao().upsert(
+                                    SyncHistoryEntity(
+                                        path = path,
+                                        lastSha256 = remote.sha256,
+                                        lastSyncedAt = now,
+                                        isTombstone = false
+                                    )
+                                )
+                            } catch (e: Exception) {
+                                Log.e("SyncEngine", "Download update failed for ${remote.path}", e)
+                            }
                         }
-                    } else {
-                        // Local is newer: upload local to remote
+                        continue
+                    } else if (hist != null && hist.lastSha256.equals(remote.sha256, ignoreCase = true)) {
+                        // Only local changed
                         try {
                             client.uploadFile(peerAddress, local.file, local.relPath)
                             uploaded++
                             totalBytes += local.file.length()
+                            db.syncHistoryDao().upsert(
+                                SyncHistoryEntity(
+                                    path = path,
+                                    lastSha256 = local.sha256,
+                                    lastSyncedAt = now,
+                                    isTombstone = false
+                                )
+                            )
                         } catch (e: Exception) {
-                            Log.e("SyncEngine", "Conflict upload failed for ${local.relPath}", e)
+                            Log.e("SyncEngine", "Upload update failed for ${local.relPath}", e)
+                        }
+                        continue
+                    }
+
+                    // True conflict! Both changed independently
+                    conflicts++
+                    if (local.isWritable) {
+                        val conflictFile = makeConflictFile(local.file, peerDeviceName)
+                        if (local.file.renameTo(conflictFile)) {
+                            try {
+                                client.downloadFile(peerAddress, remote.path, local.file)
+                                downloaded++
+                                totalBytes += remote.size
+                                db.syncHistoryDao().upsert(
+                                    SyncHistoryEntity(
+                                        path = path,
+                                        lastSha256 = remote.sha256,
+                                        lastSyncedAt = now,
+                                        isTombstone = false
+                                    )
+                                )
+                            } catch (e: Exception) {
+                                // Rollback: restore local file to original path so it is not lost
+                                conflictFile.renameTo(local.file)
+                                Log.e("SyncEngine", "Conflict download failed for ${remote.path}", e)
+                            }
                         }
                     }
                 }
@@ -131,15 +219,39 @@ class SyncEngine(private val context: Context) {
         }
     }
 
-    private val ignoredDirs = setOf(
-        ".git", "node_modules", "build", "target", ".gradle", ".idea", ".vscode",
-        "dist", "__pycache__", ".cache", ".thumbnails", ".Trash", "\$RECYCLE.BIN", ".vercel"
-    )
-    private val ignoredFiles = setOf(".DS_Store", "Thumbs.db", "desktop.ini")
+    companion object {
+        private val ignoredDirs = setOf(
+            ".git", "node_modules", "build", "target", ".gradle", ".idea", ".vscode",
+            "dist", "__pycache__", ".cache", ".thumbnails", ".trash", "\$recycle.bin", ".vercel"
+        )
+        private val ignoredFiles = setOf(".ds_store", "thumbs.db", "desktop.ini")
 
-    private fun isIgnoredDir(name: String): Boolean = ignoredDirs.contains(name.lowercase())
-    private fun isIgnoredFile(name: String): Boolean =
-        ignoredFiles.contains(name.lowercase()) || name.endsWith(".tmp", true) || name.endsWith(".part", true)
+        fun isIgnoredDir(name: String): Boolean = ignoredDirs.contains(name.lowercase())
+        fun isIgnoredFile(name: String): Boolean =
+            ignoredFiles.contains(name.lowercase()) || name.endsWith(".tmp", true) || name.endsWith(".part", true)
+
+        fun makeConflictFile(file: File, deviceId: String): File {
+            val parent = file.parentFile ?: File(".")
+            val nameWithoutExt = file.nameWithoutExtension
+            val ext = file.extension
+            val ts = System.currentTimeMillis() / 1000L
+            val cleanDeviceId = deviceId.replace(Regex("[^a-zA-Z0-9_\\-]"), "_").ifBlank { "peer" }
+            val newName = if (ext.isNotEmpty()) "$nameWithoutExt.conflict-$cleanDeviceId-$ts.$ext" else "$nameWithoutExt.conflict-$cleanDeviceId-$ts"
+            return PathSecurity.sanitizePath(parent, newName)
+        }
+
+        fun calculateSha256(file: File): String {
+            val digest = MessageDigest.getInstance("SHA-256")
+            file.inputStream().use { input ->
+                val buffer = ByteArray(65536)
+                var bytesRead: Int
+                while (input.read(buffer).also { bytesRead = it } != -1) {
+                    digest.update(buffer, 0, bytesRead)
+                }
+            }
+            return digest.digest().joinToString("") { "%02x".format(it) }
+        }
+    }
 
     private fun scanLocalDirectory(
         folderLabel: String,
@@ -170,38 +282,9 @@ class SyncEngine(private val context: Context) {
     }
 
     private fun resolveLocalDestination(virtualPath: String, sharedFolders: List<SharedFolderEntity>): File? {
-        val top = virtualPath.substringBefore('/')
-        val sub = if (virtualPath.contains('/')) virtualPath.substringAfter('/') else virtualPath
-        val matched = sharedFolders.firstOrNull { it.label.equals(top, ignoreCase = true) }
-            ?: sharedFolders.firstOrNull { it.acl == "READWRITE" }
-            ?: sharedFolders.firstOrNull()
-            ?: return null
-
-        val baseDir = File(matched.path)
-        val target = File(baseDir, sub)
-        target.parentFile?.mkdirs()
+        val target = PathSecurity.resolveSafePath(sharedFolders, virtualPath, requireWrite = true)
+        target?.parentFile?.mkdirs()
         return target
-    }
-
-    private fun makeConflictFile(file: File, tag: String): File {
-        val parent = file.parentFile
-        val nameWithoutExt = file.nameWithoutExtension
-        val ext = file.extension
-        val ts = System.currentTimeMillis() % 100000
-        val newName = if (ext.isNotEmpty()) "$nameWithoutExt ($tag conflict $ts).$ext" else "$nameWithoutExt ($tag conflict $ts)"
-        return File(parent, newName)
-    }
-
-    private fun calculateSha256(file: File): String {
-        val digest = MessageDigest.getInstance("SHA-256")
-        file.inputStream().use { input ->
-            val buffer = ByteArray(65536)
-            var bytesRead: Int
-            while (input.read(buffer).also { bytesRead = it } != -1) {
-                digest.update(buffer, 0, bytesRead)
-            }
-        }
-        return digest.digest().joinToString("") { "%02x".format(it) }
     }
 }
 

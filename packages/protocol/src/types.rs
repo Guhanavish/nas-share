@@ -1,4 +1,4 @@
-﻿// =============================================================================
+// =============================================================================
 // Nasend — Rust Protocol Types (serde)
 // =============================================================================
 
@@ -8,6 +8,29 @@ use serde::{Deserialize, Serialize};
 // Crockford Base32
 // ---------------------------------------------------------------------------
 pub const CROCKFORD_ALPHABET: &[u8] = b"ABCDEFGHJKMNPQRSTVWXYZ23456789";
+
+pub fn normalize_pairing_code(raw: &str) -> Result<String, String> {
+    if raw.trim().is_empty() {
+        return Err("Pairing code cannot be blank".to_string());
+    }
+    let mut cleaned = String::with_capacity(8);
+    for ch in raw.chars() {
+        let upper = ch.to_ascii_uppercase();
+        match upper {
+            ' ' | '-' | '_' => continue,
+            c if CROCKFORD_ALPHABET.contains(&(c as u8)) => cleaned.push(c),
+            c => return Err(format!("Invalid Crockford character in pairing code: '{c}'. Note: 0, 1, I, L, O, U are excluded.")),
+        }
+    }
+    if cleaned.len() != 8 {
+        return Err(format!("Invalid pairing code length: expected 8 characters, got {}", cleaned.len()));
+    }
+    Ok(format!("{}-{}", &cleaned[..4], &cleaned[4..]))
+}
+
+pub fn is_valid_pairing_code(raw: &str) -> bool {
+    normalize_pairing_code(raw).is_ok()
+}
 
 // ---------------------------------------------------------------------------
 // Device Identity
@@ -238,7 +261,7 @@ pub struct ErrorPayload {
 }
 
 // ---------------------------------------------------------------------------
-// Pairing
+// Pairing & Mutual Cryptographic Transcript
 // ---------------------------------------------------------------------------
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PairingCommit {
@@ -250,6 +273,78 @@ pub struct PairingIdentity {
     pub device_id: String,
     pub device_name: String,
     pub pubkey: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PairingTranscript {
+    pub version: u32,
+    pub pairing_code: String,
+    pub initiator_device_id: String,
+    pub joiner_device_id: String,
+    pub initiator_pubkey: String,
+    pub joiner_pubkey: String,
+    pub initiator_role: String,
+    pub joiner_role: String,
+    pub initiator_nonce: String,
+    pub joiner_nonce: String,
+    pub created_at: i64,
+    pub expires_at: i64,
+}
+
+impl PairingTranscript {
+    pub fn canonical_bytes(&self) -> Vec<u8> {
+        format!(
+            "nasend-pairing-v1:{}:{}:{}:{}:{}:{}:{}:{}:{}:{}:{}",
+            self.pairing_code,
+            self.initiator_device_id,
+            self.joiner_device_id,
+            self.initiator_pubkey.to_lowercase(),
+            self.joiner_pubkey.to_lowercase(),
+            self.initiator_role,
+            self.joiner_role,
+            self.initiator_nonce.to_lowercase(),
+            self.joiner_nonce.to_lowercase(),
+            self.created_at,
+            self.expires_at
+        )
+        .into_bytes()
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SignedPairingTranscript {
+    pub transcript: PairingTranscript,
+    pub initiator_sig: String,
+    pub joiner_sig: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PairingHello {
+    #[serde(rename = "type")]
+    pub msg_type: String, // "pairing_hello"
+    pub version: u32,
+    pub device_id: String,
+    pub device_name: String,
+    pub pubkey: String,
+    pub role: String,
+    pub nonce: String,
+    pub created_at: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PairingSign {
+    #[serde(rename = "type")]
+    pub msg_type: String, // "pairing_sign"
+    pub signature: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PairingComplete {
+    #[serde(rename = "type")]
+    pub msg_type: String, // "pairing_complete"
+    pub ok: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub message: Option<String>,
 }
 
 // ---------------------------------------------------------------------------

@@ -41,6 +41,9 @@ class NasService : Service() {
         const val ACTION_START = "com.nas.app.action.START"
         const val ACTION_STOP = "com.nas.app.action.STOP"
 
+        @Volatile
+        var serverInstance: EmbeddedServer? = null
+
         fun start(context: Context) {
             val intent = Intent(context, NasService::class.java).apply {
                 action = ACTION_START
@@ -94,6 +97,7 @@ class NasService : Service() {
             val port = 8743
             if (embeddedServer == null) {
                 embeddedServer = EmbeddedServer(port).also { it.start() }
+                serverInstance = embeddedServer
                 Log.i(TAG, "Embedded HTTP Server started on port $port")
             }
 
@@ -124,6 +128,7 @@ class NasService : Service() {
         RemoteMesh.disconnect()
         embeddedServer?.stop()
         embeddedServer = null
+        serverInstance = null
 
         mdnsManager?.unregisterService()
         mdnsManager = null

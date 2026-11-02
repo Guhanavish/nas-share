@@ -48,6 +48,9 @@ interface TrustedDeviceDao {
     @Query("UPDATE trusted_devices SET is_revoked = 1 WHERE device_id = :deviceId")
     suspend fun revoke(deviceId: String)
 
+    @Query("UPDATE trusted_devices SET is_revoked = 1")
+    suspend fun revokeAll()
+
     @Query("UPDATE trusted_devices SET last_seen = :timestamp WHERE device_id = :deviceId")
     suspend fun updateLastSeen(deviceId: String, timestamp: Long)
 
@@ -96,4 +99,34 @@ interface SharedFolderDao {
 
     @Query("DELETE FROM shared_folders")
     suspend fun deleteAll()
+}
+
+// =============================================================================
+// Sync History & Tombstones
+// =============================================================================
+@Entity(tableName = "sync_history")
+data class SyncHistoryEntity(
+    @PrimaryKey
+    @ColumnInfo(name = "path") val path: String,
+    @ColumnInfo(name = "last_sha256") val lastSha256: String,
+    @ColumnInfo(name = "last_synced_at") val lastSyncedAt: Long,
+    @ColumnInfo(name = "is_tombstone") val isTombstone: Boolean = false
+)
+
+@Dao
+interface SyncHistoryDao {
+    @Query("SELECT * FROM sync_history")
+    suspend fun getAll(): List<SyncHistoryEntity>
+
+    @Query("SELECT * FROM sync_history WHERE path = :path")
+    suspend fun getByPath(path: String): SyncHistoryEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(record: SyncHistoryEntity)
+
+    @Query("INSERT OR REPLACE INTO sync_history (path, last_sha256, last_synced_at, is_tombstone) VALUES (:path, '', :now, 1)")
+    suspend fun markTombstone(path: String, now: Long)
+
+    @Query("DELETE FROM sync_history WHERE path = :path")
+    suspend fun delete(path: String)
 }

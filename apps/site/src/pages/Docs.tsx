@@ -10,7 +10,7 @@ const guides = [
       "Ensure both devices are on the same Wi-Fi network (or connected to the internet for WebRTC WAN relay).",
       "On Windows, open Shared Folders → Pair Device. An 8-character Crockford code (e.g. K7M2-Q9XD) appears.",
       "On your Android phone, tap Enter Code or scan the camera QR code → Connect.",
-      "Both devices verify the SHA-256 commit of the code and pin each other's Ed25519 public keys.",
+      "Both devices exchange mutual signed transcripts binding the code, device IDs, roles, nonces, and timestamps, and pin each other's Ed25519 public keys.",
     ],
   },
   {
@@ -32,12 +32,21 @@ const guides = [
     ],
   },
   {
-    title: "4. Two-Way Sync & Chunked Streaming",
+    title: "4. Three-Way Sync & Chunked Streaming",
     steps: [
-      "Enable 'Automatic Sync' in the Sync screen on mobile to automatically mirror camera photos to your PC.",
-      "Transfers stream in 16 KB to 64 KB HTTP/1.1 Range chunks.",
-      "Interrupted transfers resume automatically from the exact byte offset.",
-      "File collisions use a keep-both strategy appended with device identifier and timestamp.",
+      "Enable 'Automatic Background Sync' in the Sync screen on mobile to automatically mirror camera photos to your PC.",
+      "Transfers stream in 16 KB to 64 KB HTTP/1.1 Range chunks with SHA-256 integrity checks.",
+      "Sync engine compares base, local, and remote SHA-256 digests. Deletions propagate via tombstones without file resurrection.",
+      "File collisions use a keep-both strategy preserving both copies (<stem>.conflict-<device-id>-<timestamp>.<ext>).",
+    ],
+  },
+  {
+    title: "5. Transfer Management & Security Controls",
+    steps: [
+      "Monitor active transfers in real-time with live speed (MB/s) and ETA countdowns.",
+      "Pause, resume, or cancel chunked transfers; retry failed items from history.",
+      "Inspect hardware-protected cryptographic identities (Windows DPAPI, Android Keystore) and copy Ed25519 public keys.",
+      "Instantly revoke trusted devices with immediate session invalidation.",
     ],
   },
 ];

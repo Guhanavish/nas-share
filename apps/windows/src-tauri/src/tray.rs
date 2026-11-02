@@ -15,8 +15,8 @@ impl TrayManager {
         let quit_i = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)
             .map_err(|e| e.to_string())?;
 
-        let menu = Menu::with_items(app, &[&show_i, &hide_i, &quit_i])
-            .map_err(|e| e.to_string())?;
+        let menu =
+            Menu::with_items(app, &[&show_i, &hide_i, &quit_i]).map_err(|e| e.to_string())?;
 
         let mut builder = TrayIconBuilder::new()
             .menu(&menu)

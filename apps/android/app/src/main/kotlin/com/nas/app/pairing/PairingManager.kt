@@ -5,6 +5,7 @@ import android.util.Log
 import com.nas.app.NasApplication
 import com.nas.app.data.TrustedDeviceEntity
 import com.nas.protocol.CrockfordBase32
+import com.nas.protocol.PairingTranscript
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
@@ -14,6 +15,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -39,6 +41,29 @@ class PairingManager(
     companion object {
         private const val TAG = "PairingManager"
         private const val CODE_TTL_MS = 5 * 60 * 1000L
+
+        @Volatile
+        var activeCode: String? = null
+
+        fun normalizePairingCode(code: String): String = CrockfordBase32.normalize(code)
+
+        fun generateNonce(): String {
+            val bytes = ByteArray(32)
+            SecureRandom().nextBytes(bytes)
+            return bytes.joinToString("") { "%02x".format(it) }
+        }
+
+        fun generateCode(): String {
+            val alphabet = CrockfordBase32.ALPHABET
+            val random = SecureRandom()
+            val chars = CharArray(8)
+            for (i in 0 until 8) {
+                chars[i] = alphabet[random.nextInt(alphabet.length)]
+            }
+            val formatted = "${String(chars, 0, 4)}-${String(chars, 4, 4)}"
+            activeCode = formatted
+            return formatted
+        }
     }
 
     private val json = Json { ignoreUnknownKeys = true }
@@ -47,23 +72,6 @@ class PairingManager(
         .build()
 
     private var activeWebSocket: WebSocket? = null
-    private var activeCode: String? = null
-    private var activeRole: String? = null
-
-    /**
-     * Generates a CSPRNG 8-character Crockford Base32 code in format XXXX-XXXX
-     */
-    fun generateCode(): String {
-        val alphabet = CrockfordBase32.ALPHABET
-        val random = SecureRandom()
-        val chars = CharArray(8)
-        for (i in 0 until 8) {
-            chars[i] = alphabet[random.nextInt(alphabet.length)]
-        }
-        val formatted = "${String(chars, 0, 4)}-${String(chars, 4, 4)}"
-        activeCode = formatted
-        return formatted
-    }
 
     /**
      * Initiates pairing session as the Initiator (who generated the code)
@@ -72,11 +80,37 @@ class PairingManager(
         code: String,
         onStateChange: (PairingState) -> Unit
     ) = withContext(Dispatchers.IO) {
-        val normalizedCode = code.replace("-", "").uppercase()
+        val normalizedCode = try {
+            normalizePairingCode(code)
+        } catch (_: Exception) {
+            onStateChange(PairingState.Error("Invalid pairing code format"))
+            return@withContext
+        }
+
         val identity = DeviceIdentity.getOrCreate(context)
-        val wsUrl = "$workerUrl/ws?room=$normalizedCode"
+        val roomCode = normalizedCode.replace("-", "")
+        val wsUrl = "$workerUrl/ws?room=$roomCode"
 
         onStateChange(PairingState.Connecting)
+
+        val now = System.currentTimeMillis()
+        val expiresAt = now + CODE_TTL_MS
+        val initiatorNonce = generateNonce()
+
+        var peerHelloJson: JsonObject? = null
+        var currentTranscript: PairingTranscript? = null
+
+        val myHello = buildJsonObject {
+            put("type", "pairing_hello")
+            put("version", 1)
+            put("device_id", identity.deviceId)
+            put("device_name", identity.deviceName)
+            put("pubkey", identity.pubkeyHex)
+            put("role", "initiator")
+            put("nonce", initiatorNonce)
+            put("created_at", now)
+            put("expires_at", expiresAt)
+        }
 
         val request = Request.Builder().url(wsUrl).build()
         activeWebSocket = client.newWebSocket(request, object : WebSocketListener() {
@@ -86,77 +120,167 @@ class PairingManager(
             }
 
             override fun onMessage(webSocket: WebSocket, text: String) {
-                Log.d(TAG, "WS Message received: $text")
+                Log.d(TAG, "WS Message received (initiator): $text")
                 try {
                     val root = json.parseToJsonElement(text).jsonObject
                     val type = root["type"]?.jsonPrimitive?.content ?: return
 
                     when (type) {
                         "join" -> {
-                            // Joiner entered the room, send identity payload directly
-                            val commit = DeviceIdentity.sha256(code)
-                            val identityPayload = buildJsonObject {
-                                put("type", "identity_exchange")
-                                put("commit", commit)
-                                put("device_id", identity.deviceId)
-                                put("device_name", identity.deviceName)
-                                put("pubkey", identity.pubkeyHex)
-                            }
-                            webSocket.send(identityPayload.toString())
+                            webSocket.send(myHello.toString())
                         }
-                        "identity_exchange" -> {
-                            // Received peer's identity
-                            val remoteCommit = root["commit"]?.jsonPrimitive?.content
-                            val expectedCommit = DeviceIdentity.sha256(code)
-                            if (remoteCommit == expectedCommit) {
-                                // Ensure initiator sends its identity to joiner
-                                val myCommit = DeviceIdentity.sha256(code)
-                                val identityPayload = buildJsonObject {
-                                    put("type", "identity_exchange")
-                                    put("commit", myCommit)
-                                    put("device_id", identity.deviceId)
-                                    put("device_name", identity.deviceName)
-                                    put("pubkey", identity.pubkeyHex)
+                        "pairing_hello" -> {
+                            val role = root["role"]?.jsonPrimitive?.content ?: ""
+                            if (role != "joiner") return
+
+                            val peerId = root["device_id"]?.jsonPrimitive?.content ?: ""
+                            val peerPubkey = root["pubkey"]?.jsonPrimitive?.content ?: ""
+                            val peerNonce = root["nonce"]?.jsonPrimitive?.content ?: ""
+
+                            if (peerId.isBlank() || peerNonce.isBlank()) {
+                                onStateChange(PairingState.Error("Joiner identity rejected: empty ID or nonce"))
+                                webSocket.close(1008, "Rejected")
+                                return
+                            }
+
+                            try {
+                                DeviceIdentity.validatePublicKey(peerPubkey)
+                            } catch (e: Exception) {
+                                onStateChange(PairingState.Error("Invalid joiner public key: ${e.message}"))
+                                webSocket.close(1008, "Invalid pubkey")
+                                return
+                            }
+
+                            peerHelloJson = root
+                            webSocket.send(myHello.toString())
+
+                            val transcript = PairingTranscript(
+                                version = 1,
+                                pairingCode = normalizedCode,
+                                initiatorDeviceId = identity.deviceId,
+                                joinerDeviceId = peerId,
+                                initiatorPubkey = identity.pubkeyHex,
+                                joinerPubkey = peerPubkey,
+                                initiatorRole = "initiator",
+                                joinerRole = "joiner",
+                                initiatorNonce = initiatorNonce,
+                                joinerNonce = peerNonce,
+                                createdAt = now,
+                                expiresAt = expiresAt
+                            )
+                            currentTranscript = transcript
+
+                            val mySig = DeviceIdentity.sign(context, transcript.canonicalBytes())
+                            val signMsg = buildJsonObject {
+                                put("type", "pairing_sign")
+                                put("signature", mySig)
+                            }
+                            webSocket.send(signMsg.toString())
+                        }
+                        "pairing_sign" -> {
+                            val peerHello = peerHelloJson
+                                ?: throw IllegalStateException("Received signature before hello exchange")
+
+                            val peerId = peerHello["device_id"]?.jsonPrimitive?.content ?: ""
+                            val peerName = peerHello["device_name"]?.jsonPrimitive?.content ?: "Remote Peer"
+                            val peerPubkey = peerHello["pubkey"]?.jsonPrimitive?.content ?: ""
+                            val peerSig = root["signature"]?.jsonPrimitive?.content ?: ""
+
+                            val transcript = currentTranscript
+                                ?: throw IllegalStateException("Missing transcript")
+
+                            val validation = try {
+                                transcript.validateForLocalDevice(
+                                    localDeviceId = identity.deviceId,
+                                    localPubkey = identity.pubkeyHex,
+                                    currentTimeMs = System.currentTimeMillis()
+                                )
+                            } catch (e: Exception) {
+                                onStateChange(PairingState.Error("Transcript validation failed: ${e.message}"))
+                                webSocket.close(1008, "Transcript validation failed")
+                                return
+                            }
+
+                            if (validation.remoteRole != "joiner" || validation.remoteDeviceId != peerId) {
+                                onStateChange(PairingState.Error("Peer identity mismatch in transcript"))
+                                webSocket.close(1008, "Transcript identity mismatch")
+                                return
+                            }
+
+                            val verified = DeviceIdentity.verifySignature(
+                                pubkeyHex = validation.remotePubkey,
+                                message = transcript.canonicalBytes(),
+                                signatureHex = peerSig
+                            )
+
+                            if (!verified) {
+                                onStateChange(PairingState.Error("Cryptographic signature verification failed!"))
+                                webSocket.close(1008, "Signature verification failed")
+                                return
+                            }
+
+                            kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch {
+                                val dao = NasApplication.instance.database.trustedDeviceDao()
+                                val pinnedNow = System.currentTimeMillis()
+                                dao.insert(
+                                    TrustedDeviceEntity(
+                                        deviceId = peerId,
+                                        deviceName = peerName,
+                                        pubkey = peerPubkey,
+                                        pinnedAt = pinnedNow,
+                                        lastSeen = pinnedNow,
+                                        isRevoked = false
+                                    )
+                                )
+
+                                val completeMsg = buildJsonObject {
+                                    put("type", "pairing_complete")
+                                    put("ok", true)
                                 }
-                                webSocket.send(identityPayload.toString())
-
-                                val remoteId = root["device_id"]?.jsonPrimitive?.content ?: ""
-                                val remoteName = root["device_name"]?.jsonPrimitive?.content ?: "Remote Device"
-                                val remotePubkey = root["pubkey"]?.jsonPrimitive?.content ?: ""
-
-                                // Save to trusted devices
-                                saveTrustedDevice(remoteId, remoteName, remotePubkey)
-                                onStateChange(PairingState.Success(remoteName))
-                                webSocket.close(1000, "Paired")
-                            } else {
-                                onStateChange(PairingState.Error("Commit mismatch! Verification failed."))
+                                webSocket.send(completeMsg.toString())
+                                webSocket.close(1000, "Pairing complete")
+                                onStateChange(PairingState.Success(peerName))
                             }
                         }
                     }
                 } catch (e: Exception) {
-                    Log.e(TAG, "Error processing WS message", e)
+                    Log.e(TAG, "Error processing initiator message: ${e.message}")
                 }
             }
 
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
-                Log.e(TAG, "WebSocket failure", t)
-                onStateChange(PairingState.Error(t.message ?: "Signaling failed"))
+                Log.e(TAG, "WS Failure (initiator): ${t.message}")
+                onStateChange(PairingState.Error("Signaling failure: ${t.message}"))
+            }
+
+            override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
+                Log.d(TAG, "WS Closed (initiator): $code $reason")
             }
         })
     }
 
     /**
-     * Joins pairing session as the Joiner (who entered the code)
+     * Connects as Joiner (entering code) and executes mutual signed pairing handshake
      */
     suspend fun startJoinerSession(
         code: String,
         onStateChange: (PairingState) -> Unit
     ) = withContext(Dispatchers.IO) {
-        val normalizedCode = code.replace("-", "").uppercase()
+        val normalizedCode = try {
+            normalizePairingCode(code)
+        } catch (_: Exception) {
+            onStateChange(PairingState.Error("Invalid pairing code format"))
+            return@withContext
+        }
+
         val identity = DeviceIdentity.getOrCreate(context)
-        val wsUrl = "$workerUrl/ws?room=$normalizedCode"
+        val roomCode = normalizedCode.replace("-", "")
+        val wsUrl = "$workerUrl/ws?room=$roomCode"
 
         onStateChange(PairingState.Connecting)
+
+        val joinerNonce = generateNonce()
+        var initiatorHelloJson: JsonObject? = null
 
         val request = Request.Builder().url(wsUrl).build()
         activeWebSocket = client.newWebSocket(request, object : WebSocketListener() {
@@ -164,102 +288,174 @@ class PairingManager(
                 Log.d(TAG, "Signaling WebSocket opened (joiner)")
                 onStateChange(PairingState.Connected)
 
-                // 1. Send join event so initiator knows a joiner is in room
                 val joinNotice = buildJsonObject {
                     put("type", "join")
                     put("payload", buildJsonObject { put("role", "joiner") })
                 }
                 webSocket.send(joinNotice.toString())
-
-                // 2. Also send identity packet immediately
-                val myCommit = DeviceIdentity.sha256(code)
-                val identityPayload = buildJsonObject {
-                    put("type", "identity_exchange")
-                    put("commit", myCommit)
-                    put("device_id", identity.deviceId)
-                    put("device_name", identity.deviceName)
-                    put("pubkey", identity.pubkeyHex)
-                }
-                webSocket.send(identityPayload.toString())
             }
 
             override fun onMessage(webSocket: WebSocket, text: String) {
-                Log.d(TAG, "Joiner WS Message: $text")
+                Log.d(TAG, "WS Message received (joiner): $text")
                 try {
                     val root = json.parseToJsonElement(text).jsonObject
                     val type = root["type"]?.jsonPrimitive?.content ?: return
 
                     when (type) {
-                        "identity_exchange" -> {
-                            val remoteCommit = root["commit"]?.jsonPrimitive?.content
-                            val expectedCommit = DeviceIdentity.sha256(code)
-                            if (remoteCommit == expectedCommit) {
-                                val remoteId = root["device_id"]?.jsonPrimitive?.content ?: ""
-                                val remoteName = root["device_name"]?.jsonPrimitive?.content ?: "Remote Device"
-                                val remotePubkey = root["pubkey"]?.jsonPrimitive?.content ?: ""
+                        "pairing_hello" -> {
+                            val role = root["role"]?.jsonPrimitive?.content ?: ""
+                            if (role != "initiator") return
 
-                                // Reply with our identity
-                                val myCommit = DeviceIdentity.sha256(code)
-                                val identityReply = buildJsonObject {
-                                    put("type", "identity_exchange")
-                                    put("commit", myCommit)
-                                    put("device_id", identity.deviceId)
-                                    put("device_name", identity.deviceName)
-                                    put("pubkey", identity.pubkeyHex)
-                                }
-                                webSocket.send(identityReply.toString())
+                            val initId = root["device_id"]?.jsonPrimitive?.content ?: ""
+                            val initPubkey = root["pubkey"]?.jsonPrimitive?.content ?: ""
+                            val initNonce = root["nonce"]?.jsonPrimitive?.content ?: ""
+                            val createdAt = root["created_at"]?.jsonPrimitive?.longOrNull ?: 0L
+                            val expiresAt = root["expires_at"]?.jsonPrimitive?.longOrNull ?: 0L
 
-                                // Save trusted device
-                                saveTrustedDevice(remoteId, remoteName, remotePubkey)
-                                onStateChange(PairingState.Success(remoteName))
-                                webSocket.close(1000, "Paired")
-                            } else {
-                                onStateChange(PairingState.Error("Commit mismatch! Verification failed."))
+                            val now = System.currentTimeMillis()
+                            if (now > expiresAt) {
+                                onStateChange(PairingState.Error("Pairing code has expired"))
+                                webSocket.close(1008, "Expired code")
+                                return
                             }
+
+                            if (initId.isBlank() || initNonce.isBlank()) {
+                                onStateChange(PairingState.Error("Initiator identity rejected: empty ID or nonce"))
+                                webSocket.close(1008, "Rejected")
+                                return
+                            }
+
+                            try {
+                                DeviceIdentity.validatePublicKey(initPubkey)
+                            } catch (e: Exception) {
+                                onStateChange(PairingState.Error("Invalid initiator public key: ${e.message}"))
+                                webSocket.close(1008, "Invalid pubkey")
+                                return
+                            }
+
+                            initiatorHelloJson = root
+
+                            val joinerHello = buildJsonObject {
+                                put("type", "pairing_hello")
+                                put("version", 1)
+                                put("device_id", identity.deviceId)
+                                put("device_name", identity.deviceName)
+                                put("pubkey", identity.pubkeyHex)
+                                put("role", "joiner")
+                                put("nonce", joinerNonce)
+                                put("created_at", createdAt)
+                                put("expires_at", expiresAt)
+                            }
+                            webSocket.send(joinerHello.toString())
+                        }
+                        "pairing_sign" -> {
+                            val initHello = initiatorHelloJson
+                                ?: throw IllegalStateException("Received signature before hello exchange")
+
+                            val initId = initHello["device_id"]?.jsonPrimitive?.content ?: ""
+                            val initName = initHello["device_name"]?.jsonPrimitive?.content ?: "Initiator"
+                            val initPubkey = initHello["pubkey"]?.jsonPrimitive?.content ?: ""
+                            val initNonce = initHello["nonce"]?.jsonPrimitive?.content ?: ""
+                            val createdAt = initHello["created_at"]?.jsonPrimitive?.longOrNull ?: 0L
+                            val expiresAt = initHello["expires_at"]?.jsonPrimitive?.longOrNull ?: 0L
+                            val initSig = root["signature"]?.jsonPrimitive?.content ?: ""
+
+                            val transcript = PairingTranscript(
+                                version = 1,
+                                pairingCode = normalizedCode,
+                                initiatorDeviceId = initId,
+                                joinerDeviceId = identity.deviceId,
+                                initiatorPubkey = initPubkey,
+                                joinerPubkey = identity.pubkeyHex,
+                                initiatorRole = "initiator",
+                                joinerRole = "joiner",
+                                initiatorNonce = initNonce,
+                                joinerNonce = joinerNonce,
+                                createdAt = createdAt,
+                                expiresAt = expiresAt
+                            )
+
+                            val validation = try {
+                                transcript.validateForLocalDevice(
+                                    localDeviceId = identity.deviceId,
+                                    localPubkey = identity.pubkeyHex,
+                                    currentTimeMs = System.currentTimeMillis()
+                                )
+                            } catch (e: Exception) {
+                                onStateChange(PairingState.Error("Transcript validation failed: ${e.message}"))
+                                webSocket.close(1008, "Transcript validation failed")
+                                return
+                            }
+
+                            if (validation.remoteRole != "initiator" || validation.remoteDeviceId != initId) {
+                                onStateChange(PairingState.Error("Peer identity mismatch in transcript"))
+                                webSocket.close(1008, "Transcript identity mismatch")
+                                return
+                            }
+
+                            val verified = DeviceIdentity.verifySignature(
+                                pubkeyHex = validation.remotePubkey,
+                                message = transcript.canonicalBytes(),
+                                signatureHex = initSig
+                            )
+
+                            if (!verified) {
+                                onStateChange(PairingState.Error("Initiator cryptographic signature verification failed!"))
+                                webSocket.close(1008, "Signature verification failed")
+                                return
+                            }
+
+                            val mySig = DeviceIdentity.sign(context, transcript.canonicalBytes())
+                            val signMsg = buildJsonObject {
+                                put("type", "pairing_sign")
+                                put("signature", mySig)
+                            }
+                            webSocket.send(signMsg.toString())
+
+                            kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch {
+                                val dao = NasApplication.instance.database.trustedDeviceDao()
+                                val pinnedNow = System.currentTimeMillis()
+                                dao.insert(
+                                    TrustedDeviceEntity(
+                                        deviceId = initId,
+                                        deviceName = initName,
+                                        pubkey = initPubkey,
+                                        pinnedAt = pinnedNow,
+                                        lastSeen = pinnedNow,
+                                        isRevoked = false
+                                    )
+                                )
+                            }
+                        }
+                        "pairing_complete" -> {
+                            val initName = initiatorHelloJson?.get("device_name")?.jsonPrimitive?.content ?: "Initiator"
+                            webSocket.close(1000, "Pairing complete")
+                            onStateChange(PairingState.Success(initName))
                         }
                     }
                 } catch (e: Exception) {
-                    Log.e(TAG, "Error processing WS message", e)
+                    Log.e(TAG, "Error processing joiner message: ${e.message}")
                 }
             }
 
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
-                Log.e(TAG, "Joiner WebSocket failure", t)
-                onStateChange(PairingState.Error(t.message ?: "Connection error"))
+                Log.e(TAG, "WS Failure (joiner): ${t.message}")
+                onStateChange(PairingState.Error("Signaling failure: ${t.message}"))
+            }
+
+            override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
+                Log.d(TAG, "WS Closed (joiner): $code $reason")
             }
         })
     }
 
-    private fun saveTrustedDevice(id: String, name: String, pubkey: String) {
-        val db = NasApplication.instance.database
-        launchSilently {
-            db.trustedDeviceDao().insert(
-                TrustedDeviceEntity(
-                    deviceId = id,
-                    deviceName = name,
-                    pubkey = pubkey,
-                    pinnedAt = System.currentTimeMillis(),
-                    lastSeen = System.currentTimeMillis(),
-                    isRevoked = false
-                )
-            )
-        }
-    }
+    fun generateCode(): String = Companion.generateCode()
 
-    fun cancelSession() {
-        activeWebSocket?.close(1000, "User cancelled")
+    fun cancelPairing() {
+        activeWebSocket?.close(1000, "Cancelled by user")
         activeWebSocket = null
         activeCode = null
     }
 
-    private fun launchSilently(block: suspend () -> Unit) {
-        kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch {
-            try {
-                block()
-            } catch (e: Exception) {
-                Log.e("PairingManager", "Failed async task", e)
-            }
-        }
-    }
+    fun cancelSession() = cancelPairing()
 }
-

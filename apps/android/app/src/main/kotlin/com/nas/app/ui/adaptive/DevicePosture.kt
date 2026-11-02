@@ -3,9 +3,10 @@ package com.nas.app.ui.adaptive
 import android.app.UiModeManager
 import android.content.Context
 import android.content.res.Configuration
-import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
@@ -94,9 +95,10 @@ fun rememberUniversalPosture(): UniversalPosture {
 
 @Composable
 fun AdaptiveContent(
+    modifier: Modifier = Modifier,
     content: @Composable (UniversalPosture) -> Unit
 ) {
-    BoxWithConstraints {
+    Box(modifier = modifier) {
         val posture = rememberUniversalPosture()
         content(posture)
     }

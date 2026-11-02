@@ -1,0 +1,40 @@
+{
+  "fixtures": [
+    {
+      "name": "standard_transcript",
+      "transcript": {
+        "version": 1,
+        "pairing_code": "K7M2-Q9XD",
+        "initiator_device_id": "11111111-1111-1111-1111-111111111111",
+        "joiner_device_id": "22222222-2222-2222-2222-222222222222",
+        "initiator_pubkey": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "joiner_pubkey": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "initiator_role": "initiator",
+        "joiner_role": "joiner",
+        "initiator_nonce": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "joiner_nonce": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+        "created_at": 1700000000000,
+        "expires_at": 1700000300000
+      },
+      "canonical_string": "nasend-pairing-v1:K7M2-Q9XD:11111111-1111-1111-1111-111111111111:22222222-2222-2222-2222-222222222222:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb:initiator:joiner:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:1700000000000:1700000300000"
+    },
+    {
+      "name": "mixed_case_normalization",
+      "transcript": {
+        "version": 1,
+        "pairing_code": "4V9P-TW8H",
+        "initiator_device_id": "33333333-3333-3333-3333-333333333333",
+        "joiner_device_id": "44444444-4444-4444-4444-444444444444",
+        "initiator_pubkey": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+        "joiner_pubkey": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+        "initiator_role": "initiator",
+        "joiner_role": "joiner",
+        "initiator_nonce": "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC",
+        "joiner_nonce": "DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD",
+        "created_at": 1712000000000,
+        "expires_at": 1712000300000
+      },
+      "canonical_string": "nasend-pairing-v1:4V9P-TW8H:33333333-3333-3333-3333-333333333333:44444444-4444-4444-4444-444444444444:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb:initiator:joiner:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:1712000000000:1712000300000"
+    }
+  ]
+}

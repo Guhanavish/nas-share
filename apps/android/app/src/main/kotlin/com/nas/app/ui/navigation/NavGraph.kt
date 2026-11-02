@@ -9,6 +9,7 @@ import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Sync
+import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -32,6 +33,7 @@ import com.nas.app.ui.screens.FilesScreen
 import com.nas.app.ui.screens.PoolScreen
 import com.nas.app.ui.screens.ShareScreen
 import com.nas.app.ui.screens.SyncScreen
+import com.nas.app.ui.screens.TransfersScreen
 import kotlinx.coroutines.launch
 
 sealed class Screen(val route: String, val title: String, val icon: ImageVector) {
@@ -39,6 +41,7 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector)
     object Pool : Screen("pool", "Pool", Icons.Default.Layers)
     object Share : Screen("share", "Share", Icons.Default.Share)
     object Sync : Screen("sync", "Sync", Icons.Default.Sync)
+    object Transfers : Screen("transfers", "Transfers", Icons.Default.SwapVert)
     object Files : Screen("files/{address}/{deviceName}", "Files", Icons.Default.Folder) {
         fun createRoute(address: String, deviceName: String) = "files/${java.net.URLEncoder.encode(address, "UTF-8")}/${java.net.URLEncoder.encode(deviceName, "UTF-8")}"
     }
@@ -59,8 +62,8 @@ fun MainAppNavigation() {
 
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
-    val isPrimaryTab = currentRoute in listOf(Screen.Devices.route, Screen.Pool.route, Screen.Share.route, Screen.Sync.route)
-    val tabs = listOf(Screen.Devices, Screen.Pool, Screen.Share, Screen.Sync)
+    val isPrimaryTab = currentRoute in listOf(Screen.Devices.route, Screen.Pool.route, Screen.Share.route, Screen.Sync.route, Screen.Transfers.route)
+    val tabs = listOf(Screen.Devices, Screen.Pool, Screen.Share, Screen.Sync, Screen.Transfers)
     val firstTabFocus = remember { FocusRequester() }
 
     fun navigateTab(route: String) {
@@ -144,6 +147,7 @@ fun MainAppNavigation() {
                     )
                 }
                 composable(Screen.Sync.route) { SyncScreen() }
+                composable(Screen.Transfers.route) { TransfersScreen() }
                 composable(Screen.Pool.route) { PoolScreen() }
                 composable(Screen.Files.route) { backStackEntry ->
                     val address = backStackEntry.arguments?.getString("address")?.let { java.net.URLDecoder.decode(it, "UTF-8") } ?: ""
@@ -214,6 +218,7 @@ fun MainAppNavigation() {
                     )
                 }
                 composable(Screen.Sync.route) { SyncScreen() }
+                composable(Screen.Transfers.route) { TransfersScreen() }
                 composable(Screen.Pool.route) { PoolScreen() }
                 composable(Screen.Files.route) { backStackEntry ->
                     val address = backStackEntry.arguments?.getString("address")?.let { java.net.URLDecoder.decode(it, "UTF-8") } ?: ""
@@ -288,6 +293,7 @@ fun MainAppNavigation() {
                     )
                 }
                 composable(Screen.Sync.route) { SyncScreen() }
+                composable(Screen.Transfers.route) { TransfersScreen() }
                 composable(Screen.Pool.route) { PoolScreen() }
                 composable(Screen.Files.route) { backStackEntry ->
                     val address = backStackEntry.arguments?.getString("address")?.let { java.net.URLDecoder.decode(it, "UTF-8") } ?: ""

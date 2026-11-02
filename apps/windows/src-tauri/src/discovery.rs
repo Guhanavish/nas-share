@@ -56,7 +56,10 @@ impl MdnsDiscovery {
         properties.insert("version".to_string(), "0.1.0".to_string());
 
         let primary_ip = get_primary_ipv4().unwrap_or_default();
-        crate::log_line(&format!("Registering mDNS service with IP: '{}'", primary_ip));
+        crate::log_line(&format!(
+            "Registering mDNS service with IP: '{}'",
+            primary_ip
+        ));
 
         let my_service = ServiceInfo::new(
             service_type,
@@ -68,7 +71,9 @@ impl MdnsDiscovery {
         )
         .map_err(|e| e.to_string())?;
 
-        self.daemon.register(my_service).map_err(|e| e.to_string())?;
+        self.daemon
+            .register(my_service)
+            .map_err(|e| e.to_string())?;
         Ok(())
     }
 

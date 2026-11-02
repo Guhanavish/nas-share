@@ -6,14 +6,15 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 
 @Database(
-    entities = [TrustedDeviceEntity::class, SharedFolderEntity::class],
-    version = 1,
+    entities = [TrustedDeviceEntity::class, SharedFolderEntity::class, SyncHistoryEntity::class],
+    version = 2,
     exportSchema = false
 )
 abstract class NasDatabase : RoomDatabase() {
 
     abstract fun trustedDeviceDao(): TrustedDeviceDao
     abstract fun sharedFolderDao(): SharedFolderDao
+    abstract fun syncHistoryDao(): SyncHistoryDao
 
     companion object {
         fun create(context: Context): NasDatabase {

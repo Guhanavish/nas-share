@@ -7,6 +7,8 @@ pub mod relay;
 pub mod security;
 pub mod server;
 pub mod sync;
+pub mod thumbnail;
+pub mod transfer;
 pub mod tray;
 
 use serde::{Deserialize, Serialize};
@@ -26,6 +28,9 @@ use crate::tray::TrayManager;
 pub struct AppState {
     pub db: Database,
     pub identity: DeviceIdentity,
+    pub session_mgr: std::sync::Arc<crate::server::SessionManager>,
+    pub transfer_mgr: std::sync::Arc<crate::transfer::TransferManager>,
+    pub thumbnail_mgr: std::sync::Arc<crate::thumbnail::ThumbnailManager>,
     pub discovery: Option<MdnsDiscovery>,
     pub worker_url: String,
     pub relay: RelayMesh,
@@ -59,35 +64,39 @@ async fn get_discovered_devices(
 }
 
 #[tauri::command]
-async fn get_trusted_devices(
-    state: State<'_, AppState>,
-) -> Result<Vec<TrustedDevice>, String> {
+async fn get_trusted_devices(state: State<'_, AppState>) -> Result<Vec<TrustedDevice>, String> {
     state.db.get_trusted_devices()
 }
 
 #[tauri::command]
-async fn list_files(address: String, path: String) -> Result<Vec<FileEntry>, String> {
-    FileProtoClient::list_files(&address, &path).await
+async fn list_files(
+    state: State<'_, AppState>,
+    address: String,
+    path: String,
+) -> Result<Vec<FileEntry>, String> {
+    FileProtoClient::list_files(&address, &path, &state.identity).await
 }
 
 #[tauri::command]
 async fn download_file(
+    state: State<'_, AppState>,
     address: String,
     remote_path: String,
     local_path: String,
 ) -> Result<(), String> {
     let dest = PathBuf::from(local_path);
-    FileProtoClient::download_file(&address, &remote_path, &dest).await
+    FileProtoClient::download_file(&address, &remote_path, &dest, &state.identity).await
 }
 
 #[tauri::command]
 async fn upload_file(
+    state: State<'_, AppState>,
     address: String,
     local_path: String,
     remote_path: String,
 ) -> Result<(), String> {
     let src = PathBuf::from(local_path);
-    FileProtoClient::upload_file(&address, &src, &remote_path).await
+    FileProtoClient::upload_file(&address, &src, &remote_path, &state.identity).await
 }
 
 #[tauri::command]
@@ -114,10 +123,7 @@ async fn add_shared_folder(
 }
 
 #[tauri::command]
-async fn remove_shared_folder(
-    state: State<'_, AppState>,
-    id: String,
-) -> Result<(), String> {
+async fn remove_shared_folder(state: State<'_, AppState>, id: String) -> Result<(), String> {
     state.db.remove_shared_folder(&id)
 }
 
@@ -140,14 +146,16 @@ async fn start_initiator_pairing(
     state: State<'_, AppState>,
     code: String,
 ) -> Result<String, String> {
-    PairingManager::wait_for_peer_pairing(&state.worker_url, &code, &state.identity, &state.db).await
+    let _ = state.session_mgr.set_active_pairing(&code, 300_000);
+    let res =
+        PairingManager::wait_for_peer_pairing(&state.worker_url, &code, &state.identity, &state.db)
+            .await;
+    state.session_mgr.clear_active_pairing();
+    res
 }
 
 #[tauri::command]
-async fn join_pairing(
-    state: State<'_, AppState>,
-    code: String,
-) -> Result<String, String> {
+async fn join_pairing(state: State<'_, AppState>, code: String) -> Result<String, String> {
     PairingManager::join_and_pair(&state.worker_url, &code, &state.identity, &state.db).await
 }
 
@@ -156,15 +164,14 @@ async fn sync_folder(
     state: State<'_, AppState>,
     peer_address: String,
 ) -> Result<SyncStats, String> {
-    SyncEngine::sync_with_peer(&peer_address, &state.db).await
+    SyncEngine::sync_with_peer(&peer_address, &state.db, &state.identity).await
 }
 
 #[tauri::command]
-async fn revoke_device(
-    state: State<'_, AppState>,
-    device_id: String,
-) -> Result<(), String> {
-    state.db.revoke_device(&device_id)
+async fn revoke_device(state: State<'_, AppState>, device_id: String) -> Result<(), String> {
+    state.db.revoke_device(&device_id)?;
+    state.session_mgr.revoke_device_sessions(&device_id);
+    Ok(())
 }
 
 #[tauri::command]
@@ -213,6 +220,21 @@ async fn download_file_remote(
         .await
 }
 
+#[tauri::command]
+async fn get_active_transfers(
+    state: State<'_, AppState>,
+) -> Result<Vec<crate::transfer::TransferMeta>, String> {
+    Ok(state.transfer_mgr.get_active_transfers())
+}
+
+#[tauri::command]
+async fn cancel_transfer(state: State<'_, AppState>, transfer_id: String) -> Result<(), String> {
+    state
+        .transfer_mgr
+        .cancel_transfer(&transfer_id)
+        .map_err(|e| e.to_string())
+}
+
 // -----------------------------------------------------------------------------
 // App Initialization — never panic: log + degrade so the window always opens
 // -----------------------------------------------------------------------------
@@ -239,18 +261,12 @@ fn try_log_line(msg: &str) {
         .append(true)
         .open(&path)
     {
-        let _ = writeln!(
-            f,
-            "[{}] {}",
-            chrono_stamp(),
-            msg
-        );
+        let _ = writeln!(f, "[{}] {}", chrono_stamp(), msg);
     }
     eprintln!("[nas-share] {}", msg);
 }
 
 fn chrono_stamp() -> String {
-    // No chrono dep: seconds since epoch is enough for crash triage.
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_secs().to_string())
@@ -262,11 +278,11 @@ fn ephemeral_identity() -> DeviceIdentity {
         device_id: format!("ephemeral-{}", uuid::Uuid::new_v4()),
         device_name: std::env::var("COMPUTERNAME").unwrap_or_else(|_| "Windows-NAS".to_string()),
         pubkey: String::new(),
+        requires_repair: false,
     }
 }
 
 pub fn run() {
-    // Capture panics to a log file — release builds have no console.
     let prev_hook = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
         try_log_line(&format!("PANIC: {}", info));
@@ -278,14 +294,16 @@ pub fn run() {
         .try_init();
     log_line("trace: 1 - starting Nasend");
 
-    // --- Fallible init: every step degrades instead of .expect()-crashing ---
     let db = match Database::init() {
         Ok(d) => {
             log_line("trace: 2 - Database::init Ok");
             d
         }
         Err(e) => {
-            log_line(&format!("Database::init failed ({}), using in-memory fallback", e));
+            log_line(&format!(
+                "Database::init failed ({}), using in-memory fallback",
+                e
+            ));
             match Database::ephemeral() {
                 Ok(d) => d,
                 Err(e2) => {
@@ -302,7 +320,10 @@ pub fn run() {
             id
         }
         Err(e) => {
-            log_line(&format!("Identity load failed ({}), using ephemeral identity", e));
+            log_line(&format!(
+                "Identity load failed ({}), using ephemeral identity",
+                e
+            ));
             ephemeral_identity()
         }
     };
@@ -313,7 +334,10 @@ pub fn run() {
             Some(d)
         }
         Err(e) => {
-            log_line(&format!("mDNS daemon failed ({}), continuing without LAN discovery", e));
+            log_line(&format!(
+                "mDNS daemon failed ({}), continuing without LAN discovery",
+                e
+            ));
             None
         }
     };
@@ -327,9 +351,15 @@ pub fn run() {
         }
     }
 
+    let session_mgr = std::sync::Arc::new(crate::server::SessionManager::new());
+    let transfer_mgr = std::sync::Arc::new(crate::transfer::TransferManager::new());
+    let thumbnail_mgr = std::sync::Arc::new(crate::thumbnail::ThumbnailManager::default());
     let app_state = AppState {
         db,
         identity,
+        session_mgr,
+        transfer_mgr,
+        thumbnail_mgr,
         discovery,
         worker_url: "wss://nas-signaling.ssgginfotech.workers.dev".to_string(),
         relay: RelayMesh::new(),
@@ -356,11 +386,23 @@ pub fn run() {
             let server_state = handle.state::<AppState>();
             let server_db = server_state.db.clone();
             let server_identity = server_state.identity.clone();
+            let server_session_mgr = server_state.session_mgr.clone();
+            let server_transfer_mgr = server_state.transfer_mgr.clone();
+            let server_thumbnail_mgr = server_state.thumbnail_mgr.clone();
 
             // Spawn HTTP file server independently
             tauri::async_runtime::spawn(async move {
                 log_line(&format!("embedded server starting on :{}", port));
-                if let Err(e) = EmbeddedServer::run(port, server_db, server_identity).await {
+                if let Err(e) = EmbeddedServer::run(
+                    port,
+                    server_db,
+                    server_identity,
+                    server_session_mgr,
+                    server_transfer_mgr,
+                    server_thumbnail_mgr,
+                )
+                .await
+                {
                     log_line(&format!(
                         "embedded server failed ({}). UI still usable; check port {} in use.",
                         e, port
@@ -408,6 +450,8 @@ pub fn run() {
             get_remote_online,
             list_files_remote,
             download_file_remote,
+            get_active_transfers,
+            cancel_transfer,
             sync_folder,
         ])
         .build(tauri::generate_context!());

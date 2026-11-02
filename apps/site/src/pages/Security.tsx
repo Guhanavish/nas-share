@@ -6,7 +6,7 @@ import { GITHUB_REPO } from "../lib/site";
 export function Security() {
   useMeta({
     title: "Security & Architecture — NASend",
-    description: "Technical security architecture, DTLS encryption, and FileProto specification for NASend.",
+    description: "Technical security architecture, DPAPI/Keystore Ed25519 protection, and FileProto specification for NASend.",
     path: "/security",
   });
 
@@ -22,7 +22,7 @@ export function Security() {
           Security Architecture
         </h1>
         <p className="text-base text-[#929690] leading-relaxed max-w-2xl font-sans">
-          NASend is built on the core principle that files move directly between devices without leaving copies on intermediate servers.
+          NASend is built on the core principle that files move directly between sovereign devices without leaving copies on intermediate servers. Every transaction is authenticated cryptographically using hardware-protected keys.
         </p>
       </div>
 
@@ -37,10 +37,10 @@ export function Security() {
           </p>
           <ul className="list-disc pl-5 space-y-1.5 font-mono text-xs">
             <li>
-              <span className="text-[#F2F3F0]">LAN Transport:</span> HTTP/1.1 REST-style endpoints over direct TCP sockets on port <code className="code-inline">8743</code>.
+              <span className="text-[#F2F3F0]">LAN Transport:</span> HTTP/1.1 REST-style endpoints over direct TCP sockets on port <code className="code-inline">8743</code> with challenge-response bearer token authentication.
             </li>
             <li>
-              <span className="text-[#F2F3F0]">WAN Transport:</span> WebRTC DataChannels using DTLS frame streaming.
+              <span className="text-[#F2F3F0]">WAN Transport:</span> WebRTC DataChannels using DTLS frame streaming negotiated through ephemeral Cloudflare signaling.
             </li>
           </ul>
           <p className="text-xs pt-1 font-sans">
@@ -56,60 +56,111 @@ export function Security() {
           </p>
         </section>
 
-        {/* Section 2: Identity & Pairing */}
+        {/* Section 2: Identity & Hardware Key Protection */}
         <section className="space-y-3 border-t border-[#343934] pt-8">
           <h2 className="font-display text-xl font-semibold text-[#F2F3F0]">
-            2. Identity &amp; Key Pinning
+            2. Platform-Protected Ed25519 Identities &amp; Pairing Transcripts
           </h2>
           <p className="font-sans">
-            On first startup, each device generates an Ed25519 keypair consisting of a 32-byte public key and private key stored in local application storage.
+            On first startup, each device generates a real Ed25519 keypair consisting of a 32-byte public key and private key. Private key material is never stored in plaintext, never logged, and never transmitted:
           </p>
+          <ul className="list-disc pl-5 space-y-1.5 font-mono text-xs">
+            <li>
+              <span className="text-[#F2F3F0]">Windows:</span> Encrypted using Windows Data Protection API (<code className="code-inline">DPAPI</code> via <code className="code-inline">CryptProtectData</code>).
+            </li>
+            <li>
+              <span className="text-[#F2F3F0]">Android:</span> Encrypted using Android Keystore with hardware-backed AES-256-GCM master keys.
+            </li>
+          </ul>
           <p className="font-sans">
-            When pairing two devices, an 8-character Crockford Base32 token (e.g. <code className="code-inline">K7M2-Q9XD</code>) is generated. This code excludes visually ambiguous characters (0, O, 1, I, L) to prevent human transcription errors.
-          </p>
-          <p className="font-sans">
-            The pairing handshake verifies the SHA-256 commit of the code and pins the devices&apos; Ed25519 public keys into a local SQLite table (<code className="code-inline">trusted_devices</code>). The pairing code has a 5-minute time-to-live and is burned immediately upon first use. Once paired, subsequent connections verify this pinned key directly without requiring codes again.
+            When pairing, devices exchange an 8-character Crockford Base32 token (e.g. <code className="code-inline">K7M2-Q9XD</code>). Both devices assemble and cryptographically sign a mutual <strong className="text-[#F2F3F0]">Pairing Transcript</strong> binding the pairing code, device IDs, public keys, roles, random 32-byte nonces, and 5-minute expiration timestamps. Codes are burned immediately upon use or cancellation.
           </p>
         </section>
 
-        {/* Section 3: Signaling Server Scope */}
+        {/* Section 3: LAN Authentication & Instant Revocation */}
         <section className="space-y-3 border-t border-[#343934] pt-8">
           <h2 className="font-display text-xl font-semibold text-[#F2F3F0]">
-            3. Signaling Server Scope &amp; Privacy
+            3. Authenticated LAN Endpoints &amp; Instant Session Revocation
           </h2>
           <p className="font-sans">
-            To establish a WebRTC DataChannel across different networks, devices need to exchange session descriptions (SDP offers and answers) and network candidates (ICE). This exchange is mediated by an ephemeral Cloudflare Worker utilizing Durable Objects.
+            All protected LAN endpoints (<code className="code-inline">/api/list</code>, <code className="code-inline">/api/stat</code>, <code className="code-inline">/api/read</code>, <code className="code-inline">/api/write</code>, <code className="code-inline">/api/thumb</code>, <code className="code-inline">/api/sync_manifest</code>) require an authenticated bearer session token.
+          </p>
+          <p className="font-sans">
+            Sessions are established via an Ed25519 challenge-response handshake (<code className="code-inline">/api/auth/challenge</code> and <code className="code-inline">/api/auth/verify</code>) with a 60-second replay-protected challenge window. When a user revokes trust for a device, all active session tokens bound to that device ID are invalidated immediately in memory.
+          </p>
+        </section>
+
+        {/* Section 4: Sharded Cloudflare Presence (Zero File Transit) */}
+        <section className="space-y-3 border-t border-[#343934] pt-8">
+          <h2 className="font-display text-xl font-semibold text-[#F2F3F0]">
+            4. Sharded Cloudflare Signaling &amp; Zero File Payload Transit
+          </h2>
+          <p className="font-sans">
+            To establish WebRTC connections across NAT boundaries without centralized data exposure, an ephemeral Cloudflare Worker orchestrates signaling:
           </p>
           <div className="p-5 rounded-xl border border-[#343934] bg-[#1B1D1B] space-y-2.5 text-xs font-mono">
             <span className="text-[#A3B899] font-medium block">
-              What the Cloudflare Worker sees:
+              Strict Signaling Boundary Guarantees:
             </span>
             <ul className="space-y-1.5 text-[#929690]">
-              <li>✓ The temporary 8-character room identifier</li>
-              <li>✓ Ephemeral SDP strings containing audio/video/data codec negotiation</li>
-              <li>✓ Public IP addresses and port candidates provided by STUN</li>
+              <li>✓ Presence state sharded across 16 Durable Object shards based on device ID hashes</li>
+              <li>✓ Presence connections authenticate via Ed25519 challenge-response signatures</li>
+              <li>✓ Scoped discovery returns presence only for authorized paired devices (no global device lists)</li>
+              <li>✓ Signaling rooms strictly capped at 2 authenticated participants with 5-minute room TTLs</li>
             </ul>
             <span className="text-[#F2F3F0] font-medium block pt-2">
-              What the Cloudflare Worker CANNOT see:
+              Absolute Invariant: Zero File Data Through Cloudflare:
             </span>
             <ul className="space-y-1.5 text-[#929690]">
-              <li>✗ File names, directory listings, or folder paths</li>
-              <li>✗ Private keys or cryptographic secret material</li>
-              <li>✗ File contents, payload bytes, or checksums</li>
+              <li>✗ No file contents, file chunks, or binary streams ever pass through Cloudflare</li>
+              <li>✗ No filenames, folder paths, or directory manifests are ever transmitted to Cloudflare</li>
+              <li>✗ All remote file operations take place exclusively over DTLS-encrypted WebRTC DataChannels</li>
             </ul>
           </div>
+        </section>
+
+        {/* Section 5: Filesystem Sandboxing */}
+        <section className="space-y-3 border-t border-[#343934] pt-8">
+          <h2 className="font-display text-xl font-semibold text-[#F2F3F0]">
+            5. Canonical Filesystem Sandbox Hardening
+          </h2>
           <p className="font-sans">
-            The Durable Object room retains state for at most 60 seconds of inactivity or upon peers sending a <code className="code-inline">leave</code> message. No persistent database or analytics records exist on the signaling server.
+            Both Windows (Rust) and Android (Kotlin) servers enforce component-wise canonical path resolution:
+          </p>
+          <ul className="list-disc pl-5 space-y-1.5 font-mono text-xs">
+            <li>Rejection of path traversal (<code className="code-inline">..</code>), drive letters, UNC prefixes, and NUL bytes.</li>
+            <li>Rejection of Windows reserved device names (<code className="code-inline">CON</code>, <code className="code-inline">PRN</code>, <code className="code-inline">AUX</code>, <code className="code-inline">NUL</code>, <code className="code-inline">COM1-9</code>, <code className="code-inline">LPT1-9</code>).</li>
+            <li>Nearest existing ancestor validation for non-existent upload targets to guarantee confinement before writes occur.</li>
+          </ul>
+        </section>
+
+        {/* Section 6: Resumable Transfers & Integrity */}
+        <section className="space-y-3 border-t border-[#343934] pt-8">
+          <h2 className="font-display text-xl font-semibold text-[#F2F3F0]">
+            6. Resumable Chunked Transfers &amp; SHA-256 Integrity Verification
+          </h2>
+          <p className="font-sans">
+            Transfers stream in 16 KB to 64 KB chunks. Incomplete uploads are written to unique <code className="code-inline">.part</code> files with persistent <code className="code-inline">.meta.json</code> records. Chunk offsets, gaps, and overlaps are validated strictly. Upon completion, the entire file is verified against its declared SHA-256 digest before atomic replacement of the destination file.
           </p>
         </section>
 
-        {/* Section 4: Range Chunk Streaming */}
+        {/* Section 7: Three-Way Sync & Conflict Preservation */}
         <section className="space-y-3 border-t border-[#343934] pt-8">
           <h2 className="font-display text-xl font-semibold text-[#F2F3F0]">
-            4. 16–64 KB Chunk Streaming
+            7. Three-Way Hash Synchronization &amp; Tombstone Deletion
           </h2>
           <p className="font-sans">
-            Large media and archive transfers are served using standard HTTP Range headers (<code className="code-inline">bytes=start-end</code>) sliced into chunks between 16 KB and 64 KB. This allows video players (such as ExoPlayer on Android TV) to scrub arbitrarily without waiting for entire file downloads, and enables interrupted transfers to resume without restarting.
+            Folder sync tracks base, local, and remote SHA-256 hashes in a SQLite <code className="code-inline">sync_history</code> table, avoiding reliance on system clock timestamps. File deletions propagate via persistent tombstones to prevent resurrection. Concurrent modifications preserve both versions under a Keep-Both policy (<code className="code-inline">&lt;filename&gt;.conflict-&lt;device-id&gt;-&lt;timestamp&gt;.&lt;ext&gt;</code>).
+          </p>
+        </section>
+
+        {/* Section 8: Decompression-Bomb Safe Thumbnails */}
+        <section className="space-y-3 border-t border-[#343934] pt-8">
+          <h2 className="font-display text-xl font-semibold text-[#F2F3F0]">
+            8. Decompression-Bomb Safe Image Thumbnails
+          </h2>
+          <p className="font-sans">
+            Image thumbnail requests (<code className="code-inline">/api/thumb</code>) inspect image dimensions before allocating memory. Any image exceeding 8,192 x 8,192 pixels is safely rejected. Valid images are downscaled to 200x200 preserving aspect ratios and cached in a dedicated 50 MB LRU disk cache directory.
           </p>
         </section>
 

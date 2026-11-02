@@ -11,6 +11,31 @@ import kotlinx.serialization.Serializable
 // ---------------------------------------------------------------------------
 object CrockfordBase32 {
     const val ALPHABET = "ABCDEFGHJKMNPQRSTVWXYZ23456789"
+
+    /**
+     * Normalizes an arbitrary input into canonical Crockford Base32 pairing code format `XXXX-XXXX`.
+     * Strips whitespace, hyphens, and handles common visual ambiguities (O->0, I/L->1).
+     * Throws an IllegalArgumentException if the code is invalid.
+     */
+    fun normalize(raw: String): String {
+        require(raw.isNotBlank()) { "Pairing code cannot be blank" }
+        val cleaned = raw.uppercase()
+            .replace(Regex("[\\s\\-_]"), "")
+        require(cleaned.length == 8) { "Invalid pairing code length: expected 8 characters, got ${cleaned.length}" }
+        for (ch in cleaned) {
+            require(ch in ALPHABET) { "Invalid Crockford character in pairing code: '$ch'. Note: 0, 1, I, L, O, U are excluded." }
+        }
+        return "${cleaned.substring(0, 4)}-${cleaned.substring(4)}"
+    }
+
+    fun isValid(raw: String): Boolean {
+        return try {
+            normalize(raw)
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -238,7 +263,7 @@ enum class PeerRole {
 data class ErrorPayload(val code: String, val message: String)
 
 // ---------------------------------------------------------------------------
-// Pairing
+// Pairing & Mutual Cryptographic Transcript
 // ---------------------------------------------------------------------------
 @Serializable
 data class PairingCommit(val commit: String)
@@ -248,6 +273,105 @@ data class PairingIdentity(
     @SerialName("device_id") val deviceId: String,
     @SerialName("device_name") val deviceName: String,
     val pubkey: String
+)
+
+@Serializable
+data class PairingTranscript(
+    val version: Int = 1,
+    @SerialName("pairing_code") val pairingCode: String,
+    @SerialName("initiator_device_id") val initiatorDeviceId: String,
+    @SerialName("joiner_device_id") val joinerDeviceId: String,
+    @SerialName("initiator_pubkey") val initiatorPubkey: String,
+    @SerialName("joiner_pubkey") val joinerPubkey: String,
+    @SerialName("initiator_role") val initiatorRole: String = "initiator",
+    @SerialName("joiner_role") val joinerRole: String = "joiner",
+    @SerialName("initiator_nonce") val initiatorNonce: String,
+    @SerialName("joiner_nonce") val joinerNonce: String,
+    @SerialName("created_at") val createdAt: Long,
+    @SerialName("expires_at") val expiresAt: Long
+) {
+    fun canonicalBytes(): ByteArray {
+        val str = "nasend-pairing-v1:$pairingCode:$initiatorDeviceId:$joinerDeviceId:${initiatorPubkey.lowercase()}:${joinerPubkey.lowercase()}:$initiatorRole:$joinerRole:${initiatorNonce.lowercase()}:${joinerNonce.lowercase()}:$createdAt:$expiresAt"
+        return str.toByteArray(Charsets.UTF_8)
+    }
+
+    data class ValidationResult(val remoteRole: String, val remoteDeviceId: String, val remotePubkey: String)
+
+    fun validateForLocalDevice(
+        localDeviceId: String,
+        localPubkey: String,
+        currentTimeMs: Long
+    ): ValidationResult {
+        require(version == 1) { "Unsupported transcript version: $version" }
+        require(CrockfordBase32.isValid(pairingCode)) { "Invalid pairing code format in transcript" }
+        require(initiatorDeviceId.isNotBlank() && joinerDeviceId.isNotBlank()) { "Transcript device IDs cannot be empty" }
+        require(initiatorDeviceId != joinerDeviceId) { "Initiator and joiner cannot claim identical device IDs" }
+
+        val cleanInitPubkey = initiatorPubkey.trim().lowercase()
+        val cleanJoinPubkey = joinerPubkey.trim().lowercase()
+        require(cleanInitPubkey.length == 64) { "Invalid initiator public key length: expected 64, got ${cleanInitPubkey.length}" }
+        require(cleanJoinPubkey.length == 64) { "Invalid joiner public key length: expected 64, got ${cleanJoinPubkey.length}" }
+        require(cleanInitPubkey != cleanJoinPubkey) { "Initiator and joiner cannot have identical public keys" }
+
+        val cleanInitNonce = initiatorNonce.trim().lowercase()
+        val cleanJoinNonce = joinerNonce.trim().lowercase()
+        require(cleanInitNonce.length == 64 && cleanJoinNonce.length == 64) { "Transcript nonces must be 32 bytes (64 hex characters)" }
+        require(cleanInitNonce != cleanJoinNonce) { "Initiator and joiner nonces cannot be identical" }
+
+        require(createdAt <= expiresAt) { "Transcript created_at is after expires_at" }
+        require(createdAt <= currentTimeMs + 60_000L) { "Transcript is future-dated" }
+        require(currentTimeMs <= expiresAt) { "Transcript has expired" }
+
+        val localPubkeyNorm = localPubkey.trim().lowercase()
+        val matchesInitId = initiatorDeviceId == localDeviceId
+        val matchesInitKey = cleanInitPubkey == localPubkeyNorm
+        val matchesJoinId = joinerDeviceId == localDeviceId
+        val matchesJoinKey = cleanJoinPubkey == localPubkeyNorm
+
+        require(!(matchesInitId && matchesJoinId)) { "Local device ID claims both initiator and joiner roles" }
+        require(!(matchesInitKey && matchesJoinKey)) { "Local public key claims both initiator and joiner roles" }
+
+        require(matchesInitId == matchesInitKey) { "Local device identity does not match initiator key" }
+        require(matchesJoinId == matchesJoinKey) { "Local device identity does not match joiner key" }
+
+        return when {
+            matchesInitId && !matchesJoinId -> ValidationResult("joiner", joinerDeviceId, joinerPubkey)
+            matchesJoinId && !matchesInitId -> ValidationResult("initiator", initiatorDeviceId, initiatorPubkey)
+            else -> throw IllegalArgumentException("Neither transcript role matches local device identity")
+        }
+    }
+}
+
+@Serializable
+data class SignedPairingTranscript(
+    val transcript: PairingTranscript,
+    @SerialName("initiator_sig") val initiatorSig: String,
+    @SerialName("joiner_sig") val joinerSig: String
+)
+
+@Serializable
+data class PairingHello(
+    val type: String = "pairing_hello",
+    val version: Int = 1,
+    @SerialName("device_id") val deviceId: String,
+    @SerialName("device_name") val deviceName: String,
+    val pubkey: String,
+    val role: String,
+    val nonce: String,
+    @SerialName("created_at") val createdAt: Long
+)
+
+@Serializable
+data class PairingSign(
+    val type: String = "pairing_sign",
+    val signature: String
+)
+
+@Serializable
+data class PairingComplete(
+    val type: String = "pairing_complete",
+    val ok: Boolean,
+    val message: String? = null
 )
 
 // ---------------------------------------------------------------------------

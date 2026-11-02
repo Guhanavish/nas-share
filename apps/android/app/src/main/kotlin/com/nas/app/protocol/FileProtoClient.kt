@@ -1,5 +1,11 @@
 package com.nas.app.protocol
 
+import com.nas.app.NasApplication
+import com.nas.app.pairing.DeviceIdentity
+import com.nas.app.server.ChallengeRequest
+import com.nas.app.server.ChallengeResponse
+import com.nas.app.server.VerifyRequest
+import com.nas.app.server.VerifyResponse
 import com.nas.protocol.FileEntry
 import com.nas.protocol.FileMeta
 import com.nas.protocol.ListResponse
@@ -14,8 +20,8 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.File
-import java.io.FileOutputStream
 import java.io.RandomAccessFile
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
 class FileProtoClient {
@@ -27,25 +33,110 @@ class FileProtoClient {
         .writeTimeout(60, TimeUnit.SECONDS)
         .build()
 
-    suspend fun listFiles(peerAddress: String, path: String): List<FileEntry> = withContext(Dispatchers.IO) {
-        val url = "http://$peerAddress/api/list?path=${java.net.URLEncoder.encode(path, "UTF-8")}"
-        val request = Request.Builder().url(url).build()
+    companion object {
+        private val sessionCache = ConcurrentHashMap<String, Pair<String, Long>>()
 
-        client.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) throw Exception("Failed to list files: ${response.code}")
-            val bodyString = response.body?.string() ?: throw Exception("Empty response")
+        fun invalidateSession(peerAddress: String) {
+            sessionCache.remove(peerAddress)
+        }
+    }
+
+    private suspend fun getSessionToken(peerAddress: String): String = withContext(Dispatchers.IO) {
+        val now = System.currentTimeMillis()
+        val cached = sessionCache[peerAddress]
+        if (cached != null && cached.second > now + 30_000) {
+            return@withContext cached.first
+        }
+
+        val myIdentity = DeviceIdentity.getOrCreate(NasApplication.instance)
+
+        // 1. Request Challenge
+        val challengeUrl = "http://$peerAddress/api/auth/challenge"
+        val chReqBody = json.encodeToString(ChallengeRequest.serializer(), ChallengeRequest(myIdentity.deviceId))
+        val chRequest = Request.Builder()
+            .url(challengeUrl)
+            .post(chReqBody.toRequestBody("application/json".toMediaType()))
+            .build()
+
+        val chData = client.newCall(chRequest).execute().use { response ->
+            if (!response.isSuccessful) {
+                throw Exception("Challenge failed: HTTP ${response.code}")
+            }
+            val body = response.body?.string() ?: throw Exception("Empty challenge response")
+            json.decodeFromString<ChallengeResponse>(body)
+        }
+
+        // 2. Sign canonical challenge: nasend-lan-auth-v1:{server_id}:{client_device_id}:{nonce}:{timestamp}
+        val timestamp = System.currentTimeMillis()
+        val canonical = "nasend-lan-auth-v1:${chData.server_id}:${myIdentity.deviceId}:${chData.challenge}:$timestamp"
+        val signature = DeviceIdentity.sign(NasApplication.instance, canonical.toByteArray(Charsets.UTF_8))
+
+        // 3. Verify
+        val verifyUrl = "http://$peerAddress/api/auth/verify"
+        val vReqBody = json.encodeToString(
+            VerifyRequest.serializer(),
+            VerifyRequest(device_id = myIdentity.deviceId, timestamp = timestamp, signature = signature)
+        )
+        val vRequest = Request.Builder()
+            .url(verifyUrl)
+            .post(vReqBody.toRequestBody("application/json".toMediaType()))
+            .build()
+
+        val vData = client.newCall(vRequest).execute().use { response ->
+            if (!response.isSuccessful) {
+                throw Exception("Verify failed: HTTP ${response.code}")
+            }
+            val body = response.body?.string() ?: throw Exception("Empty verify response")
+            json.decodeFromString<VerifyResponse>(body)
+        }
+
+        sessionCache[peerAddress] = Pair(vData.session_token, vData.expires_at)
+        vData.session_token
+    }
+
+    suspend fun listFiles(peerAddress: String, path: String): List<FileEntry> = withContext(Dispatchers.IO) {
+        val encoded = java.net.URLEncoder.encode(path, "UTF-8")
+        val url = "http://$peerAddress/api/list?path=$encoded"
+        var token = getSessionToken(peerAddress)
+
+        var request = Request.Builder().url(url).addHeader("Authorization", "Bearer $token").build()
+        var response = client.newCall(request).execute()
+
+        if (response.code == 401) {
+            response.close()
+            invalidateSession(peerAddress)
+            token = getSessionToken(peerAddress)
+            request = Request.Builder().url(url).addHeader("Authorization", "Bearer $token").build()
+            response = client.newCall(request).execute()
+        }
+
+        response.use { resp ->
+            if (!resp.isSuccessful) throw Exception("Failed to list files: HTTP ${resp.code}")
+            val bodyString = resp.body?.string() ?: throw Exception("Empty response")
             val listResp = json.decodeFromString<ListResponse>(bodyString)
             listResp.entries
         }
     }
 
     suspend fun statFile(peerAddress: String, path: String): FileMeta = withContext(Dispatchers.IO) {
-        val url = "http://$peerAddress/api/stat?path=${java.net.URLEncoder.encode(path, "UTF-8")}"
-        val request = Request.Builder().url(url).build()
+        val encoded = java.net.URLEncoder.encode(path, "UTF-8")
+        val url = "http://$peerAddress/api/stat?path=$encoded"
+        var token = getSessionToken(peerAddress)
 
-        client.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) throw Exception("Failed to stat file: ${response.code}")
-            val bodyString = response.body?.string() ?: throw Exception("Empty response")
+        var request = Request.Builder().url(url).addHeader("Authorization", "Bearer $token").build()
+        var response = client.newCall(request).execute()
+
+        if (response.code == 401) {
+            response.close()
+            invalidateSession(peerAddress)
+            token = getSessionToken(peerAddress)
+            request = Request.Builder().url(url).addHeader("Authorization", "Bearer $token").build()
+            response = client.newCall(request).execute()
+        }
+
+        response.use { resp ->
+            if (!resp.isSuccessful) throw Exception("Failed to stat file: HTTP ${resp.code}")
+            val bodyString = resp.body?.string() ?: throw Exception("Empty response")
             val statResp = json.decodeFromString<StatResponse>(bodyString)
             statResp.meta
         }
@@ -58,34 +149,69 @@ class FileProtoClient {
         offset: Long = 0,
         onProgress: (bytesDownloaded: Long, totalBytes: Long) -> Unit = { _, _ -> }
     ) = withContext(Dispatchers.IO) {
-        val url = "http://$peerAddress/api/read?path=${java.net.URLEncoder.encode(remotePath, "UTF-8")}&offset=$offset"
-        val request = Request.Builder()
-            .url(url)
-            .addHeader("Range", "bytes=$offset-")
-            .build()
+        destinationFile.parentFile?.mkdirs()
+        val partFile = File(destinationFile.parentFile, ".${destinationFile.name}.nas-part")
 
-        client.newCall(request).execute().use { response ->
-            if (!response.isSuccessful && response.code != 206) {
-                throw Exception("Failed to download: HTTP ${response.code}")
+        val initialOffset = if (offset > 0) offset else if (partFile.exists()) partFile.length() else 0L
+        val encoded = java.net.URLEncoder.encode(remotePath, "UTF-8")
+        val url = "http://$peerAddress/api/read?path=$encoded&offset=$initialOffset"
+        var token = getSessionToken(peerAddress)
+
+        var request = Request.Builder()
+            .url(url)
+            .addHeader("Authorization", "Bearer $token")
+            .addHeader("Range", "bytes=$initialOffset-")
+            .build()
+        var response = client.newCall(request).execute()
+
+        if (response.code == 401) {
+            response.close()
+            invalidateSession(peerAddress)
+            token = getSessionToken(peerAddress)
+            request = Request.Builder()
+                .url(url)
+                .addHeader("Authorization", "Bearer $token")
+                .addHeader("Range", "bytes=$initialOffset-")
+                .build()
+            response = client.newCall(request).execute()
+        }
+
+        response.use { resp ->
+            if (!resp.isSuccessful && resp.code != 206) {
+                throw Exception("Failed to download: HTTP ${resp.code}")
             }
 
-            val responseBody = response.body ?: throw Exception("Missing body")
+            val responseBody = resp.body ?: throw Exception("Missing body")
             val contentLength = responseBody.contentLength()
-            val totalBytes = if (contentLength > 0) offset + contentLength else -1L
+            val totalBytes = if (contentLength > 0) initialOffset + contentLength else -1L
 
-            destinationFile.parentFile?.mkdirs()
-            RandomAccessFile(destinationFile, "rw").use { raf ->
-                raf.seek(offset)
+            val isPartial = resp.code == 206
+            RandomAccessFile(partFile, "rw").use { raf ->
+                if (isPartial && initialOffset > 0) {
+                    raf.seek(initialOffset)
+                } else {
+                    raf.setLength(0)
+                    raf.seek(0)
+                }
+
                 val buffer = ByteArray(64 * 1024) // 64KB chunk
                 val inputStream = responseBody.byteStream()
                 var bytesRead: Int
-                var downloaded = offset
+                var downloaded = if (isPartial) initialOffset else 0L
 
                 while (inputStream.read(buffer).also { bytesRead = it } != -1) {
                     raf.write(buffer, 0, bytesRead)
                     downloaded += bytesRead
                     onProgress(downloaded, totalBytes)
                 }
+            }
+
+            // Atomic rename to final destination
+            if (destinationFile.exists()) {
+                destinationFile.delete()
+            }
+            if (!partFile.renameTo(destinationFile)) {
+                throw java.io.IOException("Failed to finalize downloaded file")
             }
         }
     }
@@ -98,8 +224,37 @@ class FileProtoClient {
         onProgress: (bytesUploaded: Long, totalBytes: Long) -> Unit = { _, _ -> }
     ) = withContext(Dispatchers.IO) {
         val totalBytes = localFile.length()
-        val chunkSize = 64 * 1024 // 64KB chunks for smooth progress and resume
+        val chunkSize = 64 * 1024 // 64KB chunks
         var currentOffset = offset
+        var token = getSessionToken(peerAddress)
+
+        val sha256 = com.nas.app.transfer.TransferManager.calculateSha256(localFile)
+        val transferId = "tx-${java.util.UUID.randomUUID()}"
+        val encoded = java.net.URLEncoder.encode(remotePath, "UTF-8")
+
+        // Handle zero-byte files
+        if (totalBytes == 0L) {
+            val url = "http://$peerAddress/api/write?path=$encoded&offset=0&transfer_id=$transferId&total_size=0&sha256=$sha256"
+            val body = ByteArray(0).toRequestBody("application/octet-stream".toMediaType())
+            var request = Request.Builder().url(url).addHeader("Authorization", "Bearer $token").post(body).build()
+            var response = client.newCall(request).execute()
+
+            if (response.code == 401) {
+                response.close()
+                invalidateSession(peerAddress)
+                token = getSessionToken(peerAddress)
+                request = Request.Builder().url(url).addHeader("Authorization", "Bearer $token").post(body).build()
+                response = client.newCall(request).execute()
+            }
+
+            response.use { resp ->
+                if (!resp.isSuccessful) {
+                    throw Exception("Failed to upload zero-byte file: HTTP ${resp.code}")
+                }
+            }
+            onProgress(0, 0)
+            return@withContext
+        }
 
         RandomAccessFile(localFile, "r").use { raf ->
             val buffer = ByteArray(chunkSize)
@@ -111,13 +266,31 @@ class FileProtoClient {
                 if (read <= 0) break
 
                 val chunk = buffer.copyOf(read)
-                val url = "http://$peerAddress/api/write?path=${java.net.URLEncoder.encode(remotePath, "UTF-8")}&offset=$currentOffset"
+                val url = "http://$peerAddress/api/write?path=$encoded&offset=$currentOffset&transfer_id=$transferId&total_size=$totalBytes&sha256=$sha256"
                 val body = chunk.toRequestBody("application/octet-stream".toMediaType())
-                val request = Request.Builder().url(url).post(body).build()
 
-                client.newCall(request).execute().use { response ->
-                    if (!response.isSuccessful) {
-                        throw Exception("Failed to upload chunk at offset $currentOffset: ${response.code}")
+                var request = Request.Builder()
+                    .url(url)
+                    .addHeader("Authorization", "Bearer $token")
+                    .post(body)
+                    .build()
+                var response = client.newCall(request).execute()
+
+                if (response.code == 401) {
+                    response.close()
+                    invalidateSession(peerAddress)
+                    token = getSessionToken(peerAddress)
+                    request = Request.Builder()
+                        .url(url)
+                        .addHeader("Authorization", "Bearer $token")
+                        .post(body)
+                        .build()
+                    response = client.newCall(request).execute()
+                }
+
+                response.use { resp ->
+                    if (!resp.isSuccessful) {
+                        throw Exception("Failed to upload chunk at offset $currentOffset: HTTP ${resp.code}")
                     }
                 }
 
@@ -128,12 +301,24 @@ class FileProtoClient {
     }
 
     suspend fun getSyncManifest(peerAddress: String, path: String = "/"): List<SyncManifestEntry> = withContext(Dispatchers.IO) {
-        val url = "http://$peerAddress/api/sync_manifest?path=${java.net.URLEncoder.encode(path, "UTF-8")}"
-        val request = Request.Builder().url(url).build()
+        val encoded = java.net.URLEncoder.encode(path, "UTF-8")
+        val url = "http://$peerAddress/api/sync_manifest?path=$encoded"
+        var token = getSessionToken(peerAddress)
 
-        client.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) throw Exception("Failed to get sync manifest: ${response.code}")
-            val bodyString = response.body?.string() ?: throw Exception("Empty response")
+        var request = Request.Builder().url(url).addHeader("Authorization", "Bearer $token").build()
+        var response = client.newCall(request).execute()
+
+        if (response.code == 401) {
+            response.close()
+            invalidateSession(peerAddress)
+            token = getSessionToken(peerAddress)
+            request = Request.Builder().url(url).addHeader("Authorization", "Bearer $token").build()
+            response = client.newCall(request).execute()
+        }
+
+        response.use { resp ->
+            if (!resp.isSuccessful) throw Exception("Failed to get sync manifest: HTTP ${resp.code}")
+            val bodyString = resp.body?.string() ?: throw Exception("Empty response")
             val manifestResp = json.decodeFromString<SyncManifestApiResult>(bodyString)
             manifestResp.entries
         }

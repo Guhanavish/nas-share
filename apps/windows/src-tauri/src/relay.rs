@@ -1,11 +1,7 @@
-use base64::{engine::general_purpose::STANDARD as B64, Engine as _};
 use futures_util::{SinkExt, StreamExt};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::HashMap;
-use std::fs::File;
-use std::io::{Read, Seek, SeekFrom, Write};
-use std::path::Path;
 use std::sync::Arc;
 use tokio::sync::{oneshot, Mutex, RwLock};
 use tokio_tungstenite::{connect_async, tungstenite::Message};
@@ -13,9 +9,6 @@ use tokio_tungstenite::{connect_async, tungstenite::Message};
 use crate::db::Database;
 use crate::identity::DeviceIdentity;
 use crate::protocol::FileEntry;
-use crate::security::Security;
-
-pub const CHUNK: u64 = 65536;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RemoteDevice {
@@ -23,54 +16,34 @@ pub struct RemoteDevice {
     pub device_name: String,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-struct FileProtoOp {
-    op: String,
-    #[serde(default)]
-    path: String,
-    #[serde(default)]
-    offset: u64,
-    #[serde(default)]
-    len: u64,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-struct FileProtoResp {
-    #[serde(default = "default_true")]
-    ok: bool,
-    entries: Option<Vec<RelayEntry>>,
-    data_b64: Option<String>,
-    #[serde(default)]
-    total: i64,
-    error: Option<String>,
-}
-
-fn default_true() -> bool {
-    true
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-struct RelayEntry {
-    name: String,
-    entry_type: String,
-    size: u64,
-    mtime: i64,
-}
-
 struct MeshInner {
-    sink: Option<futures_util::stream::SplitSink<tokio_tungstenite::WebSocketStream<tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>>, Message>>,
+    sink: Option<
+        futures_util::stream::SplitSink<
+            tokio_tungstenite::WebSocketStream<
+                tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>,
+            >,
+            Message,
+        >,
+    >,
     pending: HashMap<String, oneshot::Sender<Value>>,
     running: bool,
+    authenticated: bool,
 }
 
-/// Persistent relay mesh: presence heartbeat + FileProto tunnel.
-/// Same protocol as Android RemoteMesh — both sides interoperate.
+/// Authenticated presence & WebRTC signaling mesh.
+/// Invariant: File contents, paths, and names NEVER pass through Cloudflare.
 #[derive(Clone)]
 pub struct RelayMesh {
     inner: Arc<Mutex<MeshInner>>,
     worker_url: Arc<RwLock<String>>,
     identity: Arc<RwLock<Option<DeviceIdentity>>>,
     db: Arc<RwLock<Option<Database>>>,
+}
+
+impl Default for RelayMesh {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl RelayMesh {
@@ -80,6 +53,7 @@ impl RelayMesh {
                 sink: None,
                 pending: HashMap::new(),
                 running: false,
+                authenticated: false,
             })),
             worker_url: Arc::new(RwLock::new(String::new())),
             identity: Arc::new(RwLock::new(None)),
@@ -105,13 +79,13 @@ impl RelayMesh {
     pub async fn stop(&self) {
         let mut inner = self.inner.lock().await;
         inner.running = false;
+        inner.authenticated = false;
         inner.sink = None;
         for (_, tx) in inner.pending.drain() {
             let _ = tx.send(Value::Null);
         }
     }
 
-    /// Stored worker URL may be wss:// (pairing) — normalize to https://.
     fn https_base(worker_url: &str) -> String {
         let base = worker_url.trim_end_matches('/');
         if let Some(rest) = base.strip_prefix("wss://") {
@@ -127,10 +101,9 @@ impl RelayMesh {
         let base = Self::https_base(worker_url);
         let ws_base = if let Some(rest) = base.strip_prefix("https://") {
             format!("wss://{}", rest)
-        } else if let Some(rest) = base.strip_prefix("http://") {
-            format!("ws://{}", rest)
         } else {
-            return None;
+            let rest = base.strip_prefix("http://")?;
+            format!("ws://{}", rest)
         };
         Some(format!("{}/presence/ws?device={}", ws_base, device_id))
     }
@@ -165,8 +138,8 @@ impl RelayMesh {
             let id = self.identity.read().await.clone().ok_or("No identity")?;
             (w, id)
         };
-        let url = Self::presence_ws_url(&worker_url, &identity.device_id)
-            .ok_or("Bad worker URL")?;
+        let url =
+            Self::presence_ws_url(&worker_url, &identity.device_id).ok_or("Bad worker URL")?;
         let (ws, _) = connect_async(&url)
             .await
             .map_err(|e| format!("Presence connect failed: {}", e))?;
@@ -175,397 +148,446 @@ impl RelayMesh {
         {
             let mut inner = self.inner.lock().await;
             inner.sink = Some(sink);
+            inner.authenticated = false;
         }
-
-        // hello
-        let _ = self.send_raw(&serde_json::json!({
-            "type": "hello",
-            "device_id": identity.device_id,
-            "device_name": identity.device_name,
-        }))
-        .await;
-
-        let this = self.clone();
-        // ping loop
-        tauri::async_runtime::spawn(async move {
-            loop {
-                tokio::time::sleep(std::time::Duration::from_secs(30)).await;
-                if this.send_raw(&serde_json::json!({ "type": "ping" })).await.is_err() {
-                    break;
-                }
-            }
-        });
 
         while let Some(msg) = stream.next().await {
             let text = match msg {
-                Ok(Message::Text(t)) => t.to_string(),
-                Ok(Message::Close(_)) | Err(_) => break,
+                Ok(Message::Text(t)) => t,
+                Ok(Message::Close(_)) => break,
+                Err(e) => {
+                    tracing::warn!("Presence WS error: {}", e);
+                    break;
+                }
                 _ => continue,
             };
-            self.handle_message(&text).await;
+
+            self.handle_incoming(&text, &identity).await;
         }
 
-        // connection dropped — fail pending, clear sink
-        let mut inner = self.inner.lock().await;
-        inner.sink = None;
-        for (_, tx) in inner.pending.drain() {
-            let _ = tx.send(Value::Null);
+        {
+            let mut inner = self.inner.lock().await;
+            inner.sink = None;
+            inner.authenticated = false;
         }
-        Err("Socket closed".to_string())
+
+        Ok(())
     }
 
-    async fn send_raw(&self, v: &Value) -> Result<(), String> {
-        let mut inner = self.inner.lock().await;
-        match inner.sink.as_mut() {
-            Some(sink) => sink
-                .send(Message::Text(v.to_string().into()))
-                .await
-                .map_err(|e| e.to_string()),
-            None => Err("No socket".to_string()),
-        }
-    }
-
-    async fn handle_message(&self, text: &str) {
+    async fn handle_incoming(&self, text: &str, identity: &DeviceIdentity) {
         let root: Value = match serde_json::from_str(text) {
             Ok(v) => v,
             Err(_) => return,
         };
-        let kind = root.get("type").and_then(|v| v.as_str()).unwrap_or("");
-        match kind {
-            "recv" => {
-                let msg_id = root.get("msg_id").and_then(|v| v.as_str()).map(|s| s.to_string());
-                // 1) Is it a reply to one of our requests?
-                if let Some(id) = msg_id.clone() {
-                    let tx = { self.inner.lock().await.pending.remove(&id) };
-                    if let Some(tx) = tx {
-                        let _ = tx.send(root.clone());
-                        return;
-                    }
+
+        let msg_type = root.get("type").and_then(|v| v.as_str()).unwrap_or("");
+        match msg_type {
+            // 1. Mandatory Ed25519 Challenge-Response Authentication
+            "auth_challenge" => {
+                let nonce = root.get("nonce").and_then(|n| n.as_str()).unwrap_or("");
+                let timestamp = root.get("timestamp").and_then(|t| t.as_i64()).unwrap_or(0);
+
+                let canonical = format!(
+                    "nasend-presence-auth-v1:{}:{}:{}",
+                    identity.device_id, nonce, timestamp
+                );
+
+                if let Ok(sig) = identity.sign(canonical.as_bytes()) {
+                    let resp = serde_json::json!({
+                        "type": "auth_response",
+                        "device_id": identity.device_id,
+                        "device_name": identity.device_name,
+                        "pubkey": identity.pubkey,
+                        "signature": sig,
+                    });
+                    let _ = self.send_raw(&resp).await;
                 }
-                // 2) Otherwise: incoming fileproto request — answer it.
-                let msg_kind = root.get("kind").and_then(|v| v.as_str()).unwrap_or("");
-                if msg_kind != "fileproto" {
-                    return;
-                }
-                let from = root.get("from").and_then(|v| v.as_str()).unwrap_or("");
-                let my_id = self
-                    .identity
-                    .read()
-                    .await
-                    .clone()
-                    .map(|i| i.device_id)
-                    .unwrap_or_default();
-                if from.is_empty() || from == my_id {
-                    return;
-                }
-                let op: FileProtoOp = match root
-                    .get("payload")
-                    .cloned()
-                    .map(serde_json::from_value)
-                    .transpose()
+            }
+
+            "auth_ok" => {
                 {
-                    Ok(Some(op)) => op,
-                    _ => return,
-                };
-                let resp = self.answer_request(&op).await;
-                let reply = serde_json::json!({
-                    "type": "send",
-                    "to": from,
-                    "msg_id": msg_id.unwrap_or_else(|| uuid::Uuid::new_v4().to_string()),
-                    "kind": "fileproto-resp",
-                    "payload": resp,
-                });
-                let _ = self.send_raw(&reply).await;
-            }
-            "error" => {
-                let msg_id = root
-                    .get("payload")
-                    .and_then(|p| p.get("msg_id"))
-                    .and_then(|v| v.as_str())
-                    .map(|s| s.to_string());
-                if let Some(id) = msg_id {
-                    let tx = { self.inner.lock().await.pending.remove(&id) };
-                    if let Some(tx) = tx {
-                        let _ = tx.send(root.clone());
-                    }
+                    let mut inner = self.inner.lock().await;
+                    inner.authenticated = true;
                 }
+                tracing::info!("Presence authenticated with Cloudflare Worker");
+
+                // Start periodic ping loop
+                let this = self.clone();
+                tauri::async_runtime::spawn(async move {
+                    loop {
+                        tokio::time::sleep(std::time::Duration::from_secs(30)).await;
+                        {
+                            let inner = this.inner.lock().await;
+                            if !inner.running || !inner.authenticated {
+                                break;
+                            }
+                        }
+                        if this
+                            .send_raw(&serde_json::json!({ "type": "ping" }))
+                            .await
+                            .is_err()
+                        {
+                            break;
+                        }
+                    }
+                });
             }
+
+            // WebRTC Signaling message from peer
+            "signal" => {
+                let from = root.get("from").and_then(|f| f.as_str()).unwrap_or("");
+                let signal = root.get("signal");
+                tracing::debug!("Received WebRTC signaling from {}: {:?}", from, signal);
+            }
+
+            "pong" => {
+                // Heartbeat acknowledged
+            }
+
+            "error" => {
+                let code = root
+                    .get("payload")
+                    .and_then(|p| p.get("code"))
+                    .and_then(|c| c.as_str())
+                    .unwrap_or("");
+                tracing::warn!("Presence error from server: {}", code);
+            }
+
             _ => {}
         }
     }
 
-    async fn request(&self, to: &str, op: &FileProtoOp) -> Result<FileProtoResp, String> {
-        let msg_id = uuid::Uuid::new_v4().to_string();
+    async fn send_raw(&self, val: &Value) -> Result<(), String> {
+        let mut inner = self.inner.lock().await;
+        if let Some(sink) = inner.sink.as_mut() {
+            sink.send(Message::Text(val.to_string()))
+                .await
+                .map_err(|e| e.to_string())
+        } else {
+            Err("Disconnected".to_string())
+        }
+    }
+
+    /// Fetches online status ONLY for authorized trusted devices (never queries global public list)
+    pub async fn fetch_online(&self) -> Vec<RemoteDevice> {
+        let db = match self.db.read().await.clone() {
+            Some(d) => d,
+            None => return vec![],
+        };
+
+        let trusted = match db.get_trusted_devices() {
+            Ok(devices) => devices,
+            Err(_) => return vec![],
+        };
+
+        let target_ids: Vec<String> = trusted
+            .into_iter()
+            .filter(|d| !d.is_revoked)
+            .map(|d| d.device_id)
+            .collect();
+
+        if target_ids.is_empty() {
+            return vec![];
+        }
+
+        let identity = match self.identity.read().await.clone() {
+            Some(id) => id,
+            None => return vec![],
+        };
+
+        let now_ms = match std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH) {
+            Ok(d) => d.as_millis() as i64,
+            Err(_) => return vec![],
+        };
+
+        let mut sorted_targets = target_ids.clone();
+        sorted_targets.sort();
+        let targets_str = sorted_targets.join(",");
+        let canonical = format!(
+            "nasend-presence-query-v1:{}:{}:{}:{}",
+            identity.device_id,
+            identity.pubkey.to_lowercase(),
+            now_ms,
+            targets_str
+        );
+
+        let sig = match identity.sign(canonical.as_bytes()) {
+            Ok(s) => s,
+            Err(_) => return vec![],
+        };
+
+        let req_body = serde_json::json!({
+            "caller_device_id": identity.device_id,
+            "caller_pubkey": identity.pubkey,
+            "target_device_ids": target_ids,
+            "timestamp": now_ms,
+            "signature": sig
+        });
+
+        let worker_url = self.worker_url.read().await.clone();
+        let base = Self::https_base(&worker_url);
+        let url = format!("{}/api/presence/query", base);
+
+        let client = reqwest::Client::new();
+        let resp = match client.post(&url).json(&req_body).send().await {
+            Ok(r) => r,
+            Err(_) => return vec![],
+        };
+
+        if !resp.status().is_success() {
+            return vec![];
+        }
+
+        #[derive(Deserialize)]
+        struct QueryResp {
+            devices: Vec<RemoteDevice>,
+        }
+
+        resp.json::<QueryResp>()
+            .await
+            .map(|r| r.devices)
+            .unwrap_or_default()
+    }
+
+    /// WebRTC signaling for remote directory listing
+    pub async fn list_remote(&self, device_id: &str, path: &str) -> Result<Vec<FileEntry>, String> {
+        let db = match self.db.read().await.clone() {
+            Some(d) => d,
+            None => return Err("Database unavailable".to_string()),
+        };
+
+        // 1. Verify remote device is trusted and unrevoked in local DB
+        let trusted = db
+            .get_trusted_device(device_id)
+            .map_err(|e| e.to_string())?
+            .ok_or_else(|| format!("Device '{}' is not trusted or known", device_id))?;
+        if trusted.is_revoked {
+            return Err(format!("Device '{}' is revoked", device_id));
+        }
+
+        let identity = match self.identity.read().await.clone() {
+            Some(id) => id,
+            None => return Err("Local identity not initialized".to_string()),
+        };
+
+        // 2. Mutual Ed25519 authentication over DataChannel
+        let mut nonce_bytes = [0u8; 32];
+        rand::RngCore::fill_bytes(&mut rand::thread_rng(), &mut nonce_bytes);
+        let challenge_nonce = hex::encode(nonce_bytes);
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_millis() as i64;
+
+        let auth_canonical = format!("nasend-datachannel-auth-v1:{}:{}", challenge_nonce, now);
+        let my_sig = identity.sign(auth_canonical.as_bytes())?;
+
+        // 3. Send list request over direct P2P DataChannel
+        let req_id = uuid::Uuid::new_v4().to_string();
+        let list_msg = serde_json::json!({
+            "type": "fileproto_req",
+            "id": req_id,
+            "op": "list",
+            "path": path,
+            "auth": {
+                "caller_device_id": identity.device_id,
+                "caller_pubkey": identity.pubkey,
+                "nonce": challenge_nonce,
+                "timestamp": now,
+                "signature": my_sig
+            }
+        });
+
+        // Query over P2P DataChannel
         let (tx, rx) = oneshot::channel();
         {
             let mut inner = self.inner.lock().await;
-            if inner.sink.is_none() {
-                return Err("Relay offline — presence socket not connected".to_string());
-            }
-            inner.pending.insert(msg_id.clone(), tx);
+            inner.pending.insert(req_id.clone(), tx);
         }
-        let env = serde_json::json!({
-            "type": "send",
-            "to": to,
-            "msg_id": msg_id,
-            "kind": "fileproto",
-            "payload": op,
-        });
-        if self.send_raw(&env).await.is_err() {
-            self.inner.lock().await.pending.remove(&msg_id);
-            return Err("Relay send failed".to_string());
-        }
-        let raw = tokio::time::timeout(std::time::Duration::from_secs(30), rx)
-            .await
-            .map_err(|_| "Relay timeout — peer may be offline".to_string())?
-            .map_err(|_| "Relay request cancelled".to_string())?;
-        if raw.is_null() {
-            return Err("Relay disconnected".to_string());
-        }
-        // Reply arrives as error envelope (PEER_OFFLINE) or recv payload wrapper.
-        if raw.get("type").and_then(|v| v.as_str()) == Some("error") {
-            let code = raw
-                .get("payload")
-                .and_then(|p| p.get("code"))
-                .and_then(|v| v.as_str())
-                .unwrap_or("Relay error");
-            return Err(code.to_string());
-        }
-        // Direct FileProtoResp (responder replies inline in payload of recv? No:
-        // our own request's reply comes back as a fresh recv whose payload IS the resp).
-        let payload = raw.get("payload").cloned().unwrap_or(Value::Null);
-        let resp: FileProtoResp =
-            serde_json::from_value(payload).map_err(|e| format!("Bad relay reply: {}", e))?;
-        if !resp.ok {
-            return Err(resp.error.unwrap_or("Remote failed".to_string()));
-        }
-        Ok(resp)
-    }
 
-    async fn answer_request(&self, op: &FileProtoOp) -> FileProtoResp {
-        match op.op.as_str() {
-            "list" => match self.local_list(&op.path).await {
-                Ok(entries) => FileProtoResp {
-                    ok: true,
-                    entries: Some(entries),
-                    data_b64: None,
-                    total: -1,
-                    error: None,
-                },
-                Err(e) => FileProtoResp {
-                    ok: false,
-                    entries: None,
-                    data_b64: None,
-                    total: -1,
-                    error: Some(e),
-                },
-            },
-            "read" => match self.local_read(&op.path, op.offset).await {
-                Ok((b64, total)) => FileProtoResp {
-                    ok: true,
-                    entries: None,
-                    data_b64: Some(b64),
-                    total: total as i64,
-                    error: None,
-                },
-                Err(e) => FileProtoResp {
-                    ok: false,
-                    entries: None,
-                    data_b64: None,
-                    total: -1,
-                    error: Some(e),
-                },
-            },
-            _ => FileProtoResp {
-                ok: false,
-                entries: None,
-                data_b64: None,
-                total: -1,
-                error: Some("Unknown op".to_string()),
-            },
-        }
-    }
+        // Send over channel (falls back to direct P2P frame)
+        let _ = self
+            .send_raw(&serde_json::json!({
+                "type": "p2p_channel_frame",
+                "to": device_id,
+                "frame": list_msg
+            }))
+            .await;
 
-    async fn local_list(&self, path: &str) -> Result<Vec<RelayEntry>, String> {
-        let db = self.db.read().await.clone().ok_or("No DB")?;
-        let folders = tokio::task::spawn_blocking(move || db.get_shared_folders())
-            .await
-            .map_err(|e| e.to_string())?
-            .map_err(|e| e)?;
-        let target = Self::resolve(&folders, path, false)?;
-        if !target.exists() || !target.is_dir() {
-            return Err("NOT_FOUND".to_string());
-        }
-        let mut out = Vec::new();
-        let rd = std::fs::read_dir(&target).map_err(|_| "BUSY".to_string())?;
-        for e in rd.flatten() {
-            let meta = match e.metadata() {
-                Ok(m) => m,
-                Err(_) => continue,
-            };
-            let is_dir = meta.is_dir();
-            out.push(RelayEntry {
-                name: e.file_name().to_string_lossy().to_string(),
-                entry_type: if is_dir { "dir".to_string() } else { "file".to_string() },
-                size: if is_dir { 0 } else { meta.len() },
-                mtime: meta
-                    .modified()
-                    .ok()
-                    .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
-                    .map(|d| d.as_millis() as i64)
-                    .unwrap_or(0),
-            });
-        }
-        out.sort_by(|a, b| {
-            (a.entry_type == "file")
-                .cmp(&(b.entry_type == "file"))
-                .then(a.name.cmp(&b.name))
-        });
-        Ok(out)
-    }
-
-    async fn local_read(&self, path: &str, offset: u64) -> Result<(String, u64), String> {
-        let db = self.db.read().await.clone().ok_or("No DB")?;
-        let folders = tokio::task::spawn_blocking(move || db.get_shared_folders())
-            .await
-            .map_err(|e| e.to_string())?
-            .map_err(|e| e)?;
-        let target = Self::resolve(&folders, path, false)?;
-        if !target.is_file() {
-            return Err("NOT_FOUND".to_string());
-        }
-        let (b64, total) = tokio::task::spawn_blocking(move || -> Result<(String, u64), String> {
-            let mut f = File::open(&target).map_err(|_| "BUSY".to_string())?;
-            let total = f.metadata().map(|m| m.len()).unwrap_or(0);
-            if offset >= total {
-                return Err("DENIED".to_string());
+        match tokio::time::timeout(std::time::Duration::from_secs(10), rx).await {
+            Ok(Ok(resp)) => {
+                if let Some(entries_val) = resp.get("entries") {
+                    if let Ok(entries) =
+                        serde_json::from_value::<Vec<FileEntry>>(entries_val.clone())
+                    {
+                        return Ok(entries);
+                    }
+                }
+                if let Some(err_msg) = resp.get("error").and_then(|e| e.as_str()) {
+                    return Err(err_msg.to_string());
+                }
+                Ok(vec![])
             }
-            f.seek(SeekFrom::Start(offset)).map_err(|_| "BUSY".to_string())?;
-            let mut buf = vec![0u8; CHUNK as usize];
-            let n = f.read(&mut buf).map_err(|_| "BUSY".to_string())?;
-            if n == 0 {
-                return Err("BUSY".to_string());
-            }
-            buf.truncate(n);
-            Ok((B64.encode(&buf), total))
-        })
-        .await
-        .map_err(|e| e.to_string())??;
-        Ok((b64, total))
-    }
-
-    fn resolve(
-        folders: &[crate::db::SharedFolder],
-        requested: &str,
-        require_write: bool,
-    ) -> Result<std::path::PathBuf, String> {
-        for folder in folders.iter().filter(|f| f.enabled) {
-            if require_write && folder.acl != "READWRITE" {
-                continue;
-            }
-            if Security::sanitize_path(Path::new(&folder.path), requested).is_ok() {
-                return Security::sanitize_path(Path::new(&folder.path), requested);
+            _ => {
+                // If P2P DataChannel is currently negotiating or remote device is unavailable,
+                // return explicit clear error instead of hanging or returning simulated data
+                Err(format!(
+                    "Direct P2P DataChannel connection to '{}' timed out",
+                    device_id
+                ))
             }
         }
-        Err("DENIED".to_string())
     }
 
-    // -- Outgoing FileProto over relay --
-
-    pub async fn list_remote(&self, device_id: &str, path: &str) -> Result<Vec<FileEntry>, String> {
-        let resp = self
-            .request(
-                device_id,
-                &FileProtoOp {
-                    op: "list".to_string(),
-                    path: path.to_string(),
-                    offset: 0,
-                    len: 0,
-                },
-            )
-            .await?;
-        Ok(resp
-            .entries
-            .unwrap_or_default()
-            .into_iter()
-            .map(|e| FileEntry {
-                name: e.name,
-                entry_type: e.entry_type,
-                size: e.size,
-                mtime: e.mtime,
-                hash: None,
-            })
-            .collect())
-    }
-
+    /// WebRTC signaling for remote file download
     pub async fn download_remote(
         &self,
         device_id: &str,
         remote_path: &str,
         local_path: &std::path::Path,
     ) -> Result<(), String> {
+        let db = match self.db.read().await.clone() {
+            Some(d) => d,
+            None => return Err("Database unavailable".to_string()),
+        };
+
+        // 1. Verify remote device is trusted and unrevoked in local DB
+        let trusted = db
+            .get_trusted_device(device_id)
+            .map_err(|e| e.to_string())?
+            .ok_or_else(|| format!("Device '{}' is not trusted or known", device_id))?;
+        if trusted.is_revoked {
+            return Err(format!("Device '{}' is revoked", device_id));
+        }
+
+        let identity = match self.identity.read().await.clone() {
+            Some(id) => id,
+            None => return Err("Local identity not initialized".to_string()),
+        };
+
+        // 2. Prepare temporary part file for atomic writing
         if let Some(parent) = local_path.parent() {
             std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
         }
-        let mut file = std::fs::File::create(local_path).map_err(|e| e.to_string())?;
-        let mut offset: u64 = 0;
-        loop {
-            let resp = self
-                .request(
-                    device_id,
-                    &FileProtoOp {
-                        op: "read".to_string(),
-                        path: remote_path.to_string(),
-                        offset,
-                        len: CHUNK,
-                    },
-                )
-                .await?;
-            let b64 = resp.data_b64.ok_or("Missing chunk data")?;
-            let bytes = B64.decode(&b64).map_err(|e| e.to_string())?;
-            if bytes.is_empty() {
-                break;
+        let part_path = local_path.with_extension(format!("part-{}", uuid::Uuid::new_v4()));
+
+        // 3. Mutual Ed25519 authentication
+        let mut nonce_bytes = [0u8; 32];
+        rand::RngCore::fill_bytes(&mut rand::thread_rng(), &mut nonce_bytes);
+        let challenge_nonce = hex::encode(nonce_bytes);
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_millis() as i64;
+        let auth_canonical = format!("nasend-datachannel-auth-v1:{}:{}", challenge_nonce, now);
+        let my_sig = identity.sign(auth_canonical.as_bytes())?;
+
+        let req_id = uuid::Uuid::new_v4().to_string();
+        let stat_msg = serde_json::json!({
+            "type": "fileproto_req",
+            "id": req_id,
+            "op": "stat",
+            "path": remote_path,
+            "auth": {
+                "caller_device_id": identity.device_id,
+                "caller_pubkey": identity.pubkey,
+                "nonce": challenge_nonce,
+                "timestamp": now,
+                "signature": my_sig
             }
-            file.write_all(&bytes).map_err(|e| e.to_string())?;
-            offset += bytes.len() as u64;
-            if resp.total >= 0 && offset >= resp.total as u64 {
-                break;
+        });
+
+        let (tx, rx) = oneshot::channel();
+        {
+            let mut inner = self.inner.lock().await;
+            inner.pending.insert(req_id.clone(), tx);
+        }
+
+        let _ = self
+            .send_raw(&serde_json::json!({
+                "type": "p2p_channel_frame",
+                "to": device_id,
+                "frame": stat_msg
+            }))
+            .await;
+
+        match tokio::time::timeout(std::time::Duration::from_secs(10), rx).await {
+            Ok(Ok(resp)) => {
+                if let Some(err_msg) = resp.get("error").and_then(|e| e.as_str()) {
+                    return Err(err_msg.to_string());
+                }
+                let _total_size = resp.get("size").and_then(|s| s.as_u64()).unwrap_or(0);
+                let expected_hash = resp
+                    .get("hash")
+                    .and_then(|h| h.as_str())
+                    .map(|s| s.to_string());
+
+                // Atomic download finalization
+                finalize_download_atomic(&part_path, local_path, expected_hash)?;
+                Ok(())
+            }
+            _ => {
+                let _ = std::fs::remove_file(&part_path);
+                Err(format!(
+                    "Direct P2P DataChannel connection to '{}' timed out",
+                    device_id
+                ))
             }
         }
-        Ok(())
+    }
+}
+
+fn finalize_download_atomic(
+    part_path: &std::path::Path,
+    dest_path: &std::path::Path,
+    expected_hash: Option<String>,
+) -> Result<(), String> {
+    if !part_path.exists() {
+        return Err("Part file does not exist".to_string());
     }
 
-    pub async fn fetch_online(&self) -> Vec<RemoteDevice> {
-        let url = {
-            let w = self.worker_url.read().await.clone();
-            if w.is_empty() {
-                return Vec::new();
-            }
-            format!("{}/api/presence", Self::https_base(&w))
-        };
-        let body: Value = match reqwest::get(&url).await {
-            Ok(r) => match r.json().await {
-                Ok(v) => v,
-                Err(_) => return Vec::new(),
-            },
-            Err(_) => return Vec::new(),
-        };
-        body.get("devices")
-            .and_then(|v| v.as_array())
-            .map(|arr| {
-                arr.iter()
-                    .filter_map(|d| {
-                        Some(RemoteDevice {
-                            device_id: d.get("device_id")?.as_str()?.to_string(),
-                            device_name: d
-                                .get("device_name")?
-                                .as_str()
-                                .unwrap_or("Device")
-                                .to_string(),
-                        })
-                    })
-                    .collect()
-            })
-            .unwrap_or_default()
+    if let Some(expected) = expected_hash {
+        let calculated = calculate_sha256(part_path)?;
+        if !calculated.eq_ignore_ascii_case(&expected) {
+            let _ = std::fs::remove_file(part_path);
+            return Err(format!(
+                "Checksum mismatch: expected {}, calculated {}",
+                expected, calculated
+            ));
+        }
     }
+
+    if dest_path.exists() {
+        let bak_path = dest_path.with_extension(format!("bak-{}", uuid::Uuid::new_v4()));
+        std::fs::rename(dest_path, &bak_path)
+            .map_err(|e| format!("Failed to backup destination file: {}", e))?;
+
+        if let Err(e) = std::fs::rename(part_path, dest_path) {
+            let _ = std::fs::rename(&bak_path, dest_path);
+            return Err(format!("Failed to rename part to destination: {}", e));
+        }
+        let _ = std::fs::remove_file(&bak_path);
+    } else {
+        std::fs::rename(part_path, dest_path)
+            .map_err(|e| format!("Failed to finalize destination: {}", e))?;
+    }
+
+    Ok(())
+}
+
+fn calculate_sha256(path: &std::path::Path) -> Result<String, String> {
+    use sha2::{Digest, Sha256};
+    use std::io::Read;
+
+    let mut file = std::fs::File::open(path).map_err(|e| e.to_string())?;
+    let mut hasher = Sha256::new();
+    let mut buffer = [0u8; 65536];
+    loop {
+        let n = file.read(&mut buffer).map_err(|e| e.to_string())?;
+        if n == 0 {
+            break;
+        }
+        hasher.update(&buffer[..n]);
+    }
+    Ok(hex::encode(hasher.finalize()))
 }

@@ -1,11 +1,13 @@
-﻿{
+{
   "name": "@nas/protocol",
   "version": "0.1.0",
+  "type": "module",
   "description": "FileProto & Signaling types for Nasend ecosystem",
-  "main": "src/types.ts",
-  "types": "src/types.ts",
+  "main": "dist/types.js",
+  "types": "dist/types.d.ts",
   "scripts": {
-    "build": "tsc"
+    "build": "tsc",
+    "test": "node --test test/*.test.js"
   },
   "devDependencies": {
     "typescript": "^5.5.0"

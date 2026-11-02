@@ -2,6 +2,15 @@ package com.nas.app.server
 
 import com.nas.app.NasApplication
 import com.nas.app.data.SharedFolderEntity
+import com.nas.app.data.TrustedDeviceEntity
+import com.nas.app.pairing.DeviceIdentity
+import com.nas.app.pairing.PairingManager
+import com.nas.app.security.PathSecurity
+import com.nas.app.thumbnail.ThumbnailManager
+import com.nas.app.transfer.TransferException
+import com.nas.app.transfer.TransferManager
+import com.nas.app.transfer.WriteChunkResult
+import com.nas.protocol.PairingTranscript
 import io.ktor.http.*
 import io.ktor.serialization.kotlinx.json.*
 import io.ktor.server.application.*
@@ -20,9 +29,12 @@ import kotlinx.serialization.json.Json
 import java.io.File
 import java.io.RandomAccessFile
 import java.security.MessageDigest
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicReference
 
 @Serializable
 data class DeviceInfoResponse(
+    val ok: Boolean = true,
     val device_id: String,
     val device_name: String,
     val version: String = "0.1.0"
@@ -52,7 +64,7 @@ data class ListResponse(val ok: Boolean = true, val entries: List<FileEntryRespo
 data class StatResponse(val ok: Boolean = true, val meta: FileEntryResponse)
 
 @Serializable
-data class WriteAckResponse(val type: String = "write_ack", val ok: Boolean = true, val bytes_written: Int)
+data class WriteAckResponse(val type: String = "write_ack", val ok: Boolean = true, val bytes_written: Long = 0L)
 
 @Serializable
 data class SyncManifestResponse(val ok: Boolean = true, val entries: List<SyncManifestItem>)
@@ -61,23 +73,177 @@ data class SyncManifestResponse(val ok: Boolean = true, val entries: List<SyncMa
 data class ErrorJson(val ok: Boolean = false, val code: String, val message: String? = null)
 
 @Serializable
-data class DirectPairRequest(
-    val code: String,
-    val device_id: String,
-    val device_name: String,
-    val pubkey: String
+data class ChallengeRequest(
+    val device_id: String
 )
 
 @Serializable
-data class DirectPairResponse(
+data class ChallengeResponse(
+    val ok: Boolean = true,
+    val challenge: String,
+    val server_id: String,
+    val expires_at: Long
+)
+
+@Serializable
+data class VerifyRequest(
+    val device_id: String,
+    val timestamp: Long,
+    val signature: String
+)
+
+@Serializable
+data class VerifyResponse(
+    val ok: Boolean = true,
+    val session_token: String,
+    val expires_at: Long
+)
+
+@Serializable
+data class LanPairTranscript(
+    val version: Int = 1,
+    val pairing_code: String,
+    val initiator_device_id: String,
+    val joiner_device_id: String,
+    val initiator_pubkey: String,
+    val joiner_pubkey: String,
+    val initiator_role: String,
+    val joiner_role: String,
+    val initiator_nonce: String,
+    val joiner_nonce: String,
+    val created_at: Long,
+    val expires_at: Long
+)
+
+@Serializable
+data class LanPairRequest(
+    val transcript: LanPairTranscript,
+    val signature: String,
+    val device_name: String? = null
+)
+
+@Serializable
+data class LanPairResponse(
     val ok: Boolean = true,
     val device_id: String,
     val device_name: String,
-    val pubkey: String
+    val pubkey: String,
+    val signature: String
 )
+
+data class ActiveChallenge(val nonce: String, val expiresAt: Long)
+data class ActiveSession(val deviceId: String, val expiresAt: Long)
+data class ActivePairingSession(val code: String, val expiresAt: Long)
+
+class SessionManager {
+    private val challenges = ConcurrentHashMap<String, ActiveChallenge>()
+    private val sessions = ConcurrentHashMap<String, ActiveSession>()
+    private val activePairing = AtomicReference<ActivePairingSession?>(null)
+
+    fun setActivePairing(code: String, ttlMs: Long = 300_000): String {
+        val norm = PairingManager.normalizePairingCode(code)
+        activePairing.set(ActivePairingSession(norm, System.currentTimeMillis() + ttlMs))
+        return norm
+    }
+
+    fun clearActivePairing() {
+        activePairing.set(null)
+    }
+
+    fun getActivePairing(): String? {
+        val s = activePairing.get() ?: return null
+        if (System.currentTimeMillis() > s.expiresAt) {
+            activePairing.set(null)
+            return null
+        }
+        return s.code
+    }
+
+    suspend fun createChallenge(deviceId: String): Pair<String, Long> {
+        val cleanId = deviceId.trim()
+        if (cleanId.isEmpty()) throw IllegalArgumentException("Missing device_id")
+
+        val now = System.currentTimeMillis()
+        val dao = NasApplication.instance.database.trustedDeviceDao()
+        val dev = dao.getById(cleanId) ?: throw SecurityException("UNTRUSTED")
+        if (dev.isRevoked) throw SecurityException("REVOKED")
+
+        val nonce = PairingManager.generateNonce()
+        val expiresAt = now + 60_000
+        challenges[cleanId] = ActiveChallenge(nonce, expiresAt)
+        return Pair(nonce, expiresAt)
+    }
+
+    suspend fun verifyChallenge(
+        deviceId: String,
+        timestamp: Long,
+        signature: String,
+        serverId: String
+    ): Pair<String, Long> {
+        val cleanId = deviceId.trim()
+        val cleanSig = signature.trim()
+        if (cleanId.isEmpty() || cleanSig.isEmpty()) throw IllegalArgumentException("Invalid fields")
+
+        val now = System.currentTimeMillis()
+        if (kotlin.math.abs(now - timestamp) > 60_000) {
+            throw SecurityException("REPLAY_DETECTED")
+        }
+
+        val challenge = challenges.remove(cleanId) ?: throw SecurityException("NO_CHALLENGE")
+        if (now > challenge.expiresAt) {
+            throw SecurityException("CHALLENGE_EXPIRED")
+        }
+
+        val dao = NasApplication.instance.database.trustedDeviceDao()
+        val dev = dao.getById(cleanId) ?: throw SecurityException("UNTRUSTED")
+        if (dev.isRevoked) throw SecurityException("REVOKED")
+
+        val canonical = "nasend-lan-auth-v1:$serverId:$cleanId:${challenge.nonce}:$timestamp"
+        if (!DeviceIdentity.verifySignature(dev.pubkey, canonical.toByteArray(Charsets.UTF_8), cleanSig)) {
+            throw SecurityException("UNAUTHORIZED")
+        }
+
+        val token = PairingManager.generateNonce()
+        val expiresAt = now + 3_600_000
+        sessions[token] = ActiveSession(cleanId, expiresAt)
+        dao.updateLastSeen(cleanId, now)
+        return Pair(token, expiresAt)
+    }
+
+    suspend fun validateSession(token: String): String {
+        val cleanToken = token.trim()
+        if (cleanToken.isEmpty()) throw SecurityException("UNAUTHORIZED")
+
+        val now = System.currentTimeMillis()
+        val session = sessions[cleanToken] ?: throw SecurityException("UNAUTHORIZED")
+        if (now > session.expiresAt) {
+            sessions.remove(cleanToken)
+            throw SecurityException("SESSION_EXPIRED")
+        }
+
+        val dao = NasApplication.instance.database.trustedDeviceDao()
+        val dev = dao.getById(session.deviceId) ?: throw SecurityException("UNTRUSTED")
+        if (dev.isRevoked) {
+            revokeDeviceSessions(session.deviceId)
+            throw SecurityException("REVOKED")
+        }
+
+        dao.updateLastSeen(session.deviceId, now)
+        return session.deviceId
+    }
+
+    fun revokeDeviceSessions(deviceId: String) {
+        val cleanId = deviceId.trim()
+        sessions.entries.removeIf { it.value.deviceId == cleanId }
+        challenges.remove(cleanId)
+    }
+}
 
 class EmbeddedServer(private val port: Int = 8743) {
 
+    val sessionManager = SessionManager()
+    val transferManager = TransferManager()
+    val thumbnailManager by lazy { ThumbnailManager(File(NasApplication.instance.cacheDir, "thumbnails")) }
     private var server: ApplicationEngine? = null
 
     fun start() {
@@ -86,15 +252,23 @@ class EmbeddedServer(private val port: Int = 8743) {
                 json(Json { ignoreUnknownKeys = true; encodeDefaults = true })
             }
             install(CORS) {
-                anyHost()
+                allowHost("localhost:1420")
+                allowHost("tauri.localhost")
                 allowHeader(HttpHeaders.ContentType)
+                allowHeader(HttpHeaders.Authorization)
+                allowHeader(HttpHeaders.Range)
+                allowHeader(HttpHeaders.AcceptRanges)
+                allowHeader("Nasend-Session")
                 allowMethod(HttpMethod.Get)
                 allowMethod(HttpMethod.Post)
+                allowMethod(HttpMethod.Options)
             }
             install(StatusPages) {
                 exception<Throwable> { call, cause ->
-                    call.respond(HttpStatusCode.InternalServerError,
-                        ErrorJson(code = "BUSY", message = cause.message))
+                    call.respond(
+                        HttpStatusCode.InternalServerError,
+                        ErrorJson(code = "BUSY", message = "Internal server error")
+                    )
                 }
             }
             configureRouting()
@@ -118,50 +292,225 @@ class EmbeddedServer(private val port: Int = 8743) {
     private fun isIgnoredFile(name: String): Boolean =
         ignoredFiles.contains(name.lowercase()) || name.endsWith(".tmp", true) || name.endsWith(".part", true)
 
+    private suspend fun ApplicationCall.authenticateDevice(): String? {
+        val authHeader = request.header(HttpHeaders.Authorization) ?: request.header("Nasend-Session")
+        val token = when {
+            authHeader != null && authHeader.startsWith("Bearer ") -> authHeader.substring(7).trim()
+            authHeader != null -> authHeader.trim()
+            else -> null
+        }
+
+        if (token.isNullOrBlank()) {
+            respond(
+                HttpStatusCode.Unauthorized,
+                ErrorJson(code = "UNAUTHORIZED", message = "Missing authentication credentials")
+            )
+            return null
+        }
+
+        return try {
+            sessionManager.validateSession(token)
+        } catch (e: SecurityException) {
+            val (status, code) = when (e.message) {
+                "REVOKED" -> Pair(HttpStatusCode.Forbidden, "REVOKED")
+                "SESSION_EXPIRED" -> Pair(HttpStatusCode.Unauthorized, "SESSION_EXPIRED")
+                else -> Pair(HttpStatusCode.Unauthorized, "UNAUTHORIZED")
+            }
+            respond(status, ErrorJson(code = code, message = e.message ?: "Authentication failed"))
+            null
+        } catch (_: Exception) {
+            respond(HttpStatusCode.InternalServerError, ErrorJson(code = "BUSY", message = "Database error"))
+            null
+        }
+    }
+
     private fun Application.configureRouting() {
         routing {
-            post("/api/pair") {
-                val req = call.receive<DirectPairRequest>()
-                val dao = NasApplication.instance.database.trustedDeviceDao()
-                val now = System.currentTimeMillis()
-                dao.insert(
-                    com.nas.app.data.TrustedDeviceEntity(
+            // Discovery Info (Non-sensitive)
+            get("/api/info") {
+                val identity = DeviceIdentity.getOrCreate(NasApplication.instance)
+                call.respond(DeviceInfoResponse(
+                    ok = true,
+                    device_id = identity.deviceId,
+                    device_name = identity.deviceName,
+                    version = "0.1.0"
+                ))
+            }
+
+            // LAN Session Authentication: Challenge
+            post("/api/auth/challenge") {
+                val req = try {
+                    call.receive<ChallengeRequest>()
+                } catch (_: Exception) {
+                    call.respond(HttpStatusCode.BadRequest, ErrorJson(code = "BAD_REQUEST", message = "Invalid JSON"))
+                    return@post
+                }
+
+                try {
+                    val (nonce, expiresAt) = sessionManager.createChallenge(req.device_id)
+                    val identity = DeviceIdentity.getOrCreate(NasApplication.instance)
+                    call.respond(ChallengeResponse(
+                        ok = true,
+                        challenge = nonce,
+                        server_id = identity.deviceId,
+                        expires_at = expiresAt
+                    ))
+                } catch (e: SecurityException) {
+                    val status = if (e.message == "REVOKED") HttpStatusCode.Forbidden else HttpStatusCode.Unauthorized
+                    call.respond(status, ErrorJson(code = e.message ?: "UNAUTHORIZED", message = e.message))
+                } catch (e: IllegalArgumentException) {
+                    call.respond(HttpStatusCode.BadRequest, ErrorJson(code = "BAD_REQUEST", message = e.message))
+                }
+            }
+
+            // LAN Session Authentication: Verify
+            post("/api/auth/verify") {
+                val req = try {
+                    call.receive<VerifyRequest>()
+                } catch (_: Exception) {
+                    call.respond(HttpStatusCode.BadRequest, ErrorJson(code = "BAD_REQUEST", message = "Invalid JSON"))
+                    return@post
+                }
+
+                try {
+                    val identity = DeviceIdentity.getOrCreate(NasApplication.instance)
+                    val (token, expiresAt) = sessionManager.verifyChallenge(
                         deviceId = req.device_id,
-                        deviceName = req.device_name,
-                        pubkey = req.pubkey,
+                        timestamp = req.timestamp,
+                        signature = req.signature,
+                        serverId = identity.deviceId
+                    )
+                    call.respond(VerifyResponse(
+                        ok = true,
+                        session_token = token,
+                        expires_at = expiresAt
+                    ))
+                } catch (e: SecurityException) {
+                    val status = if (e.message == "REVOKED") HttpStatusCode.Forbidden else HttpStatusCode.Unauthorized
+                    call.respond(status, ErrorJson(code = e.message ?: "UNAUTHORIZED", message = e.message))
+                } catch (e: IllegalArgumentException) {
+                    call.respond(HttpStatusCode.BadRequest, ErrorJson(code = "BAD_REQUEST", message = e.message))
+                }
+            }
+
+            // Restricted LAN Pairing
+            post("/api/pair") {
+                val req = try {
+                    call.receive<LanPairRequest>()
+                } catch (_: Exception) {
+                    call.respond(HttpStatusCode.BadRequest, ErrorJson(code = "BAD_REQUEST", message = "Invalid JSON"))
+                    return@post
+                }
+
+                val activeCode = sessionManager.getActivePairing()
+                if (activeCode == null) {
+                    call.respond(
+                        HttpStatusCode.Forbidden,
+                        ErrorJson(code = "NO_ACTIVE_PAIRING", message = "No active local pairing session")
+                    )
+                    return@post
+                }
+
+                val transcript = req.transcript
+                val normCode = try {
+                    PairingManager.normalizePairingCode(transcript.pairing_code)
+                } catch (_: Exception) {
+                    call.respond(
+                        HttpStatusCode.BadRequest,
+                        ErrorJson(code = "BAD_CODE", message = "Malformed pairing code")
+                    )
+                    return@post
+                }
+
+                if (normCode != activeCode) {
+                    call.respond(
+                        HttpStatusCode.Forbidden,
+                        ErrorJson(code = "CODE_MISMATCH", message = "Pairing code mismatch")
+                    )
+                    return@post
+                }
+
+                val now = System.currentTimeMillis()
+                if (now > transcript.expires_at || (now - transcript.created_at) > 300_000) {
+                    call.respond(
+                        HttpStatusCode.Unauthorized,
+                        ErrorJson(code = "EXPIRED", message = "Pairing transcript expired")
+                    )
+                    return@post
+                }
+
+                try {
+                    DeviceIdentity.validatePublicKey(transcript.initiator_pubkey)
+                    DeviceIdentity.validatePublicKey(transcript.joiner_pubkey)
+                } catch (_: Exception) {
+                    call.respond(
+                        HttpStatusCode.BadRequest,
+                        ErrorJson(code = "INVALID_KEY", message = "Invalid public key in transcript")
+                    )
+                    return@post
+                }
+
+                val protoTranscript = PairingTranscript(
+                    version = transcript.version,
+                    pairingCode = normCode,
+                    initiatorDeviceId = transcript.initiator_device_id,
+                    joinerDeviceId = transcript.joiner_device_id,
+                    initiatorPubkey = transcript.initiator_pubkey,
+                    joinerPubkey = transcript.joiner_pubkey,
+                    initiatorRole = transcript.initiator_role,
+                    joinerRole = transcript.joiner_role,
+                    initiatorNonce = transcript.initiator_nonce,
+                    joinerNonce = transcript.joiner_nonce,
+                    createdAt = transcript.created_at,
+                    expiresAt = transcript.expires_at
+                )
+
+                val transcriptBytes = protoTranscript.canonicalBytes()
+                if (!DeviceIdentity.verifySignature(transcript.joiner_pubkey, transcriptBytes, req.signature)) {
+                    call.respond(
+                        HttpStatusCode.Unauthorized,
+                        ErrorJson(code = "SIGNATURE_FAILED", message = "Transcript signature verification failed")
+                    )
+                    return@post
+                }
+
+                val dao = NasApplication.instance.database.trustedDeviceDao()
+                dao.insert(
+                    TrustedDeviceEntity(
+                        deviceId = transcript.joiner_device_id,
+                        deviceName = req.device_name?.take(64) ?: "Peer Device",
+                        pubkey = transcript.joiner_pubkey,
                         pinnedAt = now,
                         lastSeen = now,
                         isRevoked = false
                     )
                 )
-                val prefs = NasApplication.instance.getSharedPreferences("nas_identity", 0)
-                val myId = prefs.getString("device_id", "unknown") ?: "unknown"
-                val myPubkey = prefs.getString("pubkey", "") ?: ""
-                val myName = android.os.Build.MODEL
+
+                // Single use: clear active pairing
+                sessionManager.clearActivePairing()
+
+                val identity = DeviceIdentity.getOrCreate(NasApplication.instance)
+                val mySig = DeviceIdentity.sign(NasApplication.instance, transcriptBytes)
                 call.respond(
-                    DirectPairResponse(
+                    LanPairResponse(
                         ok = true,
-                        device_id = myId,
-                        device_name = myName,
-                        pubkey = myPubkey
+                        device_id = identity.deviceId,
+                        device_name = identity.deviceName,
+                        pubkey = identity.pubkeyHex,
+                        signature = mySig
                     )
                 )
             }
 
-            get("/api/info") {
-                val prefs = NasApplication.instance.getSharedPreferences("nas_identity", 0)
-                val deviceId = prefs.getString("device_id", "unknown") ?: "unknown"
-                val deviceName = android.os.Build.MODEL
-                call.respond(DeviceInfoResponse(deviceId, deviceName))
-            }
-
+            // Authenticated: /api/list
             get("/api/list") {
+                call.authenticateDevice() ?: return@get
+
                 val path = call.request.queryParameters["path"] ?: "/"
                 val sharedFolders = NasApplication.instance.database.sharedFolderDao().getEnabled()
 
                 val cleaned = path.trimStart('/').replace('\\', '/')
                 if (cleaned.isEmpty() || path == "/") {
-                    // Return virtual root entries (the shared folders)
                     val entries = sharedFolders.map { folder ->
                         val folderFile = File(folder.path)
                         FileEntryResponse(
@@ -176,14 +525,12 @@ class EmbeddedServer(private val port: Int = 8743) {
                 }
 
                 val resolved = resolveSafePath(path) ?: run {
-                    call.respond(HttpStatusCode.Forbidden,
-                        ErrorJson(code = "DENIED", message = "Path traversal blocked"))
+                    call.respond(HttpStatusCode.Forbidden, ErrorJson(code = "DENIED", message = "Access denied"))
                     return@get
                 }
 
                 if (!resolved.exists() || !resolved.isDirectory) {
-                    call.respond(HttpStatusCode.NotFound,
-                        ErrorJson(code = "NOT_FOUND", message = "Directory not found"))
+                    call.respond(HttpStatusCode.NotFound, ErrorJson(code = "NOT_FOUND", message = "Directory not found"))
                     return@get
                 }
 
@@ -202,21 +549,21 @@ class EmbeddedServer(private val port: Int = 8743) {
                 call.respond(ListResponse(ok = true, entries = entries))
             }
 
+            // Authenticated: /api/stat
             get("/api/stat") {
+                call.authenticateDevice() ?: return@get
+
                 val path = call.request.queryParameters["path"] ?: run {
-                    call.respond(HttpStatusCode.BadRequest,
-                        ErrorJson(code = "DENIED", message = "Missing path"))
+                    call.respond(HttpStatusCode.BadRequest, ErrorJson(code = "BAD_REQUEST", message = "Missing path"))
                     return@get
                 }
                 val resolved = resolveSafePath(path) ?: run {
-                    call.respond(HttpStatusCode.Forbidden,
-                        ErrorJson(code = "DENIED", message = "Path traversal blocked"))
+                    call.respond(HttpStatusCode.Forbidden, ErrorJson(code = "DENIED", message = "Access denied"))
                     return@get
                 }
 
                 if (!resolved.exists()) {
-                    call.respond(HttpStatusCode.NotFound,
-                        ErrorJson(code = "NOT_FOUND", message = "Not found"))
+                    call.respond(HttpStatusCode.NotFound, ErrorJson(code = "NOT_FOUND", message = "Not found"))
                     return@get
                 }
 
@@ -231,16 +578,20 @@ class EmbeddedServer(private val port: Int = 8743) {
                 ))
             }
 
+            // Authenticated: /api/read
             get("/api/read") {
+                call.authenticateDevice() ?: return@get
+
                 val path = call.request.queryParameters["path"] ?: run {
-                    call.respond(HttpStatusCode.BadRequest, ErrorJson(code = "DENIED", message = "Missing path"))
+                    call.respond(HttpStatusCode.BadRequest, ErrorJson(code = "BAD_REQUEST", message = "Missing path"))
                     return@get
                 }
-                val offset = call.request.queryParameters["offset"]?.toLongOrNull() ?: 0L
-                val len = call.request.queryParameters["len"]?.toLongOrNull() ?: -1L
+                var offset = call.request.queryParameters["offset"]?.toLongOrNull() ?: 0L
+                var len = call.request.queryParameters["len"]?.toLongOrNull() ?: -1L
+                var isRange = false
 
                 val resolved = resolveSafePath(path) ?: run {
-                    call.respond(HttpStatusCode.Forbidden, ErrorJson(code = "DENIED", message = "Path traversal blocked"))
+                    call.respond(HttpStatusCode.Forbidden, ErrorJson(code = "DENIED", message = "Access denied"))
                     return@get
                 }
 
@@ -250,16 +601,51 @@ class EmbeddedServer(private val port: Int = 8743) {
                 }
 
                 val fileSize = resolved.length()
-                val actualLen = if (len < 0) fileSize - offset else minOf(len, fileSize - offset)
 
-                if (offset >= fileSize || actualLen <= 0) {
+                val rangeHeader = call.request.header(HttpHeaders.Range)
+                if (rangeHeader != null && rangeHeader.startsWith("bytes=")) {
+                    isRange = true
+                    val stripped = rangeHeader.removePrefix("bytes=")
+                    val parts = stripped.split('-')
+                    val start = parts[0].toLongOrNull()
+                    if (start != null) {
+                        offset = start
+                        if (parts.size > 1 && parts[1].isNotEmpty()) {
+                            val end = parts[1].toLongOrNull()
+                            if (end != null) {
+                                if (end < start) {
+                                    call.response.header(HttpHeaders.ContentRange, "bytes */$fileSize")
+                                    call.respond(HttpStatusCode.RequestedRangeNotSatisfiable)
+                                    return@get
+                                }
+                                len = end - start + 1
+                            }
+                        }
+                    }
+                }
+
+                // Range validation
+                if ((fileSize == 0L && offset > 0L) || (fileSize > 0L && offset >= fileSize)) {
+                    call.response.header(HttpHeaders.ContentRange, "bytes */$fileSize")
+                    call.respond(HttpStatusCode.RequestedRangeNotSatisfiable)
+                    return@get
+                }
+
+                val actualLen = if (len < 0) fileSize - offset else minOf(len, fileSize - offset)
+                if (actualLen < 0) {
+                    call.response.header(HttpHeaders.ContentRange, "bytes */$fileSize")
                     call.respond(HttpStatusCode.RequestedRangeNotSatisfiable)
                     return@get
                 }
 
                 call.response.header(HttpHeaders.ContentLength, actualLen.toString())
                 call.response.header(HttpHeaders.AcceptRanges, "bytes")
-                call.response.header(HttpHeaders.ContentRange, "bytes $offset-${offset + actualLen - 1}/$fileSize")
+                if (fileSize > 0L && actualLen > 0L) {
+                    val end = offset + actualLen - 1
+                    call.response.header(HttpHeaders.ContentRange, "bytes $offset-$end/$fileSize")
+                } else {
+                    call.response.header(HttpHeaders.ContentRange, "bytes 0-0/0")
+                }
 
                 val mimeType = when (resolved.extension.lowercase()) {
                     "jpg", "jpeg" -> ContentType.Image.JPEG
@@ -272,10 +658,14 @@ class EmbeddedServer(private val port: Int = 8743) {
                     else -> ContentType.Application.OctetStream
                 }
 
-                call.respondOutputStream(mimeType, if (offset > 0) HttpStatusCode.PartialContent else HttpStatusCode.OK) {
+                val status = if (isRange || offset > 0L || actualLen < fileSize) HttpStatusCode.PartialContent else HttpStatusCode.OK
+
+                call.respondOutputStream(mimeType, status) {
                     withContext(Dispatchers.IO) {
                         RandomAccessFile(resolved, "r").use { raf ->
-                            raf.seek(offset)
+                            if (fileSize > 0L) {
+                                raf.seek(offset)
+                            }
                             val buffer = ByteArray(65536) // 64KB chunks
                             var remaining = actualLen
                             while (remaining > 0) {
@@ -290,42 +680,85 @@ class EmbeddedServer(private val port: Int = 8743) {
                 }
             }
 
+            // Authenticated: /api/write
             post("/api/write") {
+                val callerId = call.authenticateDevice() ?: return@post
+
                 val path = call.request.queryParameters["path"] ?: run {
-                    call.respond(HttpStatusCode.BadRequest, ErrorJson(code = "DENIED", message = "Missing path"))
+                    call.respond(HttpStatusCode.BadRequest, ErrorJson(code = "BAD_REQUEST", message = "Missing path"))
                     return@post
                 }
                 val offset = call.request.queryParameters["offset"]?.toLongOrNull() ?: 0L
+                val transferId = call.request.queryParameters["transfer_id"] ?: "tx-${java.util.UUID.randomUUID()}"
+                val sha256 = call.request.queryParameters["sha256"]
 
                 val resolved = resolveSafePath(path, requireWrite = true) ?: run {
-                    call.respond(HttpStatusCode.Forbidden, ErrorJson(code = "DENIED", message = "Write not allowed"))
+                    call.respond(HttpStatusCode.Forbidden, ErrorJson(code = "DENIED", message = "Write not permitted"))
                     return@post
                 }
 
-                resolved.parentFile?.mkdirs()
-
                 val bytes = withContext(Dispatchers.IO) { call.receive<ByteArray>() }
+                val totalSize = call.request.queryParameters["total_size"]?.toLongOrNull() ?: (offset + bytes.size)
 
-                withContext(Dispatchers.IO) {
-                    RandomAccessFile(resolved, "rw").use { raf ->
-                        raf.seek(offset)
-                        raf.write(bytes)
+                try {
+                    transferManager.initOrResume(transferId, resolved, callerId, totalSize, sha256)
+                } catch (_: TransferException.DestinationLocked) {
+                    call.respond(HttpStatusCode.Conflict, ErrorJson(code = "CONFLICT", message = "Destination locked by concurrent transfer"))
+                    return@post
+                } catch (_: TransferException.DeviceMismatch) {
+                    call.respond(HttpStatusCode.Forbidden, ErrorJson(code = "FORBIDDEN", message = "Transfer owned by another device"))
+                    return@post
+                } catch (e: Exception) {
+                    call.respond(HttpStatusCode.BadRequest, ErrorJson(code = "BAD_REQUEST", message = e.message ?: "Transfer init error"))
+                    return@post
+                }
+
+                if (totalSize == 0L) {
+                    try {
+                        transferManager.completeZeroByte(transferId, callerId)
+                        call.respond(WriteAckResponse(bytes_written = 0))
+                        return@post
+                    } catch (e: TransferException.ChecksumMismatch) {
+                        call.respond(HttpStatusCode.UnprocessableEntity, ErrorJson(code = "CHECKSUM_MISMATCH", message = e.message ?: "Checksum mismatch"))
+                        return@post
+                    } catch (e: Exception) {
+                        call.respond(HttpStatusCode.InternalServerError, ErrorJson(code = "BUSY", message = e.message ?: "Write error"))
+                        return@post
                     }
                 }
 
-                call.respond(WriteAckResponse(
-                    bytes_written = bytes.size
-                ))
+                try {
+                    val result = transferManager.writeChunk(transferId, offset, bytes, callerId)
+                    val written = when (result) {
+                        is WriteChunkResult.Completed -> result.bytesWritten
+                        is WriteChunkResult.InProgress -> result.bytesWritten
+                        is WriteChunkResult.Duplicate -> bytes.size
+                    }
+                    call.respond(WriteAckResponse(bytes_written = written.toLong()))
+                } catch (e: TransferException.OffsetGap) {
+                    call.respond(HttpStatusCode.BadRequest, ErrorJson(code = "OFFSET_GAP", message = e.message ?: "Gap detected"))
+                } catch (e: TransferException.InvalidOverlap) {
+                    call.respond(HttpStatusCode.BadRequest, ErrorJson(code = "INVALID_OVERLAP", message = e.message ?: "Invalid overlap"))
+                } catch (e: TransferException.ChecksumMismatch) {
+                    call.respond(HttpStatusCode.UnprocessableEntity, ErrorJson(code = "CHECKSUM_MISMATCH", message = e.message ?: "Checksum mismatch"))
+                } catch (_: TransferException.DeviceMismatch) {
+                    call.respond(HttpStatusCode.Forbidden, ErrorJson(code = "FORBIDDEN", message = "Device mismatch"))
+                } catch (e: Exception) {
+                    call.respond(HttpStatusCode.InternalServerError, ErrorJson(code = "BUSY", message = e.message ?: "Write error"))
+                }
             }
 
+            // Authenticated: /api/thumb
             get("/api/thumb") {
+                call.authenticateDevice() ?: return@get
+
                 val path = call.request.queryParameters["path"] ?: run {
-                    call.respond(HttpStatusCode.BadRequest, ErrorJson(code = "DENIED", message = "Missing path"))
+                    call.respond(HttpStatusCode.BadRequest, ErrorJson(code = "BAD_REQUEST", message = "Missing path"))
                     return@get
                 }
 
                 val resolved = resolveSafePath(path) ?: run {
-                    call.respond(HttpStatusCode.Forbidden, ErrorJson(code = "DENIED", message = "Path traversal blocked"))
+                    call.respond(HttpStatusCode.Forbidden, ErrorJson(code = "DENIED", message = "Access denied"))
                     return@get
                 }
 
@@ -335,30 +768,22 @@ class EmbeddedServer(private val port: Int = 8743) {
                 }
 
                 val thumbBytes = withContext(Dispatchers.IO) {
-                    try {
-                        val bitmap = android.media.ThumbnailUtils.extractThumbnail(
-                            android.graphics.BitmapFactory.decodeFile(resolved.absolutePath),
-                            200, 200
-                        ) ?: return@withContext null
-
-                        val stream = java.io.ByteArrayOutputStream()
-                        bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 75, stream)
-                        bitmap.recycle()
-                        stream.toByteArray()
-                    } catch (e: Exception) {
-                        null
-                    }
+                    thumbnailManager.getOrGenerateThumbnail(resolved)
                 }
 
                 if (thumbBytes == null) {
-                    call.respond(HttpStatusCode.NotFound, ErrorJson(code = "NOT_FOUND", message = "Cannot generate thumbnail"))
+                    call.respond(HttpStatusCode.UnprocessableEntity, ErrorJson(code = "THUMBNAIL_FAILED", message = "Cannot generate thumbnail"))
                     return@get
                 }
 
+                call.response.header(HttpHeaders.CacheControl, "private, max-age=86400")
                 call.respondBytes(thumbBytes, ContentType.Image.JPEG)
             }
 
+            // Authenticated: /api/sync_manifest
             get("/api/sync_manifest") {
+                call.authenticateDevice() ?: return@get
+
                 val path = call.request.queryParameters["path"] ?: "/"
                 val sharedFolders = NasApplication.instance.database.sharedFolderDao().getEnabled()
 
@@ -366,7 +791,7 @@ class EmbeddedServer(private val port: Int = 8743) {
                     val result = mutableListOf<SyncManifestItem>()
                     val cleaned = path.trimStart('/').replace('\\', '/')
 
-                    val targetDirs = mutableListOf<Pair<String, File>>() // (virtualPrefix, physicalDir)
+                    val targetDirs = mutableListOf<Pair<String, File>>()
 
                     if (cleaned.isEmpty() || path == "/") {
                         for (f in sharedFolders) {
@@ -403,7 +828,7 @@ class EmbeddedServer(private val port: Int = 8743) {
                                             sha256 = hash
                                         )
                                     )
-                                } catch (e: Exception) {
+                                } catch (_: Exception) {
                                     // Skip unreadable files
                                 }
                             }
@@ -435,54 +860,10 @@ class EmbeddedServer(private val port: Int = 8743) {
     }
 
     // =========================================================================
-    // Path Traversal Guard
+    // Path Traversal & Sandbox Hardening Guard
     // =========================================================================
     private suspend fun resolveSafePath(requestedPath: String, requireWrite: Boolean = false): File? {
         val sharedFolders = NasApplication.instance.database.sharedFolderDao().getEnabled()
-        if (sharedFolders.isEmpty()) return null
-
-        val cleaned = requestedPath.trimStart('/').replace('\\', '/')
-        if (cleaned.isEmpty()) {
-            return null
-        }
-
-        val topSegment = cleaned.substringBefore('/')
-        val subPath = if (cleaned.contains('/')) cleaned.substringAfter('/') else ""
-
-        // 1. Try matching topSegment with folder.label
-        for (folder in sharedFolders) {
-            if (folder.label.equals(topSegment, ignoreCase = true)) {
-                if (requireWrite && folder.acl != "READWRITE") return null
-                val baseDir = File(folder.path).canonicalFile
-                val target = if (subPath.isEmpty()) baseDir else File(baseDir, subPath).canonicalFile
-                if (target.absolutePath.startsWith(baseDir.absolutePath)) {
-                    return target
-                }
-            }
-        }
-
-        // 2. Fallback: try matching directly relative to each shared folder
-        for (folder in sharedFolders) {
-            if (requireWrite && folder.acl != "READWRITE") continue
-            val baseDir = File(folder.path).canonicalFile
-            val target = File(baseDir, cleaned).canonicalFile
-            if (target.absolutePath.startsWith(baseDir.absolutePath)) {
-                return target
-            }
-        }
-
-        // 3. Fallback for write: if single filename with no subfolder, write into first READWRITE folder
-        if (requireWrite && !cleaned.contains('/')) {
-            val defaultFolder = sharedFolders.firstOrNull { it.acl == "READWRITE" }
-            if (defaultFolder != null) {
-                val baseDir = File(defaultFolder.path).canonicalFile
-                val target = File(baseDir, cleaned).canonicalFile
-                if (target.absolutePath.startsWith(baseDir.absolutePath)) {
-                    return target
-                }
-            }
-        }
-
-        return null
+        return PathSecurity.resolveSafePath(sharedFolders, requestedPath, requireWrite)
     }
 }

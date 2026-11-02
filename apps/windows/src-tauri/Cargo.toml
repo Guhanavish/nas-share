@@ -27,6 +27,9 @@ mdns-sd = "0.11"
 uuid = { version = "1.8", features = ["v4", "serde"] }
 sha2 = "0.10"
 rand = "0.8"
+ed25519-dalek = { version = "2.1", default-features = false, features = ["rand_core"] }
+hex = "0.4"
+windows-sys = { version = "0.52", features = ["Win32_Security_Cryptography", "Win32_Foundation"] }
 reqwest = { version = "0.12", features = ["json", "stream"] }
 futures-util = "0.3"
 tokio-tungstenite = { version = "0.23", features = ["native-tls"] }
@@ -35,6 +38,7 @@ tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 base64 = "0.22"
 dirs = "5.0"
 urlencoding = "2.1"
+image = { version = "0.25.10", default-features = false, features = ["jpeg", "png", "webp"] }
 
 [features]
 default = ["custom-protocol"]
