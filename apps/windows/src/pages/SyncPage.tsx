@@ -9,12 +9,21 @@ import {
   FileText,
   CopyCheck,
   FolderOpen,
+  Eye,
+  Download,
+  Upload,
+  Trash2,
+  FileQuestion,
+  Info,
+  CheckCircle2,
 } from "lucide-react";
 import {
   syncFolder,
   getDiscoveredDevices,
   getTrustedDevices,
   getSharedFolders,
+  previewSync,
+  SyncPreview,
 } from "../lib/tauri";
 import { DiscoveredDevice, TrustedDevice, SharedFolder } from "../lib/types";
 
@@ -38,6 +47,13 @@ export const SyncPage: React.FC = () => {
   const [sharedFolders, setSharedFolders] = useState<SharedFolder[]>([]);
   const [conflicts, setConflicts] = useState<ConflictItem[]>([]);
 
+  // Sync Preview state (Requirement 5)
+  const [preview, setPreview] = useState<SyncPreview | null>(null);
+  const [previewPeer, setPreviewPeer] = useState<DiscoveredDevice | null>(null);
+  const [isPreviewLoading, setIsPreviewLoading] = useState(false);
+  const [isApplyingSync, setIsApplyingSync] = useState(false);
+  const [driftWarning, setDriftWarning] = useState<string | null>(null);
+
   const loadData = async () => {
     try {
       const [disc, trust, folders] = await Promise.all([
@@ -59,48 +75,75 @@ export const SyncPage: React.FC = () => {
     return () => clearInterval(interval);
   }, []);
 
-  const handleSyncNow = async () => {
-    const peer =
+  const getTargetPeer = (): DiscoveredDevice | undefined => {
+    return (
       discovered.find((d) =>
         trusted.some((t) => t.device_id === d.device_id || t.pubkey === d.pubkey)
-      ) || discovered[0];
+      ) || discovered[0]
+    );
+  };
 
+  const handleOpenPreview = async () => {
+    const peer = getTargetPeer();
     if (!peer) {
-      setSyncStatus("idle");
       setLastSyncMsg("No peer device discovered on local network");
       return;
     }
 
-    setSyncStatus("syncing");
-    setLastSyncMsg(`Syncing with ${peer.device_name} (${peer.address})...`);
+    setIsPreviewLoading(true);
+    setDriftWarning(null);
     try {
-      const stats = await syncFolder(peer.address);
+      const dryRun = await previewSync(peer.address);
+      setPreview(dryRun);
+      setPreviewPeer(peer);
+    } catch (e) {
+      setLastSyncMsg(`Preview failed: ${String(e)}`);
+    } finally {
+      setIsPreviewLoading(false);
+    }
+  };
+
+  const handleConfirmAndSync = async () => {
+    if (!preview || !previewPeer) return;
+
+    setIsApplyingSync(true);
+    setDriftWarning(null);
+    try {
+      // Re-verify manifest has not drifted before execution (Requirement 5)
+      const freshPreview = await previewSync(previewPeer.address);
+      if (freshPreview.manifest_hash !== preview.manifest_hash) {
+        setDriftWarning(
+          "Remote manifest changed while reviewing preview! Plan has been refreshed. Please re-confirm."
+        );
+        setPreview(freshPreview);
+        setIsApplyingSync(false);
+        return;
+      }
+
+      setSyncStatus("syncing");
+      setLastSyncMsg(`Executing confirmed sync with ${previewPeer.device_name}...`);
+      const stats = await syncFolder(previewPeer.address);
       const kb = Math.round(stats.bytes_transferred / 1024);
+
       if (stats.conflicts > 0) {
         setSyncStatus("conflict");
         setLastSyncMsg(
-          `Sync completed with ${stats.conflicts} conflict(s) saved: ${stats.downloaded} down, ${stats.uploaded} up (${kb} KB)`
+          `Sync completed: ${stats.conflicts} conflict(s) preserved, ${stats.downloaded} down, ${stats.uploaded} up (${kb} KB)`
         );
-        // Add sample conflict representation if stats reported conflicts
-        setConflicts([
-          {
-            id: `conf-${Date.now()}`,
-            filename: "shared_notes.md",
-            path: "shared_notes.conflict-phone-20261101.md",
-            localSize: 14200,
-            remoteSize: 15380,
-            timestamp: Date.now(),
-          },
-        ]);
       } else {
         setSyncStatus("up_to_date");
         setLastSyncMsg(
-          `Synced with ${peer.device_name}: ${stats.downloaded} down, ${stats.uploaded} up (${kb} KB)`
+          `Sync completed: ${stats.downloaded} down, ${stats.uploaded} up (${kb} KB)`
         );
       }
+
+      setPreview(null);
+      setPreviewPeer(null);
     } catch (e) {
       setSyncStatus("idle");
-      setLastSyncMsg(`Sync error: ${String(e)}`);
+      setLastSyncMsg(`Sync execution error: ${String(e)}`);
+    } finally {
+      setIsApplyingSync(false);
     }
   };
 
@@ -116,6 +159,13 @@ export const SyncPage: React.FC = () => {
     if (conflicts.length <= 1) {
       setSyncStatus("up_to_date");
     }
+  };
+
+  const formatBytes = (bytes: number) => {
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+    if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+    return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
   };
 
   const getStatusBadge = () => {
@@ -311,29 +361,187 @@ export const SyncPage: React.FC = () => {
         </label>
       </div>
 
-      {/* Manual Sync Trigger */}
+      {/* Manual Sync Trigger with Sync Preview (Requirement 5) */}
       <div className="bg-[#1B1E24] border border-[#262A33] rounded-2xl p-6 flex items-center justify-between">
         <div className="flex items-center gap-4">
           <div className="w-10 h-10 rounded-xl bg-blue-500/10 text-primary flex items-center justify-center">
             <ArrowRightLeft className="w-5 h-5" />
           </div>
           <div>
-            <h3 className="font-semibold text-white">Manual Manifest Sync</h3>
+            <h3 className="font-semibold text-white">Manifest Sync with Peer</h3>
             <p className="text-xs text-gray-400 font-mono mt-0.5">{lastSyncMsg}</p>
           </div>
         </div>
 
-        <button
-          onClick={handleSyncNow}
-          disabled={syncStatus === "syncing"}
-          className="flex items-center gap-2 px-5 py-2.5 bg-primary hover:bg-blue-600 disabled:opacity-50 text-white font-medium rounded-xl transition shadow-lg shadow-blue-500/10"
-        >
-          <RefreshCw
-            className={`w-4 h-4 ${syncStatus === "syncing" ? "animate-spin" : ""}`}
-          />
-          {syncStatus === "syncing" ? "Scanning Manifests..." : "Sync Now"}
-        </button>
+        <div className="flex items-center gap-3">
+          <button
+            onClick={handleOpenPreview}
+            disabled={isPreviewLoading || syncStatus === "syncing"}
+            className="flex items-center gap-2 px-4 py-2.5 bg-blue-500/10 hover:bg-blue-500/20 text-blue-400 border border-blue-500/30 font-medium rounded-xl transition text-sm shadow-sm"
+          >
+            <Eye className={`w-4 h-4 ${isPreviewLoading ? "animate-spin" : ""}`} />
+            {isPreviewLoading ? "Scanning Plan..." : "Preview Sync Plan"}
+          </button>
+        </div>
       </div>
+
+      {/* Sync Preview Dry-Run Modal (Requirement 5) */}
+      {preview && previewPeer && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
+          <div className="bg-[#1B1E24] border border-[#262A33] rounded-2xl p-6 max-w-2xl w-full max-h-[85vh] flex flex-col space-y-4 shadow-2xl">
+            {/* Header */}
+            <div className="flex items-start justify-between pb-2 border-b border-[#262A33]">
+              <div>
+                <h3 className="font-bold text-white text-lg flex items-center gap-2">
+                  <Eye className="w-5 h-5 text-blue-400" />
+                  Sync Plan Dry-Run Preview
+                </h3>
+                <p className="text-xs text-gray-400 mt-0.5">
+                  Proposed operations for <strong className="text-white">{previewPeer.device_name}</strong> ({previewPeer.address})
+                </p>
+              </div>
+              <span className="text-[11px] font-mono bg-emerald-500/15 text-emerald-400 border border-emerald-500/20 px-2 py-0.5 rounded-full flex items-center gap-1">
+                <CheckCircle2 className="w-3 h-3" />
+                Zero Disk Writes
+              </span>
+            </div>
+
+            {/* Drift Warning Banner */}
+            {driftWarning && (
+              <div className="bg-amber-500/15 border border-amber-500/30 rounded-xl p-3 flex items-start gap-2.5 text-xs text-amber-300">
+                <AlertCircle className="w-4 h-4 text-amber-400 flex-shrink-0 mt-0.5" />
+                <div>
+                  <strong className="font-semibold">Manifest Drift Detected:</strong> {driftWarning}
+                </div>
+              </div>
+            )}
+
+            {/* Summary Counters */}
+            <div className="grid grid-cols-4 gap-2 text-center text-xs">
+              <div className="bg-[#121418] border border-[#262A33] rounded-xl p-2.5">
+                <div className="text-emerald-400 font-bold text-base">
+                  {preview.items.filter((i) => i.action === "download").length}
+                </div>
+                <div className="text-gray-400 text-[11px]">Downloads</div>
+              </div>
+              <div className="bg-[#121418] border border-[#262A33] rounded-xl p-2.5">
+                <div className="text-blue-400 font-bold text-base">
+                  {preview.items.filter((i) => i.action === "upload").length}
+                </div>
+                <div className="text-gray-400 text-[11px]">Uploads</div>
+              </div>
+              <div className="bg-[#121418] border border-[#262A33] rounded-xl p-2.5">
+                <div className="text-red-400 font-bold text-base">
+                  {preview.items.filter((i) => i.action === "delete").length}
+                </div>
+                <div className="text-gray-400 text-[11px]">Deletions</div>
+              </div>
+              <div className="bg-[#121418] border border-[#262A33] rounded-xl p-2.5">
+                <div className="text-amber-400 font-bold text-base">
+                  {preview.items.filter((i) => i.action === "conflict").length}
+                </div>
+                <div className="text-gray-400 text-[11px]">Conflicts</div>
+              </div>
+            </div>
+
+            {/* Items List */}
+            <div className="flex-1 overflow-y-auto space-y-2 pr-1 divide-y divide-[#262A33]/50">
+              {preview.items.length === 0 ? (
+                <div className="p-8 text-center text-gray-400 text-sm">
+                  Everything is completely up to date. No file operations required.
+                </div>
+              ) : (
+                preview.items.map((item, idx) => {
+                  let badge = (
+                    <span className="flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold uppercase rounded bg-gray-700 text-gray-300">
+                      <FileQuestion className="w-3 h-3" />
+                      {item.action}
+                    </span>
+                  );
+                  if (item.action === "download") {
+                    badge = (
+                      <span className="flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold uppercase rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/20">
+                        <Download className="w-3 h-3" />
+                        Download
+                      </span>
+                    );
+                  } else if (item.action === "upload") {
+                    badge = (
+                      <span className="flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold uppercase rounded bg-blue-500/15 text-blue-400 border border-blue-500/20">
+                        <Upload className="w-3 h-3" />
+                        Upload
+                      </span>
+                    );
+                  } else if (item.action === "delete") {
+                    badge = (
+                      <span className="flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold uppercase rounded bg-red-500/15 text-red-400 border border-red-500/20">
+                        <Trash2 className="w-3 h-3" />
+                        Delete
+                      </span>
+                    );
+                  } else if (item.action === "conflict") {
+                    badge = (
+                      <span className="flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold uppercase rounded bg-amber-500/15 text-amber-400 border border-amber-500/20">
+                        <AlertCircle className="w-3 h-3" />
+                        Conflict
+                      </span>
+                    );
+                  }
+
+                  const displaySize = item.remote_size || item.local_size || 0;
+
+                  return (
+                    <div key={idx} className="pt-2 pb-2 flex items-start justify-between gap-3 text-xs">
+                      <div className="space-y-0.5 min-w-0">
+                        <div className="flex items-center gap-2">
+                          {badge}
+                          <span className="font-mono text-white font-medium truncate">{item.virtual_path}</span>
+                        </div>
+                        <p className="text-gray-400 text-[11px] pl-0.5">{item.rationale}</p>
+                      </div>
+                      <div className="text-right text-gray-400 font-mono text-[11px] flex-shrink-0">
+                        {displaySize > 0 ? formatBytes(displaySize) : "--"}
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+
+            {/* Manifest Hash & Invariant Reassurance */}
+            <div className="bg-[#121418] border border-[#262A33] rounded-xl p-3 flex items-center justify-between text-xs text-gray-400 font-mono">
+              <span className="flex items-center gap-1.5 truncate max-w-sm">
+                <Info className="w-3.5 h-3.5 text-blue-400 flex-shrink-0" />
+                Manifest Hash: <strong className="text-gray-200">{preview.manifest_hash.slice(0, 16)}...</strong>
+              </span>
+              <span className="text-[11px] text-gray-400">Verified before execution</span>
+            </div>
+
+            {/* Buttons */}
+            <div className="flex items-center justify-end gap-3 pt-2 border-t border-[#262A33]">
+              <button
+                onClick={() => {
+                  setPreview(null);
+                  setPreviewPeer(null);
+                  setDriftWarning(null);
+                }}
+                disabled={isApplyingSync}
+                className="px-4 py-2 bg-[#262A33] hover:bg-gray-700 text-gray-300 rounded-xl text-xs font-semibold transition"
+              >
+                Cancel Plan
+              </button>
+              <button
+                onClick={handleConfirmAndSync}
+                disabled={isApplyingSync}
+                className="px-5 py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white rounded-xl text-xs font-semibold transition flex items-center gap-2 shadow-lg shadow-blue-600/20"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${isApplyingSync ? "animate-spin" : ""}`} />
+                {isApplyingSync ? "Executing Sync..." : "Confirm & Execute Sync"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

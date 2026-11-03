@@ -19,6 +19,19 @@ pub struct TransferMeta {
     pub updated_at: u64,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct IncompleteTransfer {
+    pub transfer_id: String,
+    pub destination: String,
+    pub filename: String,
+    pub source_device_id: String,
+    pub verified_bytes: u64,
+    pub total_bytes: u64,
+    pub last_error: Option<String>,
+    pub is_destination_safe: bool,
+    pub can_resume: bool,
+}
+
 #[derive(Debug, PartialEq, Eq)]
 pub enum WriteChunkResult {
     InProgress {
@@ -452,6 +465,75 @@ impl TransferManager {
                 }
             }
         }
+    }
+
+    /// Scans directories for persisted incomplete .meta.json transfers across app restarts
+    pub fn discover_incomplete_transfers(search_dirs: &[PathBuf]) -> Vec<IncompleteTransfer> {
+        let mut results = Vec::new();
+        for dir in search_dirs {
+            Self::scan_incomplete_in_dir(dir, &mut results);
+        }
+        results
+    }
+
+    fn scan_incomplete_in_dir(dir: &Path, results: &mut Vec<IncompleteTransfer>) {
+        if let Ok(entries) = fs::read_dir(dir) {
+            for entry in entries.flatten() {
+                let path = entry.path();
+                if path.is_dir() {
+                    let name = entry.file_name().to_string_lossy().to_string();
+                    if !name.starts_with('.') {
+                        Self::scan_incomplete_in_dir(&path, results);
+                    }
+                } else if path.is_file() {
+                    let name = entry.file_name().to_string_lossy().to_string();
+                    if name.ends_with(".meta.json") && name.contains(".nas-") {
+                        if let Ok(content) = fs::read_to_string(&path) {
+                            if let Ok(meta) = serde_json::from_str::<TransferMeta>(&content) {
+                                let (part_path, _) =
+                                    Self::get_temp_paths(&meta.destination, &meta.transfer_id);
+                                let verified_bytes = if part_path.exists() {
+                                    fs::metadata(&part_path).map(|m| m.len()).unwrap_or(0)
+                                } else {
+                                    0
+                                };
+                                let filename = meta
+                                    .destination
+                                    .file_name()
+                                    .map(|f| f.to_string_lossy().to_string())
+                                    .unwrap_or_else(|| "unnamed".to_string());
+
+                                let is_safe = meta.destination.exists();
+
+                                results.push(IncompleteTransfer {
+                                    transfer_id: meta.transfer_id,
+                                    destination: meta.destination.to_string_lossy().to_string(),
+                                    filename,
+                                    source_device_id: meta.source_device_id,
+                                    verified_bytes,
+                                    total_bytes: meta.expected_size,
+                                    last_error: None,
+                                    is_destination_safe: is_safe,
+                                    can_resume: part_path.exists() && verified_bytes <= meta.expected_size,
+                                });
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// Discards partial file and removes its metadata permanently
+    pub fn discard_partial_file(&self, destination: &Path, transfer_id: &str) -> Result<(), String> {
+        let (part_path, meta_path) = Self::get_temp_paths(destination, transfer_id);
+        let _ = fs::remove_file(&part_path);
+        let _ = fs::remove_file(&meta_path);
+        let mut dests = self.active_destinations.lock().unwrap();
+        dests.remove(destination);
+        let mut transfers = self.transfers.lock().unwrap();
+        transfers.remove(transfer_id);
+        Ok(())
     }
 
     /// Returns a list of currently active or paused transfers

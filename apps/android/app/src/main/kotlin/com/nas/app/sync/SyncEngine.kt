@@ -12,6 +12,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.security.MessageDigest
+import java.util.UUID
 
 data class SyncResult(
     val downloaded: Int = 0,
@@ -19,6 +20,21 @@ data class SyncResult(
     val conflicts: Int = 0,
     val totalBytes: Long = 0,
     val error: String? = null
+)
+
+data class SyncPreviewItem(
+    val path: String,
+    val action: String, // "download", "upload", "delete", "conflict", "ignore"
+    val reason: String,
+    val size: Long = 0L,
+    val localMtime: Long = 0L,
+    val remoteMtime: Long = 0L
+)
+
+data class SyncPreview(
+    val items: List<SyncPreviewItem>,
+    val manifestHash: String,
+    val canProceed: Boolean = true
 )
 
 class SyncEngine(private val context: Context) {
@@ -106,8 +122,11 @@ class SyncEngine(private val context: Context) {
                     if (hist != null && !hist.isTombstone && hist.lastSha256.equals(local.sha256, ignoreCase = true)) {
                         // Deleted on remote -> Propagate deletion locally
                         if (local.isWritable) {
-                            local.file.delete()
-                            db.syncHistoryDao().markTombstone(path, now)
+                            if (local.file.delete() || !local.file.exists()) {
+                                db.syncHistoryDao().markTombstone(path, now)
+                            } else {
+                                Log.e("SyncEngine", "Filesystem deletion failed for ${local.file.absolutePath}")
+                            }
                         }
                         continue
                     }
@@ -188,24 +207,45 @@ class SyncEngine(private val context: Context) {
                     conflicts++
                     if (local.isWritable) {
                         val conflictFile = makeConflictFile(local.file, peerDeviceName)
-                        if (local.file.renameTo(conflictFile)) {
-                            try {
-                                client.downloadFile(peerAddress, remote.path, local.file)
-                                downloaded++
-                                totalBytes += remote.size
-                                db.syncHistoryDao().upsert(
-                                    SyncHistoryEntity(
-                                        path = path,
-                                        lastSha256 = remote.sha256,
-                                        lastSyncedAt = now,
-                                        isTombstone = false
-                                    )
-                                )
-                            } catch (e: Exception) {
-                                // Rollback: restore local file to original path so it is not lost
-                                conflictFile.renameTo(local.file)
-                                Log.e("SyncEngine", "Conflict download failed for ${remote.path}", e)
+                        val tempDest = File(local.file.parentFile, "${local.file.name}.part-sync-${UUID.randomUUID()}")
+                        try {
+                            // 1. Download to temp file first (preserving local file untouched)
+                            client.downloadFile(peerAddress, remote.path, tempDest)
+
+                            // 2. Verify download length and hash
+                            val tempHash = calculateSha256(tempDest)
+                            if (tempDest.length() != remote.size || !tempHash.equals(remote.sha256, ignoreCase = true)) {
+                                tempDest.delete()
+                                throw IllegalStateException("Downloaded conflict file failed size/checksum verification")
                             }
+
+                            // 3. Atomically rename local file to conflict file
+                            if (!local.file.renameTo(conflictFile)) {
+                                tempDest.delete()
+                                throw IllegalStateException("Failed to rename local file to conflict file")
+                            }
+
+                            // 4. Rename verified temp file to local path
+                            if (!tempDest.renameTo(local.file)) {
+                                // Rollback: restore local file from conflictFile
+                                conflictFile.renameTo(local.file)
+                                tempDest.delete()
+                                throw IllegalStateException("Failed to move verified sync file to local destination")
+                            }
+
+                            downloaded++
+                            totalBytes += remote.size
+                            db.syncHistoryDao().upsert(
+                                SyncHistoryEntity(
+                                    path = path,
+                                    lastSha256 = remote.sha256,
+                                    lastSyncedAt = now,
+                                    isTombstone = false
+                                )
+                            )
+                        } catch (e: Exception) {
+                            tempDest.delete()
+                            Log.e("SyncEngine", "Conflict resolution failed for ${remote.path}", e)
                         }
                     }
                 }
@@ -217,6 +257,78 @@ class SyncEngine(private val context: Context) {
             Log.e("SyncEngine", "Sync error", e)
             SyncResult(error = e.message)
         }
+    }
+
+    suspend fun previewSync(peerAddress: String): SyncPreview = withContext(Dispatchers.IO) {
+        val db = NasApplication.instance.database
+        val sharedFolders = db.sharedFolderDao().getEnabled()
+        if (sharedFolders.isEmpty()) {
+            return@withContext SyncPreview(emptyList(), "", canProceed = false)
+        }
+
+        val localManifest = mutableMapOf<String, LocalSyncFile>()
+        for (folder in sharedFolders) {
+            val baseDir = File(folder.path)
+            if (!baseDir.exists() || !baseDir.isDirectory) continue
+            scanLocalDirectory(folder.label, baseDir, baseDir, folder.acl == "READWRITE", localManifest)
+        }
+
+        val remoteEntries = try {
+            client.getSyncManifest(peerAddress, "/")
+        } catch (e: Exception) {
+            return@withContext SyncPreview(emptyList(), "", canProceed = false)
+        }
+
+        val remoteManifest = remoteEntries.associateBy { it.path }
+        val history = db.syncHistoryDao().getAll().associateBy { it.path }
+
+        // Compute manifest hash
+        val sortedRemote = remoteEntries.sortedBy { it.path }
+        val manifestDigest = MessageDigest.getInstance("SHA-256")
+        for (entry in sortedRemote) {
+            manifestDigest.update("${entry.path}:${entry.sha256}:${entry.size}".toByteArray(Charsets.UTF_8))
+        }
+        val manifestHash = manifestDigest.digest().joinToString("") { "%02x".format(it) }
+
+        val items = mutableListOf<SyncPreviewItem>()
+        val allPaths = (localManifest.keys + remoteManifest.keys).toList().sorted()
+
+        for (path in allPaths) {
+            val local = localManifest[path]
+            val remote = remoteManifest[path]
+            val hist = history[path]
+
+            if (local == null && remote != null) {
+                if (hist != null && (hist.isTombstone || hist.lastSha256.equals(remote.sha256, ignoreCase = true))) {
+                    items.add(SyncPreviewItem(path, "ignore", "Deleted locally; tombstone active", remote.size))
+                } else {
+                    items.add(SyncPreviewItem(path, "download", "New file on remote peer", remote.size))
+                }
+            } else if (local != null && remote == null) {
+                if (hist != null && (hist.isTombstone || hist.lastSha256.equals(local.sha256, ignoreCase = true))) {
+                    items.add(SyncPreviewItem(path, "delete", "Deleted on remote peer; will remove local copy", local.file.length()))
+                } else {
+                    items.add(SyncPreviewItem(path, "upload", "New file created locally", local.file.length()))
+                }
+            } else if (local != null && remote != null) {
+                if (local.sha256.equals(remote.sha256, ignoreCase = true)) {
+                    // Up to date
+                } else {
+                    val localMatchesHist = hist != null && hist.lastSha256.equals(local.sha256, ignoreCase = true)
+                    val remoteMatchesHist = hist != null && hist.lastSha256.equals(remote.sha256, ignoreCase = true)
+
+                    if (localMatchesHist && !remoteMatchesHist) {
+                        items.add(SyncPreviewItem(path, "download", "Modified remotely since last sync", remote.size))
+                    } else if (!localMatchesHist && remoteMatchesHist) {
+                        items.add(SyncPreviewItem(path, "upload", "Modified locally since last sync", local.file.length()))
+                    } else {
+                        items.add(SyncPreviewItem(path, "conflict", "Modified concurrently on both sides. Both versions will be preserved.", remote.size))
+                    }
+                }
+            }
+        }
+
+        SyncPreview(items, manifestHash, canProceed = true)
     }
 
     companion object {

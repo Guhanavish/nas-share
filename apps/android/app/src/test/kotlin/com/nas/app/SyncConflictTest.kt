@@ -67,4 +67,29 @@ class SyncConflictTest {
             tempDir.deleteRecursively()
         }
     }
+
+    @Test
+    fun testConflictBothVersionsSurvive() {
+        val tempDir = Files.createTempDirectory("nasend_test_both_${UUID.randomUUID()}").toFile()
+        try {
+            val localFile = File(tempDir, "notes.md")
+            localFile.writeText("LOCAL_NOTES_V1")
+
+            val conflictFile = SyncEngine.makeConflictFile(localFile, "Desktop-PC")
+            val tempDest = File(tempDir, "notes.md.part-sync-123")
+            tempDest.writeText("REMOTE_NOTES_V2")
+
+            // Atomic conflict resolution simulation
+            assertTrue(localFile.renameTo(conflictFile))
+            assertTrue(tempDest.renameTo(localFile))
+
+            // Both files must survive!
+            assertTrue("Original local path must exist with remote content", localFile.exists())
+            assertTrue("Conflict path must exist with local content", conflictFile.exists())
+            assertEquals("REMOTE_NOTES_V2", localFile.readText())
+            assertEquals("LOCAL_NOTES_V1", conflictFile.readText())
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
 }

@@ -39,6 +39,8 @@ base64 = "0.22"
 dirs = "5.0"
 urlencoding = "2.1"
 image = { version = "0.25.10", default-features = false, features = ["jpeg", "png", "webp"] }
+webrtc = { version = "0.21", default-features = false, features = ["crypto-ring", "runtime-tokio"] }
+async-trait = "0.1"
 
 [features]
 default = ["custom-protocol"]

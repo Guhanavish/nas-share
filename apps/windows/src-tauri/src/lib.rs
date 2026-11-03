@@ -235,6 +235,153 @@ async fn cancel_transfer(state: State<'_, AppState>, transfer_id: String) -> Res
         .map_err(|e| e.to_string())
 }
 
+#[tauri::command]
+async fn preview_sync(
+    state: State<'_, AppState>,
+    peer_address: String,
+) -> Result<crate::sync::SyncPreview, String> {
+    SyncEngine::preview_sync(&peer_address, &state.db, &state.identity).await
+}
+
+#[tauri::command]
+async fn get_incomplete_transfers(
+    state: State<'_, AppState>,
+) -> Result<Vec<crate::transfer::IncompleteTransfer>, String> {
+    let mut search_dirs = Vec::new();
+    if let Ok(folders) = state.db.get_shared_folders() {
+        for f in folders {
+            if f.enabled {
+                search_dirs.push(std::path::PathBuf::from(f.path));
+            }
+        }
+    }
+    if let Some(dl) = dirs::download_dir() {
+        search_dirs.push(dl);
+    }
+    Ok(crate::transfer::TransferManager::discover_incomplete_transfers(&search_dirs))
+}
+
+#[tauri::command]
+async fn discard_incomplete_transfer(
+    state: State<'_, AppState>,
+    destination: String,
+    transfer_id: String,
+) -> Result<(), String> {
+    state
+        .transfer_mgr
+        .discard_partial_file(&std::path::PathBuf::from(destination), &transfer_id)
+}
+
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+pub struct ConnectionDiagnostics {
+    pub device_id: String,
+    pub presence_online: bool,
+    pub lan_reachable: bool,
+    pub lan_address: Option<String>,
+    pub signaling_connected: bool,
+    pub datachannel_state: String,
+    pub selected_transport: String,
+    pub last_error: Option<String>,
+    pub latency_ms: Option<u64>,
+}
+
+#[tauri::command]
+async fn diagnose_connection(
+    state: State<'_, AppState>,
+    device_id: String,
+) -> Result<ConnectionDiagnostics, String> {
+    let start = std::time::Instant::now();
+    let mut last_error = None;
+
+    // 1. Check local trust
+    let trusted = match state.db.get_trusted_device(&device_id) {
+        Ok(Some(d)) => d,
+        Ok(None) => return Err(format!("Device '{}' is not trusted", device_id)),
+        Err(e) => return Err(e),
+    };
+    if trusted.is_revoked {
+        return Ok(ConnectionDiagnostics {
+            device_id,
+            presence_online: false,
+            lan_reachable: false,
+            lan_address: None,
+            signaling_connected: false,
+            datachannel_state: "revoked".to_string(),
+            selected_transport: "none".to_string(),
+            last_error: Some("Device has been revoked locally".to_string()),
+            latency_ms: None,
+        });
+    }
+
+    // 2. Check LAN reachability (discovered via mDNS)
+    let discovered = state
+        .discovery
+        .as_ref()
+        .map(|d| d.get_discovered())
+        .unwrap_or_default();
+    let lan_peer = discovered
+        .iter()
+        .find(|d| d.device_id == device_id || d.pubkey == trusted.pubkey);
+    let mut lan_reachable = false;
+    let mut lan_address = None;
+
+    if let Some(peer) = lan_peer {
+        let client = reqwest::Client::builder()
+            .timeout(std::time::Duration::from_millis(1500))
+            .build()
+            .map_err(|e| e.to_string())?;
+        let test_url = format!("http://{}/api/device", peer.address);
+        match client.get(&test_url).send().await {
+            Ok(resp) if resp.status().is_success() => {
+                lan_reachable = true;
+                lan_address = Some(peer.address.clone());
+            }
+            Ok(resp) => {
+                last_error = Some(format!("LAN endpoint returned status {}", resp.status()));
+            }
+            Err(e) => {
+                last_error = Some(format!("LAN connection failed: {}", e));
+            }
+        }
+    }
+
+    // 3. Check Cloudflare Presence & Signaling
+    let online_remote = state.relay.fetch_online().await;
+    let presence_online = online_remote.iter().any(|d| d.device_id == device_id);
+    let signaling_connected = state.relay.is_authenticated().await;
+
+    // 4. Select transport & state
+    let selected_transport = if lan_reachable {
+        "LAN Direct (HTTP :8743)".to_string()
+    } else if presence_online && signaling_connected {
+        "WAN P2P (WebRTC DataChannel)".to_string()
+    } else {
+        "Unreachable".to_string()
+    };
+
+    let datachannel_state = if lan_reachable {
+        "bypassed_lan".to_string()
+    } else if presence_online {
+        "available".to_string()
+    } else {
+        "offline".to_string()
+    };
+
+    let elapsed = start.elapsed().as_millis() as u64;
+
+    Ok(ConnectionDiagnostics {
+        device_id,
+        presence_online,
+        lan_reachable,
+        lan_address,
+        signaling_connected,
+        datachannel_state,
+        selected_transport,
+        last_error,
+        latency_ms: Some(elapsed),
+    })
+}
+
 // -----------------------------------------------------------------------------
 // App Initialization — never panic: log + degrade so the window always opens
 // -----------------------------------------------------------------------------
@@ -453,6 +600,10 @@ pub fn run() {
             get_active_transfers,
             cancel_transfer,
             sync_folder,
+            preview_sync,
+            get_incomplete_transfers,
+            discard_incomplete_transfer,
+            diagnose_connection,
         ])
         .build(tauri::generate_context!());
 

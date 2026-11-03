@@ -11,7 +11,13 @@
 
 import { Hono } from "hono";
 import { Room } from "./room";
-import { Presence, getPresenceShardName, verifyEd25519 } from "./presence";
+import {
+  Presence,
+  getPresenceShardName,
+  verifyEd25519,
+  verifyAuthorizationGrant,
+  AuthorizationGrant,
+} from "./presence";
 
 export { Room, Presence };
 
@@ -97,12 +103,13 @@ app.get("/presence/ws", async (c) => {
 });
 
 // Scoped presence query: check online status for specific trusted devices only
-// Requires cryptographic authentication capability (caller_device_id, caller_pubkey, timestamp, signature)
+// Requires cryptographic authentication capability AND valid target authorization grants
 app.post("/api/presence/query", async (c) => {
   const body = (await c.req.json().catch(() => null)) as {
     caller_device_id?: string;
     caller_pubkey?: string;
     target_device_ids?: string[];
+    authorization_grants?: Record<string, AuthorizationGrant> | AuthorizationGrant[];
     timestamp?: number;
     signature?: string;
   } | null;
@@ -111,7 +118,7 @@ app.post("/api/presence/query", async (c) => {
     return c.json({ error: "Missing request body" }, 400);
   }
 
-  const { caller_device_id, caller_pubkey, target_device_ids, timestamp, signature } = body;
+  const { caller_device_id, caller_pubkey, target_device_ids, authorization_grants, timestamp, signature } = body;
 
   if (!caller_device_id || !caller_pubkey || !signature || typeof timestamp !== "number") {
     return c.json(
@@ -144,9 +151,37 @@ app.post("/api/presence/query", async (c) => {
     return c.json({ error: "Invalid presence query signature" }, 401);
   }
 
-  // Group target devices by their respective presence shard
+  // Map authorization grants
+  const grantsMap = new Map<string, AuthorizationGrant>();
+  if (Array.isArray(authorization_grants)) {
+    for (const g of authorization_grants) {
+      if (g && g.target_device_id) grantsMap.set(g.target_device_id, g);
+    }
+  } else if (authorization_grants && typeof authorization_grants === "object") {
+    for (const [tid, g] of Object.entries(authorization_grants)) {
+      if (g) grantsMap.set(tid, g);
+    }
+  }
+
+  // Filter target devices by valid cryptographic authorization grant
+  // Unauthorized targets are silently rejected without revealing online status or metadata
+  const authorizedTargets: string[] = [];
+  for (const tid of targetIds) {
+    const grant = grantsMap.get(tid);
+    if (!grant) continue;
+    const isGrantValid = await verifyAuthorizationGrant(grant, caller_device_id, caller_pubkey);
+    if (isGrantValid && grant.target_device_id === tid) {
+      authorizedTargets.push(tid);
+    }
+  }
+
+  if (authorizedTargets.length === 0) {
+    return c.json({ ok: true, devices: [] });
+  }
+
+  // Group authorized target devices by their respective presence shard
   const shardGroups = new Map<string, string[]>();
-  for (const id of targetIds) {
+  for (const id of authorizedTargets) {
     const shardName = getPresenceShardName(id);
     const group = shardGroups.get(shardName) ?? [];
     group.push(id);
@@ -163,7 +198,7 @@ app.post("/api/presence/query", async (c) => {
       const resp = await stub.fetch("https://presence/status", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ device_ids: ids }),
+        body: JSON.stringify({ caller_device_id, device_ids: ids }),
       });
       if (resp.ok) {
         const data = (await resp.json()) as { ok: boolean; devices: Array<{ device_id: string; device_name: string }> };
@@ -179,6 +214,35 @@ app.post("/api/presence/query", async (c) => {
   await Promise.all(queries);
 
   return c.json({ ok: true, devices: onlineDevices });
+});
+
+// Revoke authorization capability for a device
+app.post("/api/presence/revoke", async (c) => {
+  const body = (await c.req.json().catch(() => null)) as {
+    revoker_device_id?: string;
+    revoker_pubkey?: string;
+    revoked_device_id?: string;
+    timestamp?: number;
+    signature?: string;
+  } | null;
+
+  if (!body?.revoker_device_id || !body?.revoker_pubkey || !body?.revoked_device_id || !body?.signature || typeof body?.timestamp !== "number") {
+    return c.json({ error: "Missing required revocation fields" }, 400);
+  }
+
+  const doId = getPresenceShardId(body.revoker_device_id, c.env);
+  const stub = c.env.PRESENCE.get(doId);
+  const resp = await stub.fetch("https://presence/revoke", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+
+  if (resp.ok) {
+    const data = await resp.json();
+    return c.json(data);
+  }
+  return c.json({ error: "Revocation failed" }, resp.status as 400 | 401 | 500);
 });
 
 // ICE server configuration — never expose static permanent TURN credentials

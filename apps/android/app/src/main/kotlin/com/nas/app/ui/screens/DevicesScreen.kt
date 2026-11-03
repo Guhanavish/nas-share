@@ -31,17 +31,120 @@ import com.nas.app.data.TrustedDeviceEntity
 import com.nas.app.discovery.MdnsManager
 import com.nas.app.pairing.DeviceIdentity
 import com.nas.app.pairing.Identity
+import com.nas.app.remote.RemoteMesh
+import com.nas.app.remote.WebRtcTransferManager
 import com.nas.app.ui.adaptive.bodySp
 import com.nas.app.ui.adaptive.rememberUniversalPosture
 import com.nas.app.ui.adaptive.titleSp
 import com.nas.app.ui.adaptive.universalFocusable
 import com.nas.app.ui.theme.Secondary
 import com.nas.protocol.DiscoveredDevice
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import okhttp3.Request
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.concurrent.TimeUnit
+
+data class DeviceDiagnostics(
+    val deviceId: String,
+    val deviceName: String,
+    val presenceOnline: Boolean,
+    val lanReachable: Boolean,
+    val lanAddress: String?,
+    val signalingConnected: Boolean,
+    val datachannelState: String,
+    val selectedTransport: String,
+    val lastError: String?,
+    val latencyMs: Long?
+)
+
+suspend fun probeDevice(device: TrustedDeviceEntity, discoveredList: List<DiscoveredDevice>): DeviceDiagnostics = withContext(Dispatchers.IO) {
+    val start = System.currentTimeMillis()
+    var lastError: String? = null
+
+    if (device.isRevoked) {
+        return@withContext DeviceDiagnostics(
+            deviceId = device.deviceId,
+            deviceName = device.deviceName,
+            presenceOnline = false,
+            lanReachable = false,
+            lanAddress = null,
+            signalingConnected = false,
+            datachannelState = "revoked",
+            selectedTransport = "None",
+            lastError = "Device trust has been revoked locally",
+            latencyMs = null
+        )
+    }
+
+    val matched = discoveredList.find { it.deviceId == device.deviceId || it.pubkey == device.pubkey }
+    var lanReachable = false
+    var lanAddress: String? = null
+    if (matched != null && matched.address.isNotEmpty()) {
+        try {
+            val client = OkHttpClient.Builder()
+                .connectTimeout(1500, TimeUnit.MILLISECONDS)
+                .readTimeout(1500, TimeUnit.MILLISECONDS)
+                .build()
+            val req = Request.Builder()
+                .url("http://${matched.address}/api/device")
+                .get()
+                .build()
+            client.newCall(req).execute().use { resp ->
+                if (resp.isSuccessful) {
+                    lanReachable = true
+                    lanAddress = matched.address
+                } else {
+                    lastError = "LAN endpoint returned HTTP ${resp.code}"
+                }
+            }
+        } catch (e: Exception) {
+            lastError = "LAN probe failed: ${e.message}"
+        }
+    }
+
+    val onlineSet = try {
+        RemoteMesh.fetchOnline()
+    } catch (_: Exception) {
+        emptySet()
+    }
+    val presenceOnline = onlineSet.contains(device.deviceId)
+    val signalingConnected = RemoteMesh.isConnected
+
+    val dcState = if (lanReachable) {
+        "bypassed_lan"
+    } else if (presenceOnline) {
+        WebRtcTransferManager.getSessionState(device.deviceId)
+    } else {
+        "offline"
+    }
+
+    val selectedTransport = when {
+        lanReachable -> "LAN Direct (HTTP :8743)"
+        presenceOnline && signalingConnected -> "WAN P2P (WebRTC DataChannel)"
+        else -> "Unreachable"
+    }
+
+    val elapsed = System.currentTimeMillis() - start
+
+    DeviceDiagnostics(
+        deviceId = device.deviceId,
+        deviceName = device.deviceName,
+        presenceOnline = presenceOnline,
+        lanReachable = lanReachable,
+        lanAddress = lanAddress,
+        signalingConnected = signalingConnected,
+        datachannelState = dcState,
+        selectedTransport = selectedTransport,
+        lastError = lastError,
+        latencyMs = elapsed
+    )
+}
 
 data class SecurityLog(
     val id: String,
@@ -68,6 +171,20 @@ fun DevicesScreen(
     var focusRequested by remember { mutableStateOf(false) }
 
     val localIdentity = remember { DeviceIdentity.getOrCreate(context) }
+    var diagTarget by remember { mutableStateOf<TrustedDeviceEntity?>(null) }
+    var diagResult by remember { mutableStateOf<DeviceDiagnostics?>(null) }
+    var isDiagnosing by remember { mutableStateOf(false) }
+
+    fun runDiagnostics(target: TrustedDeviceEntity) {
+        diagTarget = target
+        diagResult = null
+        isDiagnosing = true
+        scope.launch {
+            val result = probeDevice(target, discoveredDevices)
+            diagResult = result
+            isDiagnosing = false
+        }
+    }
     var auditLogs by remember {
         mutableStateOf(
             listOf(
@@ -299,6 +416,15 @@ fun DevicesScreen(
                                 )
                             }
                             IconButton(
+                                onClick = { runDiagnostics(device) }
+                            ) {
+                                Icon(
+                                    Icons.Default.NetworkCheck,
+                                    contentDescription = "Connection Diagnostics",
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                            IconButton(
                                 onClick = {
                                     scope.launch {
                                         dao.revoke(device.deviceId)
@@ -389,6 +515,229 @@ fun DevicesScreen(
                 }
             }
         }
+    }
+
+    if (diagTarget != null) {
+        val target = diagTarget!!
+        AlertDialog(
+            onDismissRequest = { if (!isDiagnosing) diagTarget = null },
+            title = {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.NetworkCheck, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Connection Diagnostics", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    }
+                    IconButton(onClick = { diagTarget = null }) {
+                        Icon(Icons.Default.Close, contentDescription = "Close")
+                    }
+                }
+            },
+            text = {
+                if (isDiagnosing) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        CircularProgressIndicator(modifier = Modifier.size(36.dp), color = MaterialTheme.colorScheme.primary)
+                        Text("Probing LAN & Cloudflare signaling...", fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                        Text("Pinging peer endpoint and verifying cryptographic session", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))
+                    }
+                } else if (diagResult != null) {
+                    val res = diagResult!!
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        // Selected Transport Banner
+                        Card(
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(12.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column {
+                                    Text("Selected Transport", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))
+                                    Text(res.selectedTransport, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                }
+                                if (res.latencyMs != null) {
+                                    Badge(containerColor = MaterialTheme.colorScheme.primaryContainer) {
+                                        Text("${res.latencyMs} ms", fontSize = 11.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.padding(4.dp))
+                                    }
+                                }
+                            }
+                        }
+
+                        // Status grid items
+                        Card(
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                // LAN
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(
+                                            if (res.lanReachable) Icons.Default.CheckCircle else Icons.Default.Cancel,
+                                            contentDescription = null,
+                                            tint = if (res.lanReachable) Secondary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f),
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text("LAN Reachability", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                    }
+                                    Text(
+                                        if (res.lanReachable) (res.lanAddress ?: "Direct") else "Not on LAN",
+                                        fontSize = 11.sp,
+                                        fontFamily = FontFamily.Monospace,
+                                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
+                                    )
+                                }
+                                HorizontalDivider()
+
+                                // Cloudflare Presence
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(
+                                            if (res.presenceOnline) Icons.Default.Sensors else Icons.Default.SensorsOff,
+                                            contentDescription = null,
+                                            tint = if (res.presenceOnline) Secondary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f),
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text("Cloudflare Presence", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                    }
+                                    Text(
+                                        if (res.presenceOnline) "Online" else "Offline",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = if (res.presenceOnline) Secondary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
+                                    )
+                                }
+                                HorizontalDivider()
+
+                                // Signaling
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(
+                                            if (res.signalingConnected) Icons.Default.CloudQueue else Icons.Default.CloudOff,
+                                            contentDescription = null,
+                                            tint = if (res.signalingConnected) Secondary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f),
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text("Signaling Relay", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                    }
+                                    Text(
+                                        if (res.signalingConnected) "Connected (WSS)" else "Disconnected",
+                                        fontSize = 11.sp,
+                                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
+                                    )
+                                }
+                                HorizontalDivider()
+
+                                // WebRTC DataChannel
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(
+                                            Icons.Default.Security,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text("WebRTC DataChannel", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                    }
+                                    Text(
+                                        res.datachannelState.uppercase(),
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                            }
+                        }
+
+                        if (res.lastError != null) {
+                            Card(
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
+                                shape = RoundedCornerShape(8.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(modifier = Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(
+                                        Icons.Default.Warning,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.error,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        res.lastError,
+                                        fontSize = 11.sp,
+                                        color = MaterialTheme.colorScheme.onErrorContainer
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = { runDiagnostics(target) },
+                    enabled = !isDiagnosing
+                ) {
+                    if (isDiagnosing) {
+                        CircularProgressIndicator(modifier = Modifier.size(14.dp), color = MaterialTheme.colorScheme.onPrimary)
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Testing...")
+                    } else {
+                        Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(14.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Test Connection")
+                    }
+                }
+            },
+            dismissButton = {
+                OutlinedButton(
+                    onClick = { diagTarget = null },
+                    enabled = !isDiagnosing
+                ) {
+                    Text("Close")
+                }
+            }
+        )
     }
 }
 

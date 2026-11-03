@@ -124,5 +124,8 @@ dependencies {
     implementation(libs.camerax.view)
     implementation(libs.bouncycastle.prov)
 
+    // WebRTC DataChannels for WAN P2P transfers
+    implementation("io.getstream:stream-webrtc-android:1.3.1")
+
     testImplementation("junit:junit:4.13.2")
 }

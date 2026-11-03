@@ -107,6 +107,52 @@ export function isValidSignalPayload(signal: unknown): boolean {
   return false;
 }
 
+export async function deriveDeviceId(pubkeyHex: string): Promise<string> {
+  const clean = pubkeyHex.trim().toLowerCase();
+  const bytes = hexToBytes(clean);
+  const hash = await crypto.subtle.digest("SHA-256", bytes);
+  const hashBytes = new Uint8Array(hash);
+  const hex = Array.from(hashBytes.slice(0, 16))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20, 32)}`;
+}
+
+export interface AuthorizationGrant {
+  target_device_id: string;
+  caller_device_id: string;
+  target_pubkey: string;
+  expires_at: number;
+  signature: string;
+}
+
+export async function verifyAuthorizationGrant(
+  grant: AuthorizationGrant,
+  callerDeviceId: string,
+  callerPubkey: string
+): Promise<boolean> {
+  if (
+    !grant ||
+    typeof grant !== "object" ||
+    !grant.target_device_id ||
+    !grant.caller_device_id ||
+    !grant.target_pubkey ||
+    !grant.signature ||
+    typeof grant.expires_at !== "number"
+  ) {
+    return false;
+  }
+  if (grant.caller_device_id !== callerDeviceId) return false;
+  if (Date.now() > grant.expires_at) return false;
+
+  const canonical = `nasend-auth-grant-v1:${grant.target_device_id}:${grant.caller_device_id}:${callerPubkey.toLowerCase()}:${grant.expires_at}`;
+  return await verifyEd25519(
+    grant.target_pubkey,
+    new TextEncoder().encode(canonical),
+    grant.signature
+  );
+}
+
 export class Presence implements DurableObject {
   private state: DurableObjectState;
   private env: Env;
@@ -182,19 +228,59 @@ export class Presence implements DurableObject {
       return new Response(null, { status: 101, webSocket: client });
     }
 
+    // Revoke device authorization
+    if (url.pathname === "/revoke" && request.method === "POST") {
+      const body = (await request.json().catch(() => null)) as {
+        revoker_device_id?: string;
+        revoker_pubkey?: string;
+        revoked_device_id?: string;
+        timestamp?: number;
+        signature?: string;
+      } | null;
+
+      if (!body?.revoker_device_id || !body?.revoker_pubkey || !body?.revoked_device_id || !body?.signature || typeof body?.timestamp !== "number") {
+        return new Response(JSON.stringify({ error: "Missing required revocation fields" }), { status: 400 });
+      }
+
+      if (Math.abs(Date.now() - body.timestamp) > 60_000) {
+        return new Response(JSON.stringify({ error: "Revocation request expired" }), { status: 401 });
+      }
+
+      const canonical = `nasend-presence-revoke-v1:${body.revoker_device_id}:${body.revoked_device_id}:${body.timestamp}`;
+      const valid = await verifyEd25519(body.revoker_pubkey, new TextEncoder().encode(canonical), body.signature);
+      if (!valid) {
+        return new Response(JSON.stringify({ error: "Invalid revocation signature" }), { status: 401 });
+      }
+
+      await this.state.storage.put(`revoked:${body.revoker_device_id}:${body.revoked_device_id}`, true);
+      return new Response(JSON.stringify({ ok: true, revoked: true }), {
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+
     // Authenticated status check from other shards/workers
     if (url.pathname === "/status" && request.method === "POST") {
-      const body = (await request.json().catch(() => null)) as { device_ids?: string[] } | null;
+      const body = (await request.json().catch(() => null)) as {
+        caller_device_id?: string;
+        device_ids?: string[];
+      } | null;
+      const callerId = body?.caller_device_id ?? "";
       const requestedIds = new Set(body?.device_ids ?? []);
       const onlineDevices: Array<{ device_id: string; device_name: string }> = [];
 
       for (const sock of this.state.getWebSockets()) {
         const att = sock.deserializeAttachment() as PresenceAttachment | null;
         if (att && att.stage === "authenticated" && requestedIds.has(att.deviceId)) {
-          onlineDevices.push({
-            device_id: att.deviceId,
-            device_name: att.deviceName ?? att.deviceId,
-          });
+          // Check if target device has revoked caller
+          const isRevoked = callerId
+            ? await this.state.storage.get<boolean>(`revoked:${att.deviceId}:${callerId}`)
+            : false;
+          if (!isRevoked) {
+            onlineDevices.push({
+              device_id: att.deviceId,
+              device_name: att.deviceName ?? att.deviceId,
+            });
+          }
         }
       }
 
@@ -205,12 +291,37 @@ export class Presence implements DurableObject {
 
     // Inter-shard WebRTC signal forwarding
     if (url.pathname === "/forward_signal" && request.method === "POST") {
-      const body = (await request.json().catch(() => null)) as { from: string; to: string; signal: unknown } | null;
+      const body = (await request.json().catch(() => null)) as {
+        from: string;
+        from_pubkey?: string;
+        to: string;
+        signal: unknown;
+        grant?: AuthorizationGrant;
+      } | null;
       if (!body?.to || !body?.from || !isValidSignalPayload(body.signal)) {
         return new Response(JSON.stringify({ ok: false, delivered: false, error: "INVALID_FORWARD_SIGNAL" }), {
           status: 400,
           headers: { "Content-Type": "application/json" },
         });
+      }
+
+      // Check if target has revoked caller
+      const isRevoked = await this.state.storage.get<boolean>(`revoked:${body.to}:${body.from}`);
+      if (isRevoked) {
+        return new Response(JSON.stringify({ ok: true, delivered: false, error: "REVOKED_ACCESS" }), {
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+
+      // Verify grant if provided
+      if (body.grant && body.from_pubkey) {
+        const grantValid = await verifyAuthorizationGrant(body.grant, body.from, body.from_pubkey);
+        if (!grantValid || body.grant.target_device_id !== body.to) {
+          return new Response(JSON.stringify({ ok: false, delivered: false, error: "UNAUTHORIZED_TARGET" }), {
+            status: 403,
+            headers: { "Content-Type": "application/json" },
+          });
+        }
       }
 
       for (const sock of this.state.getWebSockets()) {
@@ -317,6 +428,21 @@ export class Presence implements DurableObject {
         }
       }
 
+      // Cryptographic binding & legacy migration check
+      const derivedId = await deriveDeviceId(pubkey);
+      if (att.deviceId.toLowerCase() !== derivedId.toLowerCase()) {
+        // Already-paired device ID: check pinned public key in DO storage
+        const pinned = await this.state.storage.get<string>(`pinned_pubkey:${att.deviceId}`);
+        if (pinned && pinned.toLowerCase() !== pubkey.toLowerCase()) {
+          ws.send(JSON.stringify({ type: "error", payload: { code: "DEVICE_ID_MISMATCH", message: "Device ID is pinned to a different public key" } }));
+          ws.close(1008, "Device ID mismatch");
+          return;
+        }
+        if (!pinned) {
+          await this.state.storage.put(`pinned_pubkey:${att.deviceId}`, pubkey.toLowerCase());
+        }
+      }
+
       // Upgrade socket to authenticated
       att.stage = "authenticated";
       att.pubkey = pubkey.toLowerCase();
@@ -392,6 +518,29 @@ export class Presence implements DurableObject {
           return;
         }
 
+        // Authorization grant required to signal target
+        const grant = (msg.grant ?? msg.authorization_grant) as AuthorizationGrant | undefined;
+        if (!grant || !att.pubkey) {
+          ws.send(JSON.stringify({ type: "error", payload: { code: "UNAUTHORIZED_TARGET", message: "Authorization grant required to signal target" } }));
+          return;
+        }
+        if (grant.target_device_id !== to) {
+          ws.send(JSON.stringify({ type: "error", payload: { code: "GRANT_MISMATCH", message: "Grant target device ID mismatch" } }));
+          return;
+        }
+        const grantOk = await verifyAuthorizationGrant(grant, att.deviceId, att.pubkey);
+        if (!grantOk) {
+          ws.send(JSON.stringify({ type: "error", payload: { code: "UNAUTHORIZED_TARGET", message: "Invalid or expired authorization grant" } }));
+          return;
+        }
+
+        // Check if recipient has revoked caller (if local)
+        const isRevoked = await this.state.storage.get<boolean>(`revoked:${to}:${att.deviceId}`);
+        if (isRevoked) {
+          ws.send(JSON.stringify({ type: "error", payload: { code: "REVOKED_ACCESS", message: "Target device has revoked access" } }));
+          return;
+        }
+
         // Try local shard first
         let delivered = false;
         for (const sock of this.state.getWebSockets()) {
@@ -425,7 +574,7 @@ export class Presence implements DurableObject {
             const forwardResp = await targetStub.fetch("https://presence/forward_signal", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ from: att.deviceId, to, signal: msg.signal }),
+              body: JSON.stringify({ from: att.deviceId, from_pubkey: att.pubkey, to, signal: msg.signal, grant }),
             });
             if (forwardResp.ok) {
               const resData = (await forwardResp.json()) as { ok: boolean; delivered: boolean };

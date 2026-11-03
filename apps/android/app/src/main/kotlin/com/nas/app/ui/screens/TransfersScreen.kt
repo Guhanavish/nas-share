@@ -15,7 +15,8 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.nas.app.ui.adaptive.bodySp
+import com.nas.app.NasApplication
+import com.nas.app.transfer.IncompleteTransfer
 import com.nas.app.ui.adaptive.rememberUniversalPosture
 import com.nas.app.ui.adaptive.titleSp
 import com.nas.app.ui.adaptive.universalFocusable
@@ -43,13 +44,25 @@ fun TransfersScreen(onBack: () -> Unit = {}) {
     val posture = rememberUniversalPosture()
 
     var transfers by remember { mutableStateOf<List<AndroidTransferItem>>(emptyList()) }
+    var incompleteTransfers by remember { mutableStateOf<List<IncompleteTransfer>>(emptyList()) }
+    var discardTarget by remember { mutableStateOf<IncompleteTransfer?>(null) }
     val prevBytesRef = remember { mutableMapOf<String, Pair<Long, Long>>() } // id -> (bytes, time)
 
-    // Poll real active transfers from NasService
+    val storageDirs = remember {
+        listOfNotNull(
+            NasApplication.instance.filesDir,
+            NasApplication.instance.getExternalFilesDir(null)
+        )
+    }
+
+    // Poll real active transfers & incomplete transfers from NasService
     LaunchedEffect(Unit) {
         while (true) {
             val mgr = com.nas.app.service.NasService.serverInstance?.transferManager
             val activeMetas = mgr?.getActiveTransfers() ?: emptyList()
+            val incomplete = mgr?.discoverIncompleteTransfers(storageDirs) ?: emptyList()
+            incompleteTransfers = incomplete
+
             val now = System.currentTimeMillis()
             val currentIds = activeMetas.map { it.transfer_id }.toSet()
 
@@ -144,6 +157,103 @@ fun TransfersScreen(onBack: () -> Unit = {}) {
                 .padding(horizontal = posture.horizontalPadding, vertical = posture.verticalPadding),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+            // Transfer Recovery Section (Requirement 4)
+            if (incompleteTransfers.isNotEmpty()) {
+                item {
+                    Text(
+                        text = "Transfer Recovery (${incompleteTransfers.size} Incomplete)",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.tertiary
+                    )
+                }
+
+                items(incompleteTransfers, key = { it.transfer_id }) { inc ->
+                    val fileName = File(inc.destination).name.ifBlank { inc.transfer_id }
+                    val progressFraction = if (inc.total_bytes > 0) {
+                        (inc.verified_bytes.toFloat() / inc.total_bytes.toFloat()).coerceIn(0f, 1f)
+                    } else 0f
+                    val percent = (progressFraction * 100).toInt()
+
+                    Card(
+                        shape = RoundedCornerShape(12.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Badge(containerColor = MaterialTheme.colorScheme.tertiary) {
+                                        Text("PART", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Column {
+                                        Text(fileName, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                        Text(inc.destination, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f), fontFamily = FontFamily.Monospace)
+                                    }
+                                }
+
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Button(
+                                        onClick = { /* Resume */ },
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                        shape = RoundedCornerShape(8.dp)
+                                    ) {
+                                        Icon(Icons.Default.PlayArrow, contentDescription = "Resume", modifier = Modifier.size(14.dp))
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text("Resume", fontSize = 12.sp)
+                                    }
+
+                                    OutlinedButton(
+                                        onClick = { discardTarget = inc },
+                                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                                        shape = RoundedCornerShape(8.dp)
+                                    ) {
+                                        Icon(Icons.Default.Delete, contentDescription = "Discard", modifier = Modifier.size(14.dp))
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text("Discard", fontSize = 12.sp)
+                                    }
+                                }
+                            }
+
+                            LinearProgressIndicator(
+                                progress = { progressFraction },
+                                modifier = Modifier.fillMaxWidth().height(6.dp),
+                                color = MaterialTheme.colorScheme.tertiary
+                            )
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "${formatBytes(inc.verified_bytes)} / ${formatBytes(inc.total_bytes)} ($percent%)",
+                                    fontSize = 12.sp,
+                                    fontFamily = FontFamily.Monospace,
+                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
+                                )
+
+                                Text(
+                                    text = if (inc.is_destination_safe) "Safe destination" else "Target exists (safe backup on swap)",
+                                    fontSize = 11.sp,
+                                    color = if (inc.is_destination_safe) Color(0xFF4CAF50) else Color(0xFFFF9800),
+                                    fontWeight = FontWeight.Medium
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
             // Active transfers section
             item {
                 Text(
@@ -219,107 +329,120 @@ fun TransfersScreen(onBack: () -> Unit = {}) {
                                             },
                                             modifier = Modifier.size(36.dp)
                                         ) {
-                                            Icon(Icons.Default.PlayArrow, contentDescription = "Resume", tint = Secondary, modifier = Modifier.size(18.dp))
+                                            Icon(Icons.Default.PlayArrow, contentDescription = "Resume", modifier = Modifier.size(18.dp))
                                         }
                                     }
+
                                     IconButton(
                                         onClick = {
                                             com.nas.app.service.NasService.serverInstance?.transferManager?.cancelTransfer(t.id)
-                                            transfers = transfers.map { if (it.id == t.id) it.copy(status = "failed", error = "Canceled by user", speedBytesPerSec = 0L) else it }
+                                            transfers = transfers.map { if (it.id == t.id) it.copy(status = "failed", error = "Canceled by user") else it }
                                         },
                                         modifier = Modifier.size(36.dp)
                                     ) {
-                                        Icon(Icons.Default.Close, contentDescription = "Cancel", tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp))
+                                        Icon(Icons.Default.Close, contentDescription = "Cancel", modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.error)
                                     }
                                 }
                             }
 
                             LinearProgressIndicator(
                                 progress = { progressFraction },
-                                modifier = Modifier.fillMaxWidth().height(6.dp)
+                                modifier = Modifier.fillMaxWidth().height(6.dp),
+                                color = MaterialTheme.colorScheme.primary
                             )
 
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    "${formatBytes(t.transferredBytes)} / ${formatBytes(t.totalBytes)} ($percent%)",
-                                    fontSize = 11.sp,
+                                    text = "${formatBytes(t.transferredBytes)} / ${formatBytes(t.totalBytes)} ($percent%)",
+                                    fontSize = 12.sp,
                                     fontFamily = FontFamily.Monospace,
                                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
                                 )
-                                Text(
-                                    "${formatSpeed(t.speedBytesPerSec)} • ETA ${formatEta(remaining, t.speedBytesPerSec)}",
-                                    fontSize = 11.sp,
-                                    fontFamily = FontFamily.Monospace,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
+
+                                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    Text(
+                                        text = formatSpeed(t.speedBytesPerSec),
+                                        fontSize = 12.sp,
+                                        fontFamily = FontFamily.Monospace,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        text = "ETA: ${formatEta(remaining, t.speedBytesPerSec)}",
+                                        fontSize = 12.sp,
+                                        fontFamily = FontFamily.Monospace,
+                                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                                    )
+                                }
                             }
                         }
                     }
                 }
             }
 
-            // Transfer History section
+            // Transfer History Section
             item {
-                Spacer(modifier = Modifier.height(8.dp))
                 Text(
                     text = "Transfer History (${historyTransfers.size})",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.primary
+                    color = MaterialTheme.colorScheme.onSurface
                 )
             }
 
             if (historyTransfers.isEmpty()) {
                 item {
-                    Text(
-                        text = "No completed or failed transfers yet.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
-                    )
-                }
-            } else {
-                items(historyTransfers, key = { it.id }) { t ->
-                    val isSuccess = t.status == "completed"
-
                     Card(
                         shape = RoundedCornerShape(12.dp),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
                         modifier = Modifier.fillMaxWidth()
                     ) {
+                        Text(
+                            text = "No past transfers recorded",
+                            modifier = Modifier.padding(20.dp),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                        )
+                    }
+                }
+            } else {
+                items(historyTransfers, key = { it.id }) { t ->
+                    val isCompleted = t.status == "completed"
+                    Card(
+                        shape = RoundedCornerShape(12.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
                         Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(14.dp),
+                            modifier = Modifier.padding(16.dp).fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(
-                                if (isSuccess) Icons.Default.CheckCircle else Icons.Default.Error,
-                                contentDescription = null,
-                                tint = if (isSuccess) Secondary else MaterialTheme.colorScheme.error,
-                                modifier = Modifier.size(24.dp)
-                            )
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(t.name, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                                Text(
-                                    text = "${formatBytes(t.transferredBytes)} • ${t.direction.uppercase()}" +
-                                            if (t.error != null) " (${t.error})" else "",
-                                    fontSize = 11.sp,
-                                    fontFamily = FontFamily.Monospace,
-                                    color = if (t.error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                                Icon(
+                                    imageVector = if (isCompleted) Icons.Default.CheckCircle else Icons.Default.Cancel,
+                                    contentDescription = t.status,
+                                    tint = if (isCompleted) Color(0xFF4CAF50) else MaterialTheme.colorScheme.error,
+                                    modifier = Modifier.size(24.dp)
                                 )
-                            }
-                            if (!isSuccess) {
-                                IconButton(
-                                    onClick = {
-                                        transfers = transfers.map { if (it.id == t.id) it.copy(status = "active", error = null, speedBytesPerSec = 10485760L) else it }
-                                    },
-                                    modifier = Modifier.size(36.dp)
-                                ) {
-                                    Icon(Icons.Default.Refresh, contentDescription = "Retry", tint = MaterialTheme.colorScheme.primary)
+                                Spacer(modifier = Modifier.width(12.dp))
+                                Column {
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        Text(t.name, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                        Badge(containerColor = MaterialTheme.colorScheme.surfaceVariant) {
+                                            Text(t.direction.uppercase(), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                        }
+                                    }
+                                    Text(
+                                        text = "${formatBytes(t.transferredBytes)}  ${if (t.error != null) "(${t.error})" else ""}",
+                                        fontSize = 12.sp,
+                                        fontFamily = FontFamily.Monospace,
+                                        color = if (t.error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
+                                    )
                                 }
                             }
                         }
@@ -327,5 +450,40 @@ fun TransfersScreen(onBack: () -> Unit = {}) {
                 }
             }
         }
+    }
+
+    // Discard Confirmation Dialog (Requirement 4)
+    discardTarget?.let { target ->
+        AlertDialog(
+            onDismissRequest = { discardTarget = null },
+            icon = { Icon(Icons.Default.Warning, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
+            title = { Text("Discard Partial File?") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Are you sure you want to discard the partial data for:")
+                    Text(target.destination, fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text("Verified on disk: ${formatBytes(target.verified_bytes)}", fontSize = 12.sp, color = MaterialTheme.colorScheme.tertiary)
+                    Text("This will delete the .part file and cannot be undone.", fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val mgr = com.nas.app.service.NasService.serverInstance?.transferManager
+                        mgr?.discardPartialFile(target.transfer_id, storageDirs)
+                        incompleteTransfers = incompleteTransfers.filter { it.transfer_id != target.transfer_id }
+                        discardTarget = null
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                ) {
+                    Text("Yes, Discard")
+                }
+            },
+            dismissButton = {
+                OutlinedButton(onClick = { discardTarget = null }) {
+                    Text("Keep File")
+                }
+            }
+        )
     }
 }

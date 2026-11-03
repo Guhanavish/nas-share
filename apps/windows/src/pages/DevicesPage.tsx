@@ -13,6 +13,12 @@ import {
   AlertTriangle,
   History,
   Lock,
+  Activity,
+  Radio,
+  Globe,
+  CheckCircle2,
+  XCircle,
+  X,
 } from "lucide-react";
 import { DiscoveredDevice, TrustedDevice, DeviceInfo } from "../lib/types";
 import {
@@ -20,6 +26,8 @@ import {
   getTrustedDevices,
   revokeDevice,
   getDeviceInfo,
+  diagnoseConnection,
+  ConnectionDiagnostics,
 } from "../lib/tauri";
 
 interface DevicesPageProps {
@@ -44,6 +52,54 @@ export const DevicesPage: React.FC<DevicesPageProps> = ({
   const [localInfo, setLocalInfo] = useState<DeviceInfo | null>(null);
   const [copiedKey, setCopiedKey] = useState<boolean>(false);
   const [copiedId, setCopiedId] = useState<boolean>(false);
+
+  // Diagnostics modal state (Requirement 6)
+  const [diagDevice, setDiagDevice] = useState<TrustedDevice | null>(null);
+  const [diagResult, setDiagResult] = useState<ConnectionDiagnostics | null>(null);
+  const [isDiagnosing, setIsDiagnosing] = useState<boolean>(false);
+
+  const handleOpenDiagnostics = async (device: TrustedDevice) => {
+    setDiagDevice(device);
+    setDiagResult(null);
+    setIsDiagnosing(true);
+    try {
+      const res = await diagnoseConnection(device.device_id);
+      setDiagResult(res);
+    } catch (err) {
+      setDiagResult({
+        device_id: device.device_id,
+        presence_online: false,
+        lan_reachable: false,
+        signaling_connected: false,
+        datachannel_state: "failed",
+        selected_transport: "None",
+        last_error: String(err),
+      });
+    } finally {
+      setIsDiagnosing(false);
+    }
+  };
+
+  const handleRecheckDiagnostics = async () => {
+    if (!diagDevice) return;
+    setIsDiagnosing(true);
+    try {
+      const res = await diagnoseConnection(diagDevice.device_id);
+      setDiagResult(res);
+    } catch (err) {
+      setDiagResult({
+        device_id: diagDevice.device_id,
+        presence_online: false,
+        lan_reachable: false,
+        signaling_connected: false,
+        datachannel_state: "failed",
+        selected_transport: "None",
+        last_error: String(err),
+      });
+    } finally {
+      setIsDiagnosing(false);
+    }
+  };
 
   // Security Audit Log state
   const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([
@@ -340,7 +396,18 @@ export const DevicesPage: React.FC<DevicesPageProps> = ({
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleOpenDiagnostics(t);
+                      }}
+                      className="flex items-center gap-1.5 px-3 py-1.5 bg-[#262A33] hover:bg-[#323742] text-gray-200 border border-[#3A404D] rounded-xl text-xs font-medium transition"
+                      title="Run connection diagnostics"
+                    >
+                      <Activity className="w-3.5 h-3.5 text-blue-400" />
+                      Diagnostics
+                    </button>
                     <button
                       onClick={(e) => handleRevoke(e, t.device_id, t.device_name)}
                       className="flex items-center gap-1.5 px-3 py-1.5 bg-red-500/10 text-red-400 hover:bg-red-500/20 border border-red-500/20 rounded-xl text-xs font-medium transition"
@@ -402,6 +469,137 @@ export const DevicesPage: React.FC<DevicesPageProps> = ({
           </div>
         )}
       </div>
+
+      {/* Diagnostics Modal (Requirement 6) */}
+      {diagDevice && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+          <div className="bg-[#1B1E24] border border-[#262A33] rounded-2xl max-w-lg w-full p-6 space-y-6 shadow-2xl animate-in fade-in zoom-in-95 duration-200">
+            <div className="flex items-center justify-between border-b border-[#262A33] pb-4">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-blue-500/10 text-primary flex items-center justify-center">
+                  <Activity className="w-5 h-5 text-blue-400" />
+                </div>
+                <div>
+                  <h3 className="text-base font-semibold text-white">Connection Diagnostics</h3>
+                  <p className="text-xs text-gray-400 font-mono">
+                    {diagDevice.device_name} ({diagDevice.device_id.slice(0, 12)}...)
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => setDiagDevice(null)}
+                className="p-1.5 text-gray-400 hover:text-white rounded-lg hover:bg-[#262A33] transition"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {isDiagnosing ? (
+              <div className="py-12 flex flex-col items-center justify-center space-y-3">
+                <RefreshCw className="w-8 h-8 text-primary animate-spin" />
+                <p className="text-sm text-gray-300 font-medium">Probing LAN & Cloudflare signaling...</p>
+                <p className="text-xs text-gray-500">Pinging peer endpoint and verifying cryptographic session</p>
+              </div>
+            ) : diagResult ? (
+              <div className="space-y-4">
+                {/* Active Transport Banner */}
+                <div className="bg-[#121418] border border-[#262A33] rounded-xl p-4 flex items-center justify-between">
+                  <div className="space-y-0.5">
+                    <span className="text-xs text-gray-400">Selected Transport</span>
+                    <p className="text-sm font-semibold text-white">{diagResult.selected_transport}</p>
+                  </div>
+                  {diagResult.latency_ms !== undefined && (
+                    <span className="px-2.5 py-1 text-xs font-mono font-semibold rounded-full bg-blue-500/15 text-blue-400 border border-blue-500/20">
+                      {diagResult.latency_ms} ms
+                    </span>
+                  )}
+                </div>
+
+                {/* Status Items Grid */}
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="bg-[#121418] border border-[#262A33] rounded-xl p-3.5 space-y-1">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs text-gray-400">LAN Reachability</span>
+                      {diagResult.lan_reachable ? (
+                        <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                      ) : (
+                        <XCircle className="w-4 h-4 text-gray-500" />
+                      )}
+                    </div>
+                    <p className="text-sm font-medium text-white">
+                      {diagResult.lan_reachable ? "Direct Reachable" : "Not Found on LAN"}
+                    </p>
+                    <p className="text-[11px] font-mono text-gray-400 truncate">
+                      {diagResult.lan_address || "mDNS unreachable"}
+                    </p>
+                  </div>
+
+                  <div className="bg-[#121418] border border-[#262A33] rounded-xl p-3.5 space-y-1">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs text-gray-400">Cloudflare Presence</span>
+                      <Radio className={`w-4 h-4 ${diagResult.presence_online ? "text-emerald-400" : "text-gray-500"}`} />
+                    </div>
+                    <p className="text-sm font-medium text-white">
+                      {diagResult.presence_online ? "Online" : "Offline"}
+                    </p>
+                    <p className="text-[11px] text-gray-400">
+                      {diagResult.presence_online ? "Signaling Active" : "No presence beacon"}
+                    </p>
+                  </div>
+
+                  <div className="bg-[#121418] border border-[#262A33] rounded-xl p-3.5 space-y-1">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs text-gray-400">Signaling Channel</span>
+                      <Globe className={`w-4 h-4 ${diagResult.signaling_connected ? "text-emerald-400" : "text-gray-500"}`} />
+                    </div>
+                    <p className="text-sm font-medium text-white">
+                      {diagResult.signaling_connected ? "Connected" : "Disconnected"}
+                    </p>
+                    <p className="text-[11px] text-gray-400">
+                      {diagResult.signaling_connected ? "WSS Authenticated" : "Relay closed"}
+                    </p>
+                  </div>
+
+                  <div className="bg-[#121418] border border-[#262A33] rounded-xl p-3.5 space-y-1">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs text-gray-400">WebRTC DataChannel</span>
+                      <Shield className={`w-4 h-4 ${diagResult.datachannel_state === "open" || diagResult.datachannel_state === "available" || diagResult.datachannel_state === "bypassed_lan" ? "text-emerald-400" : "text-amber-400"}`} />
+                    </div>
+                    <p className="text-sm font-medium text-white capitalize">
+                      {diagResult.datachannel_state.replace("_", " ")}
+                    </p>
+                    <p className="text-[11px] text-gray-400">Ed25519 Mutually Bound</p>
+                  </div>
+                </div>
+
+                {diagResult.last_error && (
+                  <div className="bg-red-500/10 border border-red-500/20 rounded-xl p-3 flex items-start gap-2.5">
+                    <AlertTriangle className="w-4 h-4 text-red-400 mt-0.5 shrink-0" />
+                    <p className="text-xs text-red-300 break-words">{diagResult.last_error}</p>
+                  </div>
+                )}
+              </div>
+            ) : null}
+
+            <div className="flex items-center justify-between border-t border-[#262A33] pt-4">
+              <button
+                onClick={handleRecheckDiagnostics}
+                disabled={isDiagnosing}
+                className="flex items-center gap-1.5 px-4 py-2 bg-primary hover:bg-blue-600 disabled:opacity-50 text-white font-medium rounded-xl text-xs transition"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${isDiagnosing ? "animate-spin" : ""}`} />
+                Test Connection
+              </button>
+              <button
+                onClick={() => setDiagDevice(null)}
+                className="px-4 py-2 bg-[#262A33] hover:bg-[#303540] text-gray-200 rounded-xl text-xs font-medium transition"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

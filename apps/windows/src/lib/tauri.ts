@@ -114,3 +114,71 @@ export async function getActiveTransfers(): Promise<ActiveTransferMeta[]> {
 export async function cancelTransfer(transferId: string): Promise<void> {
   return await invoke("cancel_transfer", { transferId });
 }
+
+export interface IncompleteTransfer {
+  transfer_id: string;
+  destination: string;
+  filename: string;
+  source_device_id: string;
+  verified_bytes: number;
+  total_bytes: number;
+  last_error?: string;
+  is_destination_safe: boolean;
+  can_resume: boolean;
+}
+
+export async function getIncompleteTransfers(): Promise<IncompleteTransfer[]> {
+  return await invoke("get_incomplete_transfers");
+}
+
+export async function discardIncompleteTransfer(
+  destination: string,
+  transferId: string
+): Promise<void> {
+  return await invoke("discard_incomplete_transfer", {
+    destination,
+    transferId,
+  });
+}
+
+export interface SyncPreviewItem {
+  virtual_path: string;
+  action: "download" | "upload" | "delete" | "conflict" | "up_to_date" | "ignored";
+  local_path?: string;
+  local_size?: number;
+  remote_size?: number;
+  rationale: string;
+}
+
+export interface SyncPreview {
+  items: SyncPreviewItem[];
+  total_downloads: number;
+  total_uploads: number;
+  total_deletions: number;
+  total_conflicts: number;
+  total_ignored: number;
+  manifest_hash: string;
+  generated_at: number;
+}
+
+export async function previewSync(peerAddress: string): Promise<SyncPreview> {
+  return await invoke("preview_sync", { peerAddress });
+}
+
+export interface ConnectionDiagnostics {
+  device_id: string;
+  presence_online: boolean;
+  lan_reachable: boolean;
+  lan_address?: string;
+  signaling_connected: boolean;
+  datachannel_state: string;
+  selected_transport: string;
+  last_error?: string;
+  latency_ms?: number;
+}
+
+export async function diagnoseConnection(
+  deviceId: string
+): Promise<ConnectionDiagnostics> {
+  return await invoke("diagnose_connection", { deviceId });
+}

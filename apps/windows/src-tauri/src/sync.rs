@@ -17,6 +17,37 @@ pub struct SyncStats {
     pub bytes_transferred: u64,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SyncPreviewItem {
+    pub virtual_path: String,
+    pub action: String, // "download" | "upload" | "delete" | "conflict" | "up_to_date" | "ignored"
+    pub local_path: Option<String>,
+    pub local_size: Option<u64>,
+    pub remote_size: Option<u64>,
+    pub rationale: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SyncPreview {
+    pub items: Vec<SyncPreviewItem>,
+    pub total_downloads: usize,
+    pub total_uploads: usize,
+    pub total_deletions: usize,
+    pub total_conflicts: usize,
+    pub total_ignored: usize,
+    pub manifest_hash: String,
+    pub generated_at: i64,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum ConflictRecoveryError {
+    RenameLocalFailed(String),
+    InstallRemoteFailed {
+        install_error: String,
+        rollback_succeeded: bool,
+    },
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum SyncAction {
     Download {
@@ -269,8 +300,9 @@ impl SyncEngine {
                     }
                 }
                 SyncAction::DeleteLocal { local_path } => {
-                    let _ = fs::remove_file(&local_path);
-                    let _ = db.mark_tombstone(&path, now);
+                    if let Err(e) = execute_sync_deletion(&local_path, &path, now, db) {
+                        tracing::error!("Sync deletion failed for {}: {}", path, e);
+                    }
                 }
                 SyncAction::Conflict {
                     local_path,
@@ -280,31 +312,54 @@ impl SyncEngine {
                     conflicts += 1;
                     match make_conflict_path(&local_path, &identity.device_id) {
                         Ok(conflict_path) => {
-                            let _ = fs::rename(&local_path, &conflict_path);
+                            // Preserve local file until remote version is completely downloaded and verified!
+                            let temp_dest = local_path.with_extension(format!("part-sync-{}", uuid::Uuid::new_v4()));
                             if let Err(e) = FileProtoClient::download_file(
                                 peer_address,
                                 &path,
-                                &local_path,
+                                &temp_dest,
                                 identity,
                             )
                             .await
                             {
-                                tracing::error!(
-                                    "Sync conflict download failed for {}: {}",
-                                    path,
-                                    e
-                                );
-                                // Rollback: restore local file to original path so it remains accessible
-                                let _ = fs::rename(&conflict_path, &local_path);
-                            } else {
-                                downloaded += 1;
-                                bytes_transferred += remote_size;
-                                let _ = db.save_sync_record(&crate::db::SyncRecord {
-                                    path: path.clone(),
-                                    last_sha256: remote_hash,
-                                    last_synced_at: now,
-                                    is_tombstone: false,
-                                });
+                                tracing::error!("Sync conflict download failed for {}: {}", path, e);
+                                let _ = fs::remove_file(&temp_dest);
+                                continue;
+                            }
+
+                            if let Err(v_err) = verify_downloaded_sync_file(&temp_dest, remote_size, &remote_hash) {
+                                tracing::error!("Sync conflict verification failed for {}: {}", path, v_err);
+                                let _ = fs::remove_file(&temp_dest);
+                                continue;
+                            }
+
+                            match resolve_conflict_atomic(&local_path, &conflict_path, &temp_dest) {
+                                Ok(()) => {
+                                    downloaded += 1;
+                                    bytes_transferred += remote_size;
+                                    if let Err(e) = db.save_sync_record(&crate::db::SyncRecord {
+                                        path: path.clone(),
+                                        last_sha256: remote_hash,
+                                        last_synced_at: now,
+                                        is_tombstone: false,
+                                    }) {
+                                        tracing::error!("Failed to update sync record for {}: {}", path, e);
+                                    }
+                                }
+                                Err(ConflictRecoveryError::RenameLocalFailed(e)) => {
+                                    tracing::error!("Failed to rename local file to conflict path for {}: {}", path, e);
+                                    let _ = fs::remove_file(&temp_dest);
+                                }
+                                Err(ConflictRecoveryError::InstallRemoteFailed {
+                                    install_error,
+                                    rollback_succeeded,
+                                }) => {
+                                    tracing::error!(
+                                        "Failed to install verified remote file for {}: {} (rollback: {})",
+                                        path, install_error, rollback_succeeded
+                                    );
+                                    let _ = fs::remove_file(&temp_dest);
+                                }
                             }
                         }
                         Err(e) => {
@@ -322,6 +377,208 @@ impl SyncEngine {
             bytes_transferred,
         })
     }
+
+    /// Read-only sync preview. Scans manifests and plans actions without writing to disk or database.
+    pub async fn preview_sync(
+        peer_address: &str,
+        db: &Database,
+        identity: &crate::identity::DeviceIdentity,
+    ) -> Result<SyncPreview, String> {
+        let folders = db
+            .get_shared_folders()
+            .map_err(|e| format!("Failed to read shared folders: {}", e))?;
+        let enabled_folders: Vec<_> = folders.into_iter().filter(|f| f.enabled).collect();
+        if enabled_folders.is_empty() {
+            return Err("No active shared folders configured".to_string());
+        }
+
+        // 1. Scan local files (read-only)
+        let mut local_manifest: HashMap<String, (PathBuf, u64, i64, String, bool)> = HashMap::new();
+        for folder in &enabled_folders {
+            let base = PathBuf::from(&folder.path);
+            if !base.is_dir() {
+                continue;
+            }
+            let is_writable = folder.acl == "READWRITE";
+            scan_dir(
+                &folder.label,
+                &base,
+                &base,
+                is_writable,
+                &mut local_manifest,
+            );
+        }
+
+        // 2. Fetch remote manifest (read-only)
+        let remote_entries =
+            FileProtoClient::get_sync_manifest(peer_address, "/", identity).await?;
+        let remote_manifest: HashMap<String, (u64, i64, String)> = remote_entries
+            .into_iter()
+            .map(|e| (e.path, (e.size, e.mtime, e.sha256)))
+            .collect();
+
+        let history = db.get_all_sync_records().unwrap_or_default();
+        let plan = Self::plan_sync(&local_manifest, &remote_manifest, &history);
+
+        let mut items = Vec::new();
+        let mut total_downloads = 0;
+        let mut total_uploads = 0;
+        let mut total_deletions = 0;
+        let mut total_conflicts = 0;
+        let mut total_ignored = 0;
+
+        for (path, action) in plan {
+            match action {
+                SyncAction::Download { remote_size, .. } => {
+                    total_downloads += 1;
+                    items.push(SyncPreviewItem {
+                        virtual_path: path,
+                        action: "download".to_string(),
+                        local_path: None,
+                        local_size: None,
+                        remote_size: Some(remote_size),
+                        rationale: "Remote file is new or updated since last synchronization".to_string(),
+                    });
+                }
+                SyncAction::Upload { local_path, local_size, .. } => {
+                    total_uploads += 1;
+                    items.push(SyncPreviewItem {
+                        virtual_path: path,
+                        action: "upload".to_string(),
+                        local_path: Some(local_path.to_string_lossy().to_string()),
+                        local_size: Some(local_size),
+                        remote_size: None,
+                        rationale: "Local file is new or modified since last synchronization".to_string(),
+                    });
+                }
+                SyncAction::DeleteLocal { local_path } => {
+                    total_deletions += 1;
+                    items.push(SyncPreviewItem {
+                        virtual_path: path,
+                        action: "delete".to_string(),
+                        local_path: Some(local_path.to_string_lossy().to_string()),
+                        local_size: None,
+                        remote_size: None,
+                        rationale: "File was previously synchronized and has been deleted on remote device".to_string(),
+                    });
+                }
+                SyncAction::Conflict { local_path, remote_size, .. } => {
+                    total_conflicts += 1;
+                    let l_size = local_manifest.get(&path).map(|m| m.1);
+                    items.push(SyncPreviewItem {
+                        virtual_path: path,
+                        action: "conflict".to_string(),
+                        local_path: Some(local_path.to_string_lossy().to_string()),
+                        local_size: l_size,
+                        remote_size: Some(remote_size),
+                        rationale: "Divergent edits detected on both local and remote devices. Both copies will be preserved safely.".to_string(),
+                    });
+                }
+                SyncAction::UpToDate { .. } => {
+                    let l_size = local_manifest.get(&path).map(|m| m.1);
+                    items.push(SyncPreviewItem {
+                        virtual_path: path,
+                        action: "up_to_date".to_string(),
+                        local_path: None,
+                        local_size: l_size,
+                        remote_size: l_size,
+                        rationale: "Identical content hashes on both peers".to_string(),
+                    });
+                }
+                SyncAction::TombstoneSkip | SyncAction::Skip => {
+                    total_ignored += 1;
+                }
+            }
+        }
+
+        // Sort items deterministically by path
+        items.sort_by(|a, b| a.virtual_path.cmp(&b.virtual_path));
+
+        // Compute manifest hash so caller can detect drift between preview and execution
+        let mut hasher = Sha256::new();
+        for item in &items {
+            hasher.update(item.virtual_path.as_bytes());
+            hasher.update(item.action.as_bytes());
+        }
+        let manifest_hash = format!("{:x}", hasher.finalize());
+
+        let now = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_millis() as i64;
+
+        Ok(SyncPreview {
+            items,
+            total_downloads,
+            total_uploads,
+            total_deletions,
+            total_conflicts,
+            total_ignored,
+            manifest_hash,
+            generated_at: now,
+        })
+    }
+}
+
+pub fn execute_sync_deletion(
+    local_path: &Path,
+    virtual_path: &str,
+    now_ms: i64,
+    db: &Database,
+) -> Result<bool, String> {
+    if !local_path.exists() {
+        db.mark_tombstone(virtual_path, now_ms)?;
+        return Ok(true);
+    }
+    fs::remove_file(local_path).map_err(|e| format!("Filesystem deletion failed: {e}"))?;
+    db.mark_tombstone(virtual_path, now_ms)?;
+    Ok(true)
+}
+
+pub fn resolve_conflict_atomic(
+    local_path: &Path,
+    conflict_path: &Path,
+    verified_temp_path: &Path,
+) -> Result<(), ConflictRecoveryError> {
+    // 1. Rename local file to conflict path
+    if let Err(e) = fs::rename(local_path, conflict_path) {
+        return Err(ConflictRecoveryError::RenameLocalFailed(e.to_string()));
+    }
+
+    // 2. Rename verified remote temp file to original local path
+    if let Err(install_err) = fs::rename(verified_temp_path, local_path) {
+        // Rollback: try to restore original local file from conflict path
+        let rollback_succeeded = fs::rename(conflict_path, local_path).is_ok();
+        return Err(ConflictRecoveryError::InstallRemoteFailed {
+            install_error: install_err.to_string(),
+            rollback_succeeded,
+        });
+    }
+
+    Ok(())
+}
+
+pub fn verify_downloaded_sync_file(
+    temp_path: &Path,
+    expected_size: u64,
+    expected_hash: &str,
+) -> Result<(), String> {
+    let meta = fs::metadata(temp_path).map_err(|e| format!("Temp file metadata error: {e}"))?;
+    if meta.len() != expected_size {
+        return Err(format!(
+            "Downloaded file size mismatch: expected {}, got {}",
+            expected_size,
+            meta.len()
+        ));
+    }
+    let calculated = calculate_sha256(temp_path).map_err(|e| format!("Checksum error: {e}"))?;
+    if !calculated.eq_ignore_ascii_case(expected_hash) {
+        return Err(format!(
+            "Downloaded file checksum mismatch: expected {}, got {}",
+            expected_hash, calculated
+        ));
+    }
+    Ok(())
 }
 
 const IGNORED_DIRS: &[&str] = &[
@@ -620,6 +877,129 @@ mod tests {
         let conflict_name = conflict.file_name().unwrap().to_string_lossy();
         assert!(conflict_name.starts_with("document.conflict-client-node-1-"));
         assert!(conflict_name.ends_with(".pdf"));
+
+        let _ = fs::remove_dir_all(&temp_dir);
+    }
+
+    #[test]
+    fn test_true_conflict_both_versions_survive() {
+        let temp_dir =
+            std::env::temp_dir().join(format!("nasend_test_both_survive_{}", uuid::Uuid::new_v4()));
+        fs::create_dir_all(&temp_dir).unwrap();
+
+        let local_file = temp_dir.join("project.txt");
+        fs::write(&local_file, "LOCAL_VERSION_V1").unwrap();
+
+        let conflict_file = temp_dir.join("project.conflict-peer-123.txt");
+
+        let remote_temp = temp_dir.join("project.txt.part-sync-temp");
+        fs::write(&remote_temp, "REMOTE_VERSION_V2").unwrap();
+
+        let res = resolve_conflict_atomic(&local_file, &conflict_file, &remote_temp);
+        assert!(res.is_ok(), "Conflict atomic resolution failed: {:?}", res);
+
+        // BOTH files MUST survive!
+        assert!(local_file.exists(), "Original path must exist with remote content");
+        assert!(conflict_file.exists(), "Conflict path must exist with local content");
+
+        assert_eq!(fs::read_to_string(&local_file).unwrap(), "REMOTE_VERSION_V2");
+        assert_eq!(fs::read_to_string(&conflict_file).unwrap(), "LOCAL_VERSION_V1");
+
+        let _ = fs::remove_dir_all(&temp_dir);
+    }
+
+    #[test]
+    fn test_failed_download_verification() {
+        let temp_dir =
+            std::env::temp_dir().join(format!("nasend_test_fail_dl_{}", uuid::Uuid::new_v4()));
+        fs::create_dir_all(&temp_dir).unwrap();
+
+        let corrupted_temp = temp_dir.join("corrupted.tmp");
+        fs::write(&corrupted_temp, "CORRUPTED_BYTES").unwrap();
+
+        // 1. Wrong size
+        let res_size = verify_downloaded_sync_file(&corrupted_temp, 9999, "badhash");
+        assert!(res_size.is_err());
+        assert!(res_size.unwrap_err().contains("size mismatch"));
+
+        // 2. Correct size, wrong checksum
+        let actual_len = corrupted_temp.metadata().unwrap().len();
+        let res_hash = verify_downloaded_sync_file(&corrupted_temp, actual_len, "00".repeat(32).as_str());
+        assert!(res_hash.is_err());
+        assert!(res_hash.unwrap_err().contains("checksum mismatch"));
+
+        let _ = fs::remove_dir_all(&temp_dir);
+    }
+
+    #[test]
+    fn test_failed_rename_preserves_local_file() {
+        let temp_dir =
+            std::env::temp_dir().join(format!("nasend_test_fail_rename_{}", uuid::Uuid::new_v4()));
+        fs::create_dir_all(&temp_dir).unwrap();
+
+        let nonexistent_local = temp_dir.join("missing_local.txt");
+        let conflict_path = temp_dir.join("conflict.txt");
+        let remote_temp = temp_dir.join("remote.tmp");
+        fs::write(&remote_temp, "remote data").unwrap();
+
+        let res = resolve_conflict_atomic(&nonexistent_local, &conflict_path, &remote_temp);
+        assert!(matches!(res, Err(ConflictRecoveryError::RenameLocalFailed(_))));
+
+        // Remote temp was untouched
+        assert!(remote_temp.exists());
+
+        let _ = fs::remove_dir_all(&temp_dir);
+    }
+
+    #[test]
+    fn test_failed_rollback_handling_restores_state() {
+        let temp_dir =
+            std::env::temp_dir().join(format!("nasend_test_rollback_{}", uuid::Uuid::new_v4()));
+        fs::create_dir_all(&temp_dir).unwrap();
+
+        let local_file = temp_dir.join("important.doc");
+        fs::write(&local_file, "ORIGINAL_LOCAL_CONTENT").unwrap();
+
+        let conflict_file = temp_dir.join("important.conflict.doc");
+        let missing_remote_temp = temp_dir.join("nonexistent_temp.part");
+
+        // Attempt resolution with nonexistent temp file -> install fails, rollback succeeds
+        let res = resolve_conflict_atomic(&local_file, &conflict_file, &missing_remote_temp);
+        assert!(matches!(
+            res,
+            Err(ConflictRecoveryError::InstallRemoteFailed {
+                rollback_succeeded: true,
+                ..
+            })
+        ));
+
+        // Original local file was successfully restored via rollback!
+        assert!(local_file.exists());
+        assert_eq!(fs::read_to_string(&local_file).unwrap(), "ORIGINAL_LOCAL_CONTENT");
+        assert!(!conflict_file.exists());
+
+        let _ = fs::remove_dir_all(&temp_dir);
+    }
+
+    #[test]
+    fn test_failed_deletion_does_not_write_tombstone() {
+        let temp_dir =
+            std::env::temp_dir().join(format!("nasend_test_fail_del_{}", uuid::Uuid::new_v4()));
+        fs::create_dir_all(&temp_dir).unwrap();
+
+        let db = Database::ephemeral().unwrap();
+
+        // If local path is a non-empty directory when remove_file is called, remove_file will fail!
+        let locked_dir = temp_dir.join("cannot_remove_with_remove_file");
+        fs::create_dir_all(&locked_dir).unwrap();
+        fs::write(locked_dir.join("child.txt"), "hello").unwrap();
+
+        let res = execute_sync_deletion(&locked_dir, "cannot_remove_with_remove_file", 1000, &db);
+        assert!(res.is_err(), "Filesystem removal on directory with remove_file must fail");
+
+        // Tombstone MUST NOT be recorded!
+        let records = db.get_all_sync_records().unwrap();
+        assert!(records.is_empty(), "Tombstone must never be written when deletion failed");
 
         let _ = fs::remove_dir_all(&temp_dir);
     }

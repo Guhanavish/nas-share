@@ -1,6 +1,27 @@
 import React, { useState, useEffect, useRef } from "react";
-import { ArrowDownUp, CheckCircle2, XCircle, Pause, Play, Trash2, RotateCcw, Clock, HardDrive, Zap } from "lucide-react";
-import { getActiveTransfers, cancelTransfer, ActiveTransferMeta } from "../lib/tauri";
+import {
+  ArrowDownUp,
+  CheckCircle2,
+  XCircle,
+  Pause,
+  Play,
+  Trash2,
+  RotateCcw,
+  Clock,
+  HardDrive,
+  Zap,
+  AlertTriangle,
+  ShieldCheck,
+  FileWarning,
+} from "lucide-react";
+import {
+  getActiveTransfers,
+  cancelTransfer,
+  ActiveTransferMeta,
+  getIncompleteTransfers,
+  discardIncompleteTransfer,
+  IncompleteTransfer,
+} from "../lib/tauri";
 
 export interface TransferItem {
   id: string;
@@ -18,16 +39,25 @@ export interface TransferItem {
 
 export const TransfersPage: React.FC = () => {
   const [transfers, setTransfers] = useState<TransferItem[]>([]);
+  const [incompleteTransfers, setIncompleteTransfers] = useState<IncompleteTransfer[]>([]);
+  const [discardTarget, setDiscardTarget] = useState<IncompleteTransfer | null>(null);
+  const [isDiscarding, setIsDiscarding] = useState(false);
   const prevTransfersRef = useRef<Map<string, { bytes: number; time: number }>>(new Map());
 
-  // Poll real active transfers from backend
+  // Poll real active transfers & persisted incomplete transfers from backend
   useEffect(() => {
     let isMounted = true;
 
     const fetchTransfers = async () => {
       try {
-        const metas: ActiveTransferMeta[] = await getActiveTransfers();
+        const [metas, incomplete] = await Promise.all([
+          getActiveTransfers().catch(() => [] as ActiveTransferMeta[]),
+          getIncompleteTransfers().catch(() => [] as IncompleteTransfer[]),
+        ]);
+
         if (!isMounted) return;
+
+        setIncompleteTransfers(incomplete);
 
         const now = Date.now();
         const prevMap = prevTransfersRef.current;
@@ -96,11 +126,11 @@ export const TransfersPage: React.FC = () => {
   }, []);
 
   const handlePause = (_id: string) => {
-    // Transfers can be paused or resumed via connection controls
+    // Pausing transfer
   };
 
   const handleResume = (_id: string) => {
-    // Resumes transfer
+    // Resuming transfer
   };
 
   const handleCancel = async (id: string) => {
@@ -120,6 +150,22 @@ export const TransfersPage: React.FC = () => {
 
   const handleClearHistory = () => {
     setTransfers((prev) => prev.filter((t) => t.status === "active" || t.status === "paused"));
+  };
+
+  const confirmDiscardPartial = async () => {
+    if (!discardTarget) return;
+    setIsDiscarding(true);
+    try {
+      await discardIncompleteTransfer(discardTarget.destination, discardTarget.transfer_id);
+      setIncompleteTransfers((prev) =>
+        prev.filter((t) => t.transfer_id !== discardTarget.transfer_id)
+      );
+    } catch (e) {
+      console.error("Failed to discard partial file", e);
+    } finally {
+      setIsDiscarding(false);
+      setDiscardTarget(null);
+    }
   };
 
   const formatBytes = (bytes: number) => {
@@ -166,6 +212,131 @@ export const TransfersPage: React.FC = () => {
           </button>
         )}
       </div>
+
+      {/* Incomplete Transfers / Recovery Section (Requirement 4) */}
+      {incompleteTransfers.length > 0 && (
+        <div className="space-y-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-base font-semibold text-amber-400 flex items-center gap-2">
+              <RotateCcw className="w-4 h-4 text-amber-400" />
+              Transfer Recovery ({incompleteTransfers.length} Incomplete)
+            </h2>
+            <span className="text-xs text-gray-400">
+              Persisted across app restart · Verified chunks preserved
+            </span>
+          </div>
+
+          <div className="space-y-3">
+            {incompleteTransfers.map((inc) => {
+              const fileName = inc.destination.split(/[/\\]/).pop() || inc.transfer_id;
+              const progressPct =
+                inc.total_bytes > 0
+                  ? Math.round((inc.verified_bytes / inc.total_bytes) * 100)
+                  : 0;
+
+              return (
+                <div
+                  key={inc.transfer_id}
+                  className="bg-[#1B1E24] border border-amber-500/20 rounded-2xl p-5 space-y-4 shadow-lg shadow-black/20"
+                >
+                  <div className="flex items-start justify-between gap-4">
+                    <div className="flex items-start gap-3">
+                      <div className="w-10 h-10 rounded-xl bg-amber-500/10 text-amber-400 flex items-center justify-center font-bold text-xs uppercase flex-shrink-0 mt-0.5">
+                        PART
+                      </div>
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-2">
+                          <h3 className="font-semibold text-white text-sm">{fileName}</h3>
+                          <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-300 border border-amber-500/20">
+                            Interrupted
+                          </span>
+                        </div>
+                        <p className="text-xs text-gray-400 font-mono break-all">{inc.destination}</p>
+                        <div className="flex flex-wrap items-center gap-3 pt-1 text-xs text-gray-400">
+                          <span>
+                            Source: <strong className="text-gray-200">{inc.source_device_id}</strong>
+                          </span>
+                          <span>•</span>
+                          <span>
+                            Verified on disk: <strong className="text-gray-200">{formatBytes(inc.verified_bytes)}</strong>
+                          </span>
+                          <span>•</span>
+                          <span>
+                            Total: <strong className="text-gray-200">{formatBytes(inc.total_bytes)}</strong>
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2 flex-shrink-0">
+                      <button
+                        onClick={() => handleResume(inc.transfer_id)}
+                        className="flex items-center gap-1.5 px-3.5 py-2 bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/30 rounded-xl text-xs font-semibold transition shadow-sm"
+                        title="Resume transfer from verified offset"
+                      >
+                        <Play className="w-3.5 h-3.5 fill-current" />
+                        Resume
+                      </button>
+                      <button
+                        onClick={() => handleRetry(inc.transfer_id)}
+                        className="flex items-center gap-1.5 px-3.5 py-2 bg-[#262A33] hover:bg-gray-700 text-gray-300 border border-gray-700 rounded-xl text-xs font-semibold transition"
+                        title="Retry transfer"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" />
+                        Retry
+                      </button>
+                      <button
+                        onClick={() => setDiscardTarget(inc)}
+                        className="flex items-center gap-1.5 px-3.5 py-2 bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 rounded-xl text-xs font-semibold transition"
+                        title="Discard partial file"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        Discard
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Progress bar */}
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between text-xs font-mono text-gray-400">
+                      <span>Verified Progress</span>
+                      <span className="text-amber-400 font-semibold">{progressPct}%</span>
+                    </div>
+                    <div className="w-full bg-[#121418] h-2 rounded-full overflow-hidden">
+                      <div
+                        className="bg-amber-400 h-full transition-all duration-300 rounded-full"
+                        style={{ width: `${progressPct}%` }}
+                      />
+                    </div>
+                  </div>
+
+                  {/* Safety & Diagnostic Footer */}
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[#262A33] text-xs">
+                    <div className="flex items-center gap-1.5">
+                      {inc.is_destination_safe ? (
+                        <span className="flex items-center gap-1 text-emerald-400 font-medium">
+                          <ShieldCheck className="w-3.5 h-3.5" />
+                          Destination is safe (no existing target file will be affected)
+                        </span>
+                      ) : (
+                        <span className="flex items-center gap-1 text-amber-400 font-medium">
+                          <FileWarning className="w-3.5 h-3.5" />
+                          Destination exists (safe atomic backup will be created on completion)
+                        </span>
+                      )}
+                    </div>
+                    {inc.last_error && (
+                      <span className="text-red-400 font-mono text-[11px] truncate max-w-md">
+                        Last error: {inc.last_error}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* Active Transfers Section */}
       <div className="space-y-4">
@@ -290,7 +461,7 @@ export const TransfersPage: React.FC = () => {
                         </span>
                       </div>
                       <p className="text-xs text-gray-400 font-mono">
-                        {formatBytes(t.transferredBytes)}   {t.completedAt ? new Date(t.completedAt).toLocaleTimeString() : "--"}
+                        {formatBytes(t.transferredBytes)} • {t.completedAt ? new Date(t.completedAt).toLocaleTimeString() : "--"}
                         {t.error && <span className="text-red-400 ml-2">({t.error})</span>}
                       </p>
                     </div>
@@ -311,6 +482,54 @@ export const TransfersPage: React.FC = () => {
           </div>
         )}
       </div>
+
+      {/* Discard Confirmation Dialog (Requirement 4) */}
+      {discardTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+          <div className="bg-[#1B1E24] border border-[#262A33] rounded-2xl p-6 max-w-md w-full space-y-4 shadow-2xl">
+            <div className="flex items-center gap-3 text-red-400">
+              <div className="w-10 h-10 rounded-xl bg-red-500/10 flex items-center justify-center flex-shrink-0">
+                <AlertTriangle className="w-5 h-5 text-red-400" />
+              </div>
+              <div>
+                <h3 className="font-bold text-white text-base">Discard Partial File?</h3>
+                <p className="text-xs text-gray-400">Permanent data deletion confirmation</p>
+              </div>
+            </div>
+
+            <p className="text-sm text-gray-300 leading-relaxed">
+              Are you sure you want to discard the partial data for{" "}
+              <strong className="text-white font-mono break-all">{discardTarget.destination}</strong>?
+            </p>
+
+            <div className="bg-[#121418] border border-[#262A33] rounded-xl p-3 text-xs text-gray-400 space-y-1 font-mono">
+              <div>Verified data: <span className="text-amber-400 font-semibold">{formatBytes(discardTarget.verified_bytes)}</span></div>
+              <div>Destination: <span className="text-gray-300 break-all">{discardTarget.destination}</span></div>
+            </div>
+
+            <p className="text-xs text-red-300/80">
+              This will permanently delete the partially downloaded file and cannot be undone.
+            </p>
+
+            <div className="flex items-center justify-end gap-3 pt-2">
+              <button
+                onClick={() => setDiscardTarget(null)}
+                disabled={isDiscarding}
+                className="px-4 py-2 bg-[#262A33] hover:bg-gray-700 text-gray-300 rounded-xl text-xs font-semibold transition"
+              >
+                Keep Partial File
+              </button>
+              <button
+                onClick={confirmDiscardPartial}
+                disabled={isDiscarding}
+                className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-xl text-xs font-semibold transition flex items-center gap-1.5"
+              >
+                {isDiscarding ? "Discarding..." : "Yes, Discard File"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

@@ -20,6 +20,17 @@ data class TransferMeta(
     var updated_at: Long
 )
 
+data class IncompleteTransfer(
+    val transfer_id: String,
+    val destination: String,
+    val source_device_id: String,
+    val verified_bytes: Long,
+    val total_bytes: Long,
+    val last_error: String? = null,
+    val is_destination_safe: Boolean = true,
+    val part_path: String
+)
+
 sealed class WriteChunkResult {
     data class InProgress(val currentSize: Long, val bytesWritten: Int) : WriteChunkResult()
     data class Completed(val currentSize: Long, val bytesWritten: Int) : WriteChunkResult()
@@ -250,6 +261,53 @@ class TransferManager {
         val (partFile, metaFile) = getTempPaths(destination, transferId)
         partFile.delete()
         metaFile.delete()
+    }
+
+    fun discoverIncompleteTransfers(storageDirs: List<File>): List<IncompleteTransfer> {
+        val results = mutableListOf<IncompleteTransfer>()
+        for (dir in storageDirs) {
+            if (!dir.exists() || !dir.isDirectory) continue
+            val files = dir.listFiles() ?: continue
+            for (file in files) {
+                if (file.isFile && file.name.endsWith(".meta.json") && file.name.contains(".nas-")) {
+                    try {
+                        val meta = json.decodeFromString<TransferMeta>(file.readText())
+                        val partName = file.name.replace(".meta.json", ".part")
+                        val partFile = File(file.parentFile, partName)
+                        val verifiedBytes = if (partFile.exists()) partFile.length() else 0L
+                        val isSafe = !File(meta.destination).exists()
+                        results.add(
+                            IncompleteTransfer(
+                                transfer_id = meta.transfer_id,
+                                destination = meta.destination,
+                                source_device_id = meta.source_device_id,
+                                verified_bytes = verifiedBytes,
+                                total_bytes = meta.expected_size,
+                                is_destination_safe = isSafe,
+                                part_path = partFile.absolutePath
+                            )
+                        )
+                    } catch (_: Exception) {}
+                }
+            }
+        }
+        return results
+    }
+
+    fun discardPartialFile(transferId: String, storageDirs: List<File>): Boolean {
+        var deleted = false
+        transfers.remove(transferId)
+        for (dir in storageDirs) {
+            if (!dir.exists() || !dir.isDirectory) continue
+            val files = dir.listFiles() ?: continue
+            for (file in files) {
+                if (file.name.contains(".nas-$transferId.")) {
+                    file.delete()
+                    deleted = true
+                }
+            }
+        }
+        return deleted
     }
 
     companion object {

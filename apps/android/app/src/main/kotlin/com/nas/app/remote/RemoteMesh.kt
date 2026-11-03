@@ -189,7 +189,16 @@ object RemoteMesh {
             // WebRTC Signaling message from peer
             "signal" -> {
                 val from = root["from"]?.jsonPrimitive?.content ?: ""
-                Log.d(TAG, "Received WebRTC signaling from $from")
+                val signalObj = root["signal"]?.jsonObject
+                if (from.isNotBlank() && signalObj != null) {
+                    scope.launch {
+                        try {
+                            WebRtcTransferManager.handleSignal(from, signalObj)
+                        } catch (e: Exception) {
+                            Log.w(TAG, "Signal handling error: ${e.message}")
+                        }
+                    }
+                }
             }
 
             "error" -> {
