@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { useLocation } from "react-router-dom";
-import { motion } from "motion/react";
+import { motion, AnimatePresence } from "motion/react";
 import { getLenis } from "../../lib/lenis";
 import { TOKENS } from "../../tokens";
 import { usePrefersReducedMotion } from "../../lib/usePrefersReducedMotion";
@@ -30,27 +30,69 @@ export function SectionRail() {
   // Only visible on home page
   const isHome = location.pathname === "/";
 
+  const calculateActiveSection = useCallback(() => {
+    if (!isHome) return;
+
+    // Check if bottom of the page reached
+    const scrollY = window.scrollY || window.pageYOffset;
+    const windowHeight = window.innerHeight;
+    const docHeight = document.documentElement.scrollHeight;
+    if (scrollY + windowHeight >= docHeight - 100) {
+      setActiveId("faq");
+      return;
+    }
+
+    // Measure bounding boxes
+    const focusY = windowHeight * 0.4;
+    let currentId = "top";
+
+    for (const sec of SECTIONS) {
+      const el = document.getElementById(sec.id);
+      if (el) {
+        const rect = el.getBoundingClientRect();
+        if (rect.top <= focusY) {
+          currentId = sec.id;
+        }
+      }
+    }
+
+    setActiveId(currentId);
+  }, [isHome]);
+
   useEffect(() => {
     if (!isHome) return;
 
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            setActiveId(entry.target.id);
-          }
-        });
-      },
-      { rootMargin: "-45% 0px -45% 0px" }
-    );
-
-    SECTIONS.forEach(({ id }) => {
-      const el = document.getElementById(id);
-      if (el) observer.observe(el);
+    const frameId = window.requestAnimationFrame(() => {
+      calculateActiveSection();
     });
 
-    return () => observer.disconnect();
-  }, [isHome]);
+    let ticking = false;
+    const onScroll = () => {
+      if (!ticking) {
+        window.requestAnimationFrame(() => {
+          calculateActiveSection();
+          ticking = false;
+        });
+        ticking = true;
+      }
+    };
+
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll, { passive: true });
+
+    // Also observe DOM additions (for lazy-loaded sections)
+    const observer = new MutationObserver(() => {
+      calculateActiveSection();
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+
+    return () => {
+      window.cancelAnimationFrame(frameId);
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+      observer.disconnect();
+    };
+  }, [isHome, calculateActiveSection]);
 
   if (!isHome) return null;
 
@@ -69,7 +111,7 @@ export function SectionRail() {
   return (
     <nav
       aria-label="Page sections"
-      className="hidden xl:flex fixed left-6 top-1/2 -translate-y-1/2 z-40 flex-col gap-3 font-mono text-[10px] select-none"
+      className="hidden min-[1440px]:flex fixed left-6 2xl:left-10 top-1/2 -translate-y-1/2 z-40 flex-col gap-3 font-mono text-[10px] select-none"
     >
       {SECTIONS.map((sec) => {
         const isActive = activeId === sec.id;
@@ -102,17 +144,19 @@ export function SectionRail() {
             </span>
 
             {/* Expandable Label on Active */}
-            {isActive && (
-              <motion.span
-                initial={{ opacity: 0, x: -4 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: -4 }}
-                transition={{ duration: duration.fast, ease: ease.standard }}
-                className="text-[#A3B899] font-medium tracking-wider"
-              >
-                {sec.label}
-              </motion.span>
-            )}
+            <AnimatePresence>
+              {isActive && (
+                <motion.span
+                  initial={{ opacity: 0, x: -4 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: -4 }}
+                  transition={{ duration: duration.fast, ease: ease.standard }}
+                  className="text-[#A3B899] font-medium tracking-wider whitespace-nowrap"
+                >
+                  {sec.label}
+                </motion.span>
+              )}
+            </AnimatePresence>
           </button>
         );
       })}

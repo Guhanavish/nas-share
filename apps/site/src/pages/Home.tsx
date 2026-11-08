@@ -59,10 +59,12 @@ export function Home({
   return (
     <div className="w-full bg-[#0C0D0C] text-[#F2F3F0]">
       {/* 1. Hero: Space Grotesk headline, device diagram, and primary CTAs */}
-      <HeroSection
-        onSelectSend={() => setTransferMode("send")}
-        onSelectReceive={() => setTransferMode("receive")}
-      />
+      <div id="top">
+        <HeroSection
+          onSelectSend={() => setTransferMode("send")}
+          onSelectReceive={() => setTransferMode("receive")}
+        />
+      </div>
 
       {/* 2. Interactive Demo Transfer Workspace (Honest labeling: T1.1) */}
       <section id="transfer" className="relative py-20 bg-[#0C0D0C]">
@@ -88,27 +90,37 @@ export function Home({
       </section>
 
       {/* 3. How it works: 4 steps with pinned timeline */}
-      <HowItWorksSection />
+      <div id="how-it-works">
+        <HowItWorksSection />
+      </div>
 
       {/* 4. Product showcase: Window frame, cross-fade, directory tree */}
-      <Suspense fallback={<SectionSkeleton minHeight="min-h-[500px]" />}>
-        <ProductShowcaseSection />
-      </Suspense>
+      <div id="product">
+        <Suspense fallback={<SectionSkeleton minHeight="min-h-[500px]" />}>
+          <ProductShowcaseSection />
+        </Suspense>
+      </div>
 
       {/* 5. Security: Cryptographic boundaries, path traversal guard, server visibility */}
-      <Suspense fallback={<SectionSkeleton minHeight="min-h-[450px]" />}>
-        <SecuritySection />
-      </Suspense>
+      <div id="security">
+        <Suspense fallback={<SectionSkeleton minHeight="min-h-[450px]" />}>
+          <SecuritySection />
+        </Suspense>
+      </div>
 
       {/* 6. Download: Platform detection, honest SHA-256 and release asset bindings */}
-      <Suspense fallback={<SectionSkeleton minHeight="min-h-[400px]" />}>
-        <DownloadSection release={release} releaseStatus={releaseStatus} />
-      </Suspense>
+      <div id="download">
+        <Suspense fallback={<SectionSkeleton minHeight="min-h-[400px]" />}>
+          <DownloadSection release={release} releaseStatus={releaseStatus} />
+        </Suspense>
+      </div>
 
       {/* 7. FAQ: Accordions with technical depth */}
-      <Suspense fallback={<SectionSkeleton minHeight="min-h-[350px]" />}>
-        <FaqAccordionSection />
-      </Suspense>
+      <div id="faq">
+        <Suspense fallback={<SectionSkeleton minHeight="min-h-[350px]" />}>
+          <FaqAccordionSection />
+        </Suspense>
+      </div>
     </div>
   );
 }
