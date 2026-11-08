@@ -58,19 +58,29 @@ export function Brand() {
           Logo Mark &amp; Wordmark
         </h2>
         <p className="text-xs text-[#929690] leading-relaxed max-w-xl font-sans">
-          The mark consists of two linked peer nodes rendered in single-hue sage line geometry. The wordmark is set strictly in lowercase with custom letter spacing.
+          The signature emblem is a continuous green ribbon curving into the &apos;N&apos; glyph, representing seamless, direct peer-to-peer data flow with emerald and mint gradients.
         </p>
 
         <div className="p-8 rounded-xl border border-[#343934] bg-[#1B1D1B] flex flex-col sm:flex-row items-center justify-between gap-6">
-          <NasendLogo size={28} />
+          <NasendLogo size={36} />
 
-          <button
-            onClick={() => downloadSvg("nasend-mark.svg", markSvg)}
-            className="flex items-center gap-2 px-4 py-2 rounded-xl border border-[#343934] text-xs font-mono text-[#F2F3F0] bg-[#252825] hover:border-[#414741] transition cursor-pointer"
-          >
-            <Download className="w-3.5 h-3.5 text-[#A3B899]" />
-            <span>Download Mark SVG</span>
-          </button>
+          <div className="flex items-center gap-3">
+            <a
+              href="/logo.png"
+              download="nasend-emblem-512.png"
+              className="flex items-center gap-2 px-4 py-2 rounded-xl border border-[#343934] text-xs font-mono text-[#F2F3F0] bg-[#252825] hover:border-[#414741] transition cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5 text-[#A3B899]" />
+              <span>Download High-Res PNG</span>
+            </a>
+            <button
+              onClick={() => downloadSvg("nasend-mark.svg", markSvg)}
+              className="flex items-center gap-2 px-4 py-2 rounded-xl border border-[#343934] text-xs font-mono text-[#F2F3F0] bg-[#252825] hover:border-[#414741] transition cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5 text-[#A3B899]" />
+              <span>Download SVG</span>
+            </button>
+          </div>
         </div>
 
         {/* Clear space rule */}

@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Laptop, Folder, Layers, Share2, RefreshCw, HardDrive, ArrowDownUp } from "lucide-react";
+import { Laptop, Folder, Layers, Share2, RefreshCw, ArrowDownUp } from "lucide-react";
 import { DevicesPage } from "./pages/DevicesPage";
 import { FilesPage } from "./pages/FilesPage";
 import { PoolPage } from "./pages/PoolPage";
@@ -38,12 +38,12 @@ export default function App() {
         <div className="space-y-6">
           {/* Logo / Header */}
           <div className="flex items-center gap-3 px-2 py-2">
-            <div className="w-9 h-9 rounded-xl bg-primary flex items-center justify-center text-white shadow-lg shadow-blue-500/20">
-              <HardDrive className="w-5 h-5" />
+            <div className="w-9 h-9 rounded-xl bg-[#121418] border border-[#262A33] flex items-center justify-center shadow-lg shadow-emerald-500/10 overflow-hidden p-1">
+              <img src="/logo.png" alt="Nasend Emblem" className="w-full h-full object-contain" />
             </div>
             <div>
-              <h1 className="font-bold text-base leading-tight">Nasend</h1>
-              <p className="text-xs text-gray-400 font-mono">v0.1.0 • P2P NAS</p>
+              <h1 className="font-bold text-base leading-tight text-white">Nasend</h1>
+              <p className="text-xs text-emerald-400 font-mono">v0.1.0 • P2P NAS</p>
             </div>
           </div>
 

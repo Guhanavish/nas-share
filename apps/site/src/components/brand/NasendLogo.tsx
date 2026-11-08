@@ -25,57 +25,20 @@ export function NasendLogo({
 
   return (
     <div className={`inline-flex items-center gap-2.5 select-none ${className}`}>
-      {/* Two Linked Nodes SVG Mark */}
-      <svg
+      {/* Green Abstract Nasend Ribbon Emblem */}
+      <motion.img
+        src="/logo.png"
+        alt="Nasend Ribbon Emblem"
         width={size}
         height={size}
-        viewBox="0 0 24 24"
-        fill="none"
-        xmlns="http://www.w3.org/2000/svg"
-        className="text-[#A3B899] shrink-0"
-        aria-hidden="true"
-      >
-        {/* Node A (Sender device) */}
-        <motion.circle
-          cx="6"
-          cy="12"
-          r="3.5"
-          stroke="currentColor"
-          strokeWidth="1.5"
-          initial={shouldAnimate ? { pathLength: 0, opacity: 0 } : false}
-          animate={{ pathLength: 1, opacity: 1 }}
-          transition={{ duration: 0.45, ease: ease.standard }}
-        />
-
-        {/* Node B (Receiver device) */}
-        <motion.circle
-          cx="18"
-          cy="12"
-          r="3.5"
-          stroke="currentColor"
-          strokeWidth="1.5"
-          initial={shouldAnimate ? { pathLength: 0, opacity: 0 } : false}
-          animate={{ pathLength: 1, opacity: 1 }}
-          transition={{ duration: 0.45, delay: 0.08, ease: ease.standard }}
-        />
-
-        {/* Direct P2P Link */}
-        <motion.line
-          x1="9.5"
-          y1="12"
-          x2="14.5"
-          y2="12"
-          stroke="currentColor"
-          strokeWidth="1.5"
-          strokeLinecap="round"
-          initial={shouldAnimate ? { pathLength: 0, opacity: 0 } : false}
-          animate={{ pathLength: 1, opacity: 1 }}
-          transition={{ duration: 0.22, delay: 0.22, ease: ease.standard }}
-          onAnimationComplete={() => {
-            if (shouldAnimate) markIntroPlayed();
-          }}
-        />
-      </svg>
+        className="shrink-0 object-contain rounded-md"
+        initial={shouldAnimate ? { scale: 0.85, opacity: 0 } : false}
+        animate={{ scale: 1, opacity: 1 }}
+        transition={{ duration: 0.45, ease: ease.standard }}
+        onAnimationComplete={() => {
+          if (shouldAnimate) markIntroPlayed();
+        }}
+      />
 
       {/* Wordmark: "nasend" in Space Grotesk / lowercase with tight letter spacing */}
       <span className="font-display font-semibold text-[15px] tracking-tight text-[#F2F3F0] lowercase">
