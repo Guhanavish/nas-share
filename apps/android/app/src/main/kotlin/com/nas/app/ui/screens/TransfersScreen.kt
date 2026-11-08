@@ -21,6 +21,8 @@ import com.nas.app.ui.adaptive.rememberUniversalPosture
 import com.nas.app.ui.adaptive.titleSp
 import com.nas.app.ui.adaptive.universalFocusable
 import com.nas.app.ui.theme.Secondary
+import com.nas.app.ui.theme.SageAccent
+import com.nas.app.ui.theme.Warning
 import kotlinx.coroutines.delay
 import java.io.File
 
@@ -245,7 +247,7 @@ fun TransfersScreen(onBack: () -> Unit = {}) {
                                 Text(
                                     text = if (inc.is_destination_safe) "Safe destination" else "Target exists (safe backup on swap)",
                                     fontSize = 11.sp,
-                                    color = if (inc.is_destination_safe) Color(0xFF4CAF50) else Color(0xFFFF9800),
+                                    color = if (inc.is_destination_safe) SageAccent else Warning,
                                     fontWeight = FontWeight.Medium
                                 )
                             }
@@ -426,7 +428,7 @@ fun TransfersScreen(onBack: () -> Unit = {}) {
                                 Icon(
                                     imageVector = if (isCompleted) Icons.Default.CheckCircle else Icons.Default.Cancel,
                                     contentDescription = t.status,
-                                    tint = if (isCompleted) Color(0xFF4CAF50) else MaterialTheme.colorScheme.error,
+                                    tint = if (isCompleted) SageAccent else MaterialTheme.colorScheme.error,
                                     modifier = Modifier.size(24.dp)
                                 )
                                 Spacer(modifier = Modifier.width(12.dp))

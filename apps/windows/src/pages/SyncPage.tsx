@@ -47,7 +47,7 @@ export const SyncPage: React.FC = () => {
   const [sharedFolders, setSharedFolders] = useState<SharedFolder[]>([]);
   const [conflicts, setConflicts] = useState<ConflictItem[]>([]);
 
-  // Sync Preview state (Requirement 5)
+  // Sync Preview state
   const [preview, setPreview] = useState<SyncPreview | null>(null);
   const [previewPeer, setPreviewPeer] = useState<DiscoveredDevice | null>(null);
   const [isPreviewLoading, setIsPreviewLoading] = useState(false);
@@ -109,7 +109,6 @@ export const SyncPage: React.FC = () => {
     setIsApplyingSync(true);
     setDriftWarning(null);
     try {
-      // Re-verify manifest has not drifted before execution (Requirement 5)
       const freshPreview = await previewSync(previewPeer.address);
       if (freshPreview.manifest_hash !== preview.manifest_hash) {
         setDriftWarning(
@@ -172,7 +171,7 @@ export const SyncPage: React.FC = () => {
     switch (syncStatus) {
       case "syncing":
         return (
-          <span className="flex items-center gap-1.5 px-3 py-1 text-xs font-semibold rounded-full bg-blue-500/15 text-blue-400 border border-blue-500/20">
+          <span className="flex items-center gap-1.5 px-3 py-1 text-xs font-semibold rounded-full bg-[#A3B899]/15 text-[#A3B899] border border-[#A3B899]/30">
             <RefreshCw className="w-3 h-3 animate-spin" />
             Syncing
           </span>
@@ -193,14 +192,14 @@ export const SyncPage: React.FC = () => {
         );
       case "up_to_date":
         return (
-          <span className="flex items-center gap-1.5 px-3 py-1 text-xs font-semibold rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/20">
+          <span className="flex items-center gap-1.5 px-3 py-1 text-xs font-semibold rounded-full bg-[#A3B899]/15 text-[#A3B899] border border-[#A3B899]/30">
             <FileCheck2 className="w-3 h-3" />
             Up to date
           </span>
         );
       default:
         return (
-          <span className="flex items-center gap-1.5 px-3 py-1 text-xs font-semibold rounded-full bg-gray-700 text-gray-300">
+          <span className="flex items-center gap-1.5 px-3 py-1 text-xs font-semibold rounded-full bg-[#252825] text-[#929690] border border-[#343934]">
             Idle
           </span>
         );
@@ -208,12 +207,12 @@ export const SyncPage: React.FC = () => {
   };
 
   return (
-    <div className="p-8 max-w-5xl mx-auto space-y-8">
+    <div className="p-8 max-w-5xl mx-auto space-y-8 text-[#F2F3F0]">
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Folder Sync & Backup</h1>
-          <p className="text-sm text-gray-400">
+          <h1 className="text-2xl font-display font-bold tracking-tight text-[#F2F3F0]">Folder Sync & Backup</h1>
+          <p className="text-sm text-[#929690] mt-0.5">
             Three-way hash synchronization, tombstone tracking, and conflict preservation
           </p>
         </div>
@@ -221,21 +220,21 @@ export const SyncPage: React.FC = () => {
       </div>
 
       {/* Sync Policy Info Card */}
-      <div className="bg-[#1B1E24] border border-[#262A33] rounded-2xl p-6 space-y-4">
+      <div className="bg-[#1B1D1B] border border-[#343934] rounded-2xl p-6 space-y-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-secondary/10 text-secondary flex items-center justify-center">
+            <div className="w-10 h-10 rounded-xl bg-[#A3B899]/10 text-[#A3B899] border border-[#A3B899]/20 flex items-center justify-center">
               <ShieldCheck className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="font-semibold text-white">Three-Way Hash Sync & Tombstones</h3>
-              <p className="text-xs text-gray-400">
+              <h3 className="font-display font-semibold text-[#F2F3F0]">Three-Way Hash Sync & Tombstones</h3>
+              <p className="text-xs text-[#929690] mt-0.5">
                 Sync decisions compare base, local, and remote SHA-256 digests. Deletions propagate via tombstones without resurrecting files.
               </p>
             </div>
           </div>
 
-          <span className="px-3 py-1 text-xs font-semibold rounded-full bg-secondary/15 text-secondary border border-secondary/20">
+          <span className="px-3 py-1 text-xs font-semibold rounded-full bg-[#A3B899]/15 text-[#A3B899] border border-[#A3B899]/30 font-mono">
             Active
           </span>
         </div>
@@ -243,13 +242,13 @@ export const SyncPage: React.FC = () => {
 
       {/* Configured Shared Folders & ACLs */}
       <div className="space-y-4">
-        <h2 className="text-sm font-semibold uppercase tracking-wider text-gray-400 flex items-center gap-2">
-          <FolderSync className="w-4 h-4 text-primary" />
+        <h2 className="text-xs font-semibold uppercase tracking-wider text-[#929690] flex items-center gap-2 font-mono">
+          <FolderSync className="w-4 h-4 text-[#A3B899]" />
           Synchronized Folders ({sharedFolders.length})
         </h2>
 
         {sharedFolders.length === 0 ? (
-          <div className="bg-[#1B1E24] border border-[#262A33] rounded-2xl p-6 text-center text-gray-400 text-sm">
+          <div className="bg-[#1B1D1B] border border-[#343934] rounded-2xl p-6 text-center text-[#929690] text-sm">
             No shared folders configured yet. Add folders under the "Shared Folders" tab.
           </div>
         ) : (
@@ -257,26 +256,26 @@ export const SyncPage: React.FC = () => {
             {sharedFolders.map((f) => (
               <div
                 key={f.id}
-                className="bg-[#1B1E24] border border-[#262A33] rounded-2xl p-5 space-y-3"
+                className="bg-[#1B1D1B] border border-[#343934] rounded-2xl p-5 space-y-3"
               >
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-blue-500/10 text-primary flex items-center justify-center">
+                    <div className="w-10 h-10 rounded-xl bg-[#A3B899]/10 text-[#A3B899] border border-[#A3B899]/20 flex items-center justify-center">
                       <FolderOpen className="w-5 h-5" />
                     </div>
                     <div>
-                      <h3 className="font-semibold text-white text-sm">{f.label}</h3>
-                      <p className="text-xs text-gray-400 font-mono truncate max-w-[200px]">
+                      <h3 className="font-semibold text-[#F2F3F0] text-sm">{f.label}</h3>
+                      <p className="text-xs text-[#929690] font-mono truncate max-w-[200px]">
                         {f.path}
                       </p>
                     </div>
                   </div>
 
                   <span
-                    className={`px-2.5 py-1 text-xs font-semibold rounded-full border ${
+                    className={`px-2.5 py-1 text-xs font-mono font-semibold rounded-full border ${
                       f.acl === "READWRITE"
-                        ? "bg-emerald-500/15 text-emerald-400 border-emerald-500/20"
-                        : "bg-blue-500/15 text-blue-400 border-blue-500/20"
+                        ? "bg-[#A3B899]/15 text-[#A3B899] border-[#A3B899]/30"
+                        : "bg-[#252825] text-[#929690] border-[#343934]"
                     }`}
                   >
                     {f.acl}
@@ -291,25 +290,25 @@ export const SyncPage: React.FC = () => {
       {/* Conflict Resolution UI */}
       {conflicts.length > 0 && (
         <div className="space-y-4">
-          <h2 className="text-sm font-semibold uppercase tracking-wider text-red-400 flex items-center gap-2">
+          <h2 className="text-xs font-semibold uppercase tracking-wider text-red-400 flex items-center gap-2 font-mono">
             <AlertCircle className="w-4 h-4" />
             Active Conflicts ({conflicts.length})
           </h2>
 
-          <div className="bg-[#1B1E24] border border-red-500/30 rounded-2xl divide-y divide-[#262A33] overflow-hidden">
+          <div className="bg-[#1B1D1B] border border-red-500/30 rounded-2xl divide-y divide-[#343934] overflow-hidden">
             {conflicts.map((c) => (
               <div key={c.id} className="p-5 space-y-4">
                 <div className="flex items-start justify-between">
                   <div className="flex items-center gap-3">
                     <FileText className="w-5 h-5 text-red-400" />
                     <div>
-                      <h4 className="font-medium text-white text-sm">{c.filename}</h4>
-                      <p className="text-xs text-gray-400 font-mono mt-0.5">
+                      <h4 className="font-medium text-[#F2F3F0] text-sm">{c.filename}</h4>
+                      <p className="text-xs text-[#929690] font-mono mt-0.5">
                         Conflict preserved at: {c.path}
                       </p>
                     </div>
                   </div>
-                  <span className="text-xs text-gray-400 font-mono">
+                  <span className="text-xs text-[#929690] font-mono">
                     {new Date(c.timestamp).toLocaleTimeString()}
                   </span>
                 </div>
@@ -317,20 +316,20 @@ export const SyncPage: React.FC = () => {
                 <div className="flex items-center gap-2 pt-2">
                   <button
                     onClick={() => handleResolveConflict(c.id, "both")}
-                    className="flex items-center gap-1.5 px-3 py-1.5 bg-secondary/20 text-secondary hover:bg-secondary/30 rounded-xl text-xs font-medium transition"
+                    className="flex items-center gap-1.5 px-3 py-1.5 bg-[#A3B899]/20 text-[#A3B899] hover:bg-[#A3B899]/30 rounded-xl text-xs font-medium transition"
                   >
                     <CopyCheck className="w-3.5 h-3.5" />
                     Keep Both (Recommended)
                   </button>
                   <button
                     onClick={() => handleResolveConflict(c.id, "local")}
-                    className="px-3 py-1.5 bg-[#262A33] hover:bg-gray-700 text-gray-300 rounded-xl text-xs font-medium transition"
+                    className="px-3 py-1.5 bg-[#252825] hover:bg-[#343934] text-[#F2F3F0] border border-[#343934] rounded-xl text-xs font-medium transition"
                   >
                     Keep Local
                   </button>
                   <button
                     onClick={() => handleResolveConflict(c.id, "remote")}
-                    className="px-3 py-1.5 bg-[#262A33] hover:bg-gray-700 text-gray-300 rounded-xl text-xs font-medium transition"
+                    className="px-3 py-1.5 bg-[#252825] hover:bg-[#343934] text-[#F2F3F0] border border-[#343934] rounded-xl text-xs font-medium transition"
                   >
                     Keep Remote
                   </button>
@@ -342,10 +341,10 @@ export const SyncPage: React.FC = () => {
       )}
 
       {/* Auto Background Sync Toggle */}
-      <div className="bg-[#1B1E24] border border-[#262A33] rounded-2xl p-6 flex items-center justify-between">
+      <div className="bg-[#1B1D1B] border border-[#343934] rounded-2xl p-6 flex items-center justify-between">
         <div>
-          <h3 className="font-semibold text-white">Automatic Background Sync</h3>
-          <p className="text-xs text-gray-400 mt-0.5">
+          <h3 className="font-display font-semibold text-[#F2F3F0]">Automatic Background Sync</h3>
+          <p className="text-xs text-[#929690] mt-0.5">
             Synchronizes file changes in real-time when trusted devices are on the network
           </p>
         </div>
@@ -357,19 +356,19 @@ export const SyncPage: React.FC = () => {
             onChange={() => setAutoSync(!autoSync)}
             className="sr-only peer"
           />
-          <div className="w-11 h-6 bg-gray-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-secondary"></div>
+          <div className="w-11 h-6 bg-[#252825] border border-[#343934] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#A3B899]"></div>
         </label>
       </div>
 
-      {/* Manual Sync Trigger with Sync Preview (Requirement 5) */}
-      <div className="bg-[#1B1E24] border border-[#262A33] rounded-2xl p-6 flex items-center justify-between">
+      {/* Manual Sync Trigger with Sync Preview */}
+      <div className="bg-[#1B1D1B] border border-[#343934] rounded-2xl p-6 flex items-center justify-between">
         <div className="flex items-center gap-4">
-          <div className="w-10 h-10 rounded-xl bg-blue-500/10 text-primary flex items-center justify-center">
+          <div className="w-10 h-10 rounded-xl bg-[#A3B899]/10 text-[#A3B899] border border-[#A3B899]/20 flex items-center justify-center">
             <ArrowRightLeft className="w-5 h-5" />
           </div>
           <div>
-            <h3 className="font-semibold text-white">Manifest Sync with Peer</h3>
-            <p className="text-xs text-gray-400 font-mono mt-0.5">{lastSyncMsg}</p>
+            <h3 className="font-display font-semibold text-[#F2F3F0]">Manifest Sync with Peer</h3>
+            <p className="text-xs text-[#929690] font-mono mt-0.5">{lastSyncMsg}</p>
           </div>
         </div>
 
@@ -377,7 +376,7 @@ export const SyncPage: React.FC = () => {
           <button
             onClick={handleOpenPreview}
             disabled={isPreviewLoading || syncStatus === "syncing"}
-            className="flex items-center gap-2 px-4 py-2.5 bg-blue-500/10 hover:bg-blue-500/20 text-blue-400 border border-blue-500/30 font-medium rounded-xl transition text-sm shadow-sm"
+            className="flex items-center gap-2 px-4 py-2.5 bg-[#A3B899]/10 hover:bg-[#A3B899]/20 text-[#A3B899] border border-[#A3B899]/30 font-semibold rounded-xl transition text-sm shadow-sm"
           >
             <Eye className={`w-4 h-4 ${isPreviewLoading ? "animate-spin" : ""}`} />
             {isPreviewLoading ? "Scanning Plan..." : "Preview Sync Plan"}
@@ -385,22 +384,22 @@ export const SyncPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Sync Preview Dry-Run Modal (Requirement 5) */}
+      {/* Sync Preview Dry-Run Modal */}
       {preview && previewPeer && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
-          <div className="bg-[#1B1E24] border border-[#262A33] rounded-2xl p-6 max-w-2xl w-full max-h-[85vh] flex flex-col space-y-4 shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-md">
+          <div className="bg-[#1B1D1B] border border-[#343934] rounded-2xl p-6 max-w-2xl w-full max-h-[85vh] flex flex-col space-y-4 shadow-2xl">
             {/* Header */}
-            <div className="flex items-start justify-between pb-2 border-b border-[#262A33]">
+            <div className="flex items-start justify-between pb-3 border-b border-[#343934]">
               <div>
-                <h3 className="font-bold text-white text-lg flex items-center gap-2">
-                  <Eye className="w-5 h-5 text-blue-400" />
+                <h3 className="font-display font-bold text-[#F2F3F0] text-lg flex items-center gap-2">
+                  <Eye className="w-5 h-5 text-[#A3B899]" />
                   Sync Plan Dry-Run Preview
                 </h3>
-                <p className="text-xs text-gray-400 mt-0.5">
-                  Proposed operations for <strong className="text-white">{previewPeer.device_name}</strong> ({previewPeer.address})
+                <p className="text-xs text-[#929690] mt-0.5">
+                  Proposed operations for <strong className="text-[#F2F3F0]">{previewPeer.device_name}</strong> ({previewPeer.address})
                 </p>
               </div>
-              <span className="text-[11px] font-mono bg-emerald-500/15 text-emerald-400 border border-emerald-500/20 px-2 py-0.5 rounded-full flex items-center gap-1">
+              <span className="text-[11px] font-mono bg-[#A3B899]/15 text-[#A3B899] border border-[#A3B899]/30 px-2 py-0.5 rounded-full flex items-center gap-1">
                 <CheckCircle2 className="w-3 h-3" />
                 Zero Disk Writes
               </span>
@@ -418,70 +417,70 @@ export const SyncPage: React.FC = () => {
 
             {/* Summary Counters */}
             <div className="grid grid-cols-4 gap-2 text-center text-xs">
-              <div className="bg-[#121418] border border-[#262A33] rounded-xl p-2.5">
-                <div className="text-emerald-400 font-bold text-base">
+              <div className="bg-[#0C0D0C] border border-[#343934] rounded-xl p-2.5">
+                <div className="text-[#A3B899] font-bold text-base font-mono">
                   {preview.items.filter((i) => i.action === "download").length}
                 </div>
-                <div className="text-gray-400 text-[11px]">Downloads</div>
+                <div className="text-[#929690] text-[11px]">Downloads</div>
               </div>
-              <div className="bg-[#121418] border border-[#262A33] rounded-xl p-2.5">
-                <div className="text-blue-400 font-bold text-base">
+              <div className="bg-[#0C0D0C] border border-[#343934] rounded-xl p-2.5">
+                <div className="text-[#F2F3F0] font-bold text-base font-mono">
                   {preview.items.filter((i) => i.action === "upload").length}
                 </div>
-                <div className="text-gray-400 text-[11px]">Uploads</div>
+                <div className="text-[#929690] text-[11px]">Uploads</div>
               </div>
-              <div className="bg-[#121418] border border-[#262A33] rounded-xl p-2.5">
-                <div className="text-red-400 font-bold text-base">
+              <div className="bg-[#0C0D0C] border border-[#343934] rounded-xl p-2.5">
+                <div className="text-red-400 font-bold text-base font-mono">
                   {preview.items.filter((i) => i.action === "delete").length}
                 </div>
-                <div className="text-gray-400 text-[11px]">Deletions</div>
+                <div className="text-[#929690] text-[11px]">Deletions</div>
               </div>
-              <div className="bg-[#121418] border border-[#262A33] rounded-xl p-2.5">
-                <div className="text-amber-400 font-bold text-base">
+              <div className="bg-[#0C0D0C] border border-[#343934] rounded-xl p-2.5">
+                <div className="text-amber-400 font-bold text-base font-mono">
                   {preview.items.filter((i) => i.action === "conflict").length}
                 </div>
-                <div className="text-gray-400 text-[11px]">Conflicts</div>
+                <div className="text-[#929690] text-[11px]">Conflicts</div>
               </div>
             </div>
 
             {/* Items List */}
-            <div className="flex-1 overflow-y-auto space-y-2 pr-1 divide-y divide-[#262A33]/50">
+            <div className="flex-1 overflow-y-auto space-y-2 pr-1 divide-y divide-[#343934]/60">
               {preview.items.length === 0 ? (
-                <div className="p-8 text-center text-gray-400 text-sm">
+                <div className="p-8 text-center text-[#929690] text-sm">
                   Everything is completely up to date. No file operations required.
                 </div>
               ) : (
                 preview.items.map((item, idx) => {
                   let badge = (
-                    <span className="flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold uppercase rounded bg-gray-700 text-gray-300">
+                    <span className="flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold uppercase rounded bg-[#252825] text-[#929690] border border-[#343934]">
                       <FileQuestion className="w-3 h-3" />
                       {item.action}
                     </span>
                   );
                   if (item.action === "download") {
                     badge = (
-                      <span className="flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold uppercase rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/20">
+                      <span className="flex items-center gap-1 px-2 py-0.5 text-[10px] font-mono font-bold uppercase rounded bg-[#A3B899]/15 text-[#A3B899] border border-[#A3B899]/30">
                         <Download className="w-3 h-3" />
                         Download
                       </span>
                     );
                   } else if (item.action === "upload") {
                     badge = (
-                      <span className="flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold uppercase rounded bg-blue-500/15 text-blue-400 border border-blue-500/20">
+                      <span className="flex items-center gap-1 px-2 py-0.5 text-[10px] font-mono font-bold uppercase rounded bg-[#252825] text-[#F2F3F0] border border-[#343934]">
                         <Upload className="w-3 h-3" />
                         Upload
                       </span>
                     );
                   } else if (item.action === "delete") {
                     badge = (
-                      <span className="flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold uppercase rounded bg-red-500/15 text-red-400 border border-red-500/20">
+                      <span className="flex items-center gap-1 px-2 py-0.5 text-[10px] font-mono font-bold uppercase rounded bg-red-500/15 text-red-400 border border-red-500/20">
                         <Trash2 className="w-3 h-3" />
                         Delete
                       </span>
                     );
                   } else if (item.action === "conflict") {
                     badge = (
-                      <span className="flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold uppercase rounded bg-amber-500/15 text-amber-400 border border-amber-500/20">
+                      <span className="flex items-center gap-1 px-2 py-0.5 text-[10px] font-mono font-bold uppercase rounded bg-amber-500/15 text-amber-400 border border-amber-500/20">
                         <AlertCircle className="w-3 h-3" />
                         Conflict
                       </span>
@@ -495,11 +494,11 @@ export const SyncPage: React.FC = () => {
                       <div className="space-y-0.5 min-w-0">
                         <div className="flex items-center gap-2">
                           {badge}
-                          <span className="font-mono text-white font-medium truncate">{item.virtual_path}</span>
+                          <span className="font-mono text-[#F2F3F0] font-medium truncate">{item.virtual_path}</span>
                         </div>
-                        <p className="text-gray-400 text-[11px] pl-0.5">{item.rationale}</p>
+                        <p className="text-[#929690] text-[11px] pl-0.5">{item.rationale}</p>
                       </div>
-                      <div className="text-right text-gray-400 font-mono text-[11px] flex-shrink-0">
+                      <div className="text-right text-[#929690] font-mono text-[11px] flex-shrink-0">
                         {displaySize > 0 ? formatBytes(displaySize) : "--"}
                       </div>
                     </div>
@@ -509,16 +508,16 @@ export const SyncPage: React.FC = () => {
             </div>
 
             {/* Manifest Hash & Invariant Reassurance */}
-            <div className="bg-[#121418] border border-[#262A33] rounded-xl p-3 flex items-center justify-between text-xs text-gray-400 font-mono">
+            <div className="bg-[#0C0D0C] border border-[#343934] rounded-xl p-3 flex items-center justify-between text-xs text-[#929690] font-mono">
               <span className="flex items-center gap-1.5 truncate max-w-sm">
-                <Info className="w-3.5 h-3.5 text-blue-400 flex-shrink-0" />
-                Manifest Hash: <strong className="text-gray-200">{preview.manifest_hash.slice(0, 16)}...</strong>
+                <Info className="w-3.5 h-3.5 text-[#A3B899] flex-shrink-0" />
+                Manifest Hash: <strong className="text-[#F2F3F0]">{preview.manifest_hash.slice(0, 16)}...</strong>
               </span>
-              <span className="text-[11px] text-gray-400">Verified before execution</span>
+              <span className="text-[11px] text-[#929690]">Verified before execution</span>
             </div>
 
             {/* Buttons */}
-            <div className="flex items-center justify-end gap-3 pt-2 border-t border-[#262A33]">
+            <div className="flex items-center justify-end gap-3 pt-3 border-t border-[#343934]">
               <button
                 onClick={() => {
                   setPreview(null);
@@ -526,14 +525,14 @@ export const SyncPage: React.FC = () => {
                   setDriftWarning(null);
                 }}
                 disabled={isApplyingSync}
-                className="px-4 py-2 bg-[#262A33] hover:bg-gray-700 text-gray-300 rounded-xl text-xs font-semibold transition"
+                className="px-4 py-2 bg-[#252825] hover:bg-[#343934] text-[#F2F3F0] border border-[#343934] rounded-xl text-xs font-semibold transition"
               >
                 Cancel Plan
               </button>
               <button
                 onClick={handleConfirmAndSync}
                 disabled={isApplyingSync}
-                className="px-5 py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white rounded-xl text-xs font-semibold transition flex items-center gap-2 shadow-lg shadow-blue-600/20"
+                className="px-5 py-2 bg-[#A3B899] hover:bg-[#B5C8AC] active:bg-[#8DA283] disabled:opacity-50 text-[#0C0D0C] rounded-xl text-xs font-semibold transition flex items-center gap-2 shadow-sm"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${isApplyingSync ? "animate-spin" : ""}`} />
                 {isApplyingSync ? "Executing Sync..." : "Confirm & Execute Sync"}

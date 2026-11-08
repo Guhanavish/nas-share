@@ -1,14 +1,33 @@
 package com.nas.app.ui.theme
 
 import androidx.compose.ui.graphics.Color
+import com.nas.protocol.NasTokens
 
-val DarkBackground = Color(0xFF121418)
-val DarkSurface = Color(0xFF1B1E24)
-val DarkSurfaceVariant = Color(0xFF262A33)
-val Primary = Color(0xFF3B82F6) // Bright blue
-val PrimaryVariant = Color(0xFF2563EB)
-val Secondary = Color(0xFF10B981) // Green / LAN
-val Warning = Color(0xFFF59E0B) // Orange / Relay
-val ErrorColor = Color(0xFFEF4444) // Red / Revoked
-val TextPrimary = Color(0xFFF3F4F6)
-val TextSecondary = Color(0xFF9CA3AF)
+// Graphite & Sage Design System — Source of Truth: apps/site
+val GraphiteDeep = Color(NasTokens.BG_DEEP)
+val GraphitePrimary = Color(NasTokens.BG_PRIMARY)
+val GraphiteSecondary = Color(NasTokens.BG_SECONDARY)
+val GraphiteElevated = Color(NasTokens.BG_ELEVATED)
+
+val BorderSubtle = Color(NasTokens.BORDER_SUBTLE)
+val BorderStrong = Color(NasTokens.BORDER_STRONG)
+
+val TextPrimary = Color(NasTokens.TEXT_PRIMARY)
+val TextSecondary = Color(NasTokens.TEXT_SECONDARY)
+
+val SageAccent = Color(NasTokens.SAGE_ACCENT)
+val SageHover = Color(NasTokens.SAGE_HOVER)
+val SageActive = Color(NasTokens.SAGE_ACTIVE)
+val SageSubtle = Color(NasTokens.SAGE_SUBTLE)
+val SageBorder = Color(NasTokens.SAGE_BORDER)
+
+// Semantic tokens bound to Graphite & Sage
+val DarkBackground = GraphitePrimary
+val DarkSurface = GraphiteSecondary
+val DarkSurfaceVariant = GraphiteElevated
+
+val Primary = SageAccent
+val PrimaryVariant = SageActive
+val Secondary = SageAccent
+val Warning = Color(0xFFEAB308)
+val ErrorColor = Color(0xFFEF4444)

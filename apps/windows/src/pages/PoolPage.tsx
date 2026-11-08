@@ -13,7 +13,7 @@ import {
   Layers,
 } from "lucide-react";
 import { save } from "@tauri-apps/plugin-dialog";
-import { FileEntry, TrustedDevice, DiscoveredDevice, PoolTransport } from "../lib/types";
+import { FileEntry, PoolTransport } from "../lib/types";
 import {
   getDiscoveredDevices,
   getRemoteOnline,
@@ -43,15 +43,15 @@ interface PoolSection {
 }
 
 function iconFor(name: string, isDir: boolean) {
-  if (isDir) return <Folder className="w-5 h-5 text-primary" />;
+  if (isDir) return <Folder className="w-5 h-5 text-[#A3B899]" />;
   const ext = name.split(".").pop()?.toLowerCase() ?? "";
   if (["mp4", "mkv", "mov"].includes(ext))
-    return <FileVideo className="w-5 h-5 text-gray-400" />;
+    return <FileVideo className="w-5 h-5 text-[#A3B899]" />;
   if (["mp3", "flac", "wav"].includes(ext))
-    return <FileAudio className="w-5 h-5 text-gray-400" />;
+    return <FileAudio className="w-5 h-5 text-[#A3B899]" />;
   if (["jpg", "jpeg", "png"].includes(ext))
-    return <FileImage className="w-5 h-5 text-gray-400" />;
-  return <File className="w-5 h-5 text-gray-400" />;
+    return <FileImage className="w-5 h-5 text-[#A3B899]" />;
+  return <File className="w-5 h-5 text-[#929690]" />;
 }
 
 function formatBytes(bytes: number): string {
@@ -60,33 +60,30 @@ function formatBytes(bytes: number): string {
   if (kb < 1024) return `${kb.toFixed(1)} KB`;
   const mb = kb / 1024;
   if (mb < 1024) return `${mb.toFixed(1)} MB`;
-  return `${(mb / 1024).toFixed(1)} GB`;
+  const gb = mb / 1024;
+  return `${gb.toFixed(2)} GB`;
 }
 
 export const PoolPage: React.FC = () => {
   const [sections, setSections] = useState<PoolSection[]>([]);
-  const [loading, setLoading] = useState<boolean>(true);
+  const [loading, setLoading] = useState(true);
+  const [query, setQuery] = useState("");
   const [transferring, setTransferring] = useState<string | null>(null);
-  const [query, setQuery] = useState<string>("");
 
   const loadPool = async () => {
     setLoading(true);
     try {
-      const [trusted, discovered, remoteOnline]: [
-        TrustedDevice[],
-        DiscoveredDevice[],
-        { device_id: string }[]
-      ] = await Promise.all([
-        getTrustedDevices(),
-        getDiscoveredDevices(),
+      const [trusted, discovered, remoteOnline] = await Promise.all([
+        getTrustedDevices().catch(() => []),
+        getDiscoveredDevices().catch(() => []),
         getRemoteOnline().catch(() => []),
       ]);
-      const byId = new Map(discovered.map((d) => [d.device_id, d]));
-      const remoteIds = new Set(remoteOnline.map((d) => d.device_id));
+      const discMap = new Map(discovered.map((d) => [d.device_id, d]));
+      const remoteIds = new Set(remoteOnline.map((r) => r.device_id));
 
-      const results = await Promise.all(
-        trusted.map(async (device): Promise<PoolSection> => {
-          const found = byId.get(device.device_id);
+      const results: PoolSection[] = await Promise.all(
+        trusted.map(async (device) => {
+          const found = discMap.get(device.device_id);
           if (found) {
             try {
               const files = await listFiles(found.address, "/");
@@ -172,7 +169,7 @@ export const PoolPage: React.FC = () => {
     try {
       const targetPath = await save({ defaultPath: entry.name });
       if (!targetPath) return;
-      const via = entry.transport === "relay" ? "via relay" : "via LAN";
+      const via = entry.transport === "relay" ? "via WebRTC" : "via LAN";
       setTransferring(`Downloading ${entry.name} from ${entry.deviceName} (${via})...`);
       if (entry.transport === "relay") {
         await downloadFileRemote(entry.deviceId, entry.remotePath, targetPath);
@@ -197,92 +194,97 @@ export const PoolPage: React.FC = () => {
   }));
 
   return (
-    <div className="p-6 max-w-5xl mx-auto">
-      <div className="flex items-center justify-between mb-4">
+    <div className="p-8 max-w-5xl mx-auto space-y-6 text-[#F2F3F0]">
+      <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <Layers className="w-6 h-6 text-primary" />
-          <h2 className="text-xl font-bold">Pool — All Devices</h2>
+          <div className="w-10 h-10 rounded-xl bg-[#A3B899]/10 text-[#A3B899] flex items-center justify-center border border-[#A3B899]/20">
+            <Layers className="w-5 h-5" />
+          </div>
+          <div>
+            <h1 className="text-2xl font-display font-bold tracking-tight text-[#F2F3F0]">Unified Storage Pool</h1>
+            <p className="text-xs text-[#929690] mt-0.5">Aggregated filesystem across all authorized peers</p>
+          </div>
         </div>
         <button
           onClick={loadPool}
-          className="flex items-center gap-2 px-3 py-2 rounded-xl text-sm bg-[#262A33] hover:bg-[#2f3540] text-gray-300"
+          className="flex items-center gap-2 px-3.5 py-2 rounded-xl text-sm bg-[#1B1D1B] hover:bg-[#252825] border border-[#343934] text-[#F2F3F0] transition"
         >
           <RefreshCw className="w-4 h-4" />
           Refresh
         </button>
       </div>
 
-      <div className="relative mb-4">
-        <Search className="w-4 h-4 absolute left-3 top-3 text-gray-500" />
+      <div className="relative">
+        <Search className="w-4 h-4 absolute left-3.5 top-3.5 text-[#929690]" />
         <input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search all devices"
-          className="w-full bg-[#1B1E24] border border-[#262A33] rounded-xl pl-9 pr-3 py-2 text-sm outline-none focus:border-primary"
+          placeholder="Search all pooled files..."
+          className="w-full bg-[#1B1D1B] border border-[#343934] rounded-xl pl-10 pr-4 py-2.5 text-sm text-[#F2F3F0] placeholder-[#929690] outline-none focus:border-[#A3B899] transition"
         />
       </div>
 
       {transferring && (
-        <div className="mb-4 bg-[#262A33] rounded-xl px-4 py-3 text-sm flex items-center gap-2">
+        <div className="bg-[#A3B899]/10 border border-[#A3B899]/25 text-[#A3B899] rounded-xl px-4 py-3 text-sm font-medium flex items-center gap-2.5 animate-pulse font-mono">
           <Loader2 className="w-4 h-4 animate-spin" />
           {transferring}
         </div>
       )}
 
       {loading && sections.length === 0 ? (
-        <div className="flex items-center justify-center py-16 text-gray-500">
-          <Loader2 className="w-6 h-6 animate-spin" />
+        <div className="flex items-center justify-center py-20 text-[#929690]">
+          <Loader2 className="w-6 h-6 animate-spin text-[#A3B899]" />
         </div>
       ) : sections.length === 0 ? (
-        <p className="text-gray-500 text-sm py-8 text-center">
-          Pair a device first — Pool shows here.
-        </p>
+        <div className="bg-[#1B1D1B] border border-[#343934] rounded-2xl p-8 text-center text-[#929690] text-sm">
+          No paired devices with active storage found. Pair a device to aggregate storage.
+        </div>
       ) : (
         visible.map((section) => (
-          <div key={section.deviceId} className="mb-6">
-            <div className="flex items-center justify-between mb-2">
+          <div key={section.deviceId} className="space-y-3">
+            <div className="flex items-center justify-between">
               <h3
-                className={`font-semibold ${
-                  section.online ? "text-primary" : "text-gray-600"
+                className={`font-display font-semibold text-base ${
+                  section.online ? "text-[#F2F3F0]" : "text-[#929690]"
                 }`}
               >
                 {section.deviceName}
               </h3>
               <span
-                className={`text-xs px-2 py-1 rounded-full ${
+                className={`text-xs px-2.5 py-1 rounded-full font-mono ${
                   section.online
-                    ? "bg-primary text-white"
-                    : "bg-[#262A33] text-gray-500"
+                    ? "bg-[#A3B899]/15 text-[#A3B899] border border-[#A3B899]/30"
+                    : "bg-[#252825] text-[#929690] border border-[#343934]"
                 }`}
               >
                 {section.online
-                  ? `${section.entries.length} files • ${section.transport === "relay" ? "Relay" : "LAN"}`
+                  ? `${section.entries.length} files • ${section.transport === "relay" ? "WebRTC" : "LAN"}`
                   : "Offline"}
               </span>
             </div>
 
             {!section.online ? (
-              <div className="flex items-center gap-2 text-gray-600 text-sm py-1 opacity-60">
+              <div className="flex items-center gap-2 text-[#929690] text-sm py-2 opacity-75">
                 <CloudOff className="w-4 h-4" />
-                Device offline — files unavailable
+                <span>Device offline — files unavailable</span>
               </div>
             ) : section.entries.length === 0 ? (
-              <p className="text-gray-600 text-sm">No files shared</p>
+              <p className="text-[#929690] text-sm italic">No files currently shared</p>
             ) : (
-              <div className="bg-[#1B1E24] border border-[#262A33] rounded-xl divide-y divide-[#262A33]">
+              <div className="bg-[#1B1D1B] border border-[#343934] rounded-2xl divide-y divide-[#343934] overflow-hidden">
                 {section.entries.map((entry) => (
                   <button
                     key={`${entry.deviceId}:${entry.remotePath}`}
                     onClick={() => handleDownload(entry)}
                     disabled={entry.entry_type === "dir"}
-                    className="w-full flex items-center gap-3 px-4 py-2.5 hover:bg-[#262A33] text-left disabled:opacity-70"
+                    className="w-full flex items-center gap-3 px-5 py-3 hover:bg-[#252825] text-left disabled:opacity-60 transition group"
                   >
                     {iconFor(entry.name, entry.entry_type === "dir")}
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium truncate">
+                      <p className="text-sm font-medium text-[#F2F3F0] group-hover:text-[#A3B899] transition truncate">
                         {entry.name}
                       </p>
-                      <p className="text-xs text-gray-500">
+                      <p className="text-xs text-[#929690] font-mono mt-0.5">
                         {entry.entry_type === "file"
                           ? `${formatBytes(entry.size)} • `
                           : ""}
@@ -290,7 +292,7 @@ export const PoolPage: React.FC = () => {
                       </p>
                     </div>
                     {entry.entry_type === "file" && (
-                      <Download className="w-4 h-4 text-gray-500" />
+                      <Download className="w-4 h-4 text-[#929690] group-hover:text-[#A3B899] transition" />
                     )}
                   </button>
                 ))}

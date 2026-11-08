@@ -34,6 +34,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import com.nas.app.ui.theme.SageAccent
+import com.nas.app.ui.theme.SageHover
 import com.google.zxing.*
 import com.google.zxing.common.HybridBinarizer
 import java.util.concurrent.Executors
@@ -244,7 +246,7 @@ private fun ScanningReticle() {
         val top = (size.height - reticleSize) / 2f
         val cornerLength = 28.dp.toPx()
         val cornerStroke = 3.5f.dp.toPx()
-        val reticleColor = Color(0xFF3B82F6) // Primary blue
+        val reticleColor = SageAccent
 
         // Dark dim overlay around reticle
         drawRoundRect(
@@ -274,7 +276,7 @@ private fun ScanningReticle() {
         // Animated laser scan line
         val scanY = top + reticleSize * lineOffset
         drawLine(
-            color = Color(0xFF10B981).copy(alpha = 0.85f),
+            color = SageHover.copy(alpha = 0.85f),
             start = Offset(left + 8.dp.toPx(), scanY),
             end = Offset(left + reticleSize - 8.dp.toPx(), scanY),
             strokeWidth = 2.5f.dp.toPx()
