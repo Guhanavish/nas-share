@@ -153,10 +153,10 @@ class WebDavHandler {
         xml.append("<D:multistatus xmlns:D=\"DAV:\">")
 
         if (rawPath.trim('/').isEmpty()) {
-            xml.append(entryXml("", true, "Nasend", 0L, System.currentTimeMillis()))
+            xml.append(driveEntry("", true, "Nasend", 0L, System.currentTimeMillis()))
             for (folder in enabledFolders()) {
                 xml.append(
-                    entryXml(
+                    driveEntry(
                         path = folder.label,
                         isDirectory = true,
                         displayName = folder.label,
@@ -174,7 +174,7 @@ class WebDavHandler {
             }
             val isDirectory = file.isDirectory
             xml.append(
-                entryXml(
+                driveEntry(
                     path = target.path,
                     isDirectory = isDirectory,
                     displayName = file.name.ifEmpty { target.folder.label },
@@ -189,7 +189,7 @@ class WebDavHandler {
                     .orEmpty()
                 for (child in children) {
                     xml.append(
-                        entryXml(
+                        driveEntry(
                             path = "${target.path}/${child.name}",
                             isDirectory = child.isDirectory,
                             displayName = child.name,
@@ -219,7 +219,7 @@ class WebDavHandler {
 
         call.response.header("Accept-Ranges", "bytes")
         val length = file.length()
-        val range = parseRange(call.request.header(HttpHeaders.Range), length)
+        val range = WebDavProtocol.parseRange(call.request.header(HttpHeaders.Range), length)
 
         call.response.header(
             HttpHeaders.ContentDisposition,
@@ -334,60 +334,20 @@ class WebDavHandler {
         call.respond(HttpStatusCode.Created)
     }
 
-    private fun parseRange(header: String?, length: Long): LongRange? {
-        if (header.isNullOrBlank() || length <= 0) return null
-        if (!header.startsWith("bytes=", ignoreCase = true)) return null
-        val spec = header.substring(6).trim()
-        if (spec.contains(',')) return null
-        val parts = spec.split('-', limit = 2)
-        val from = parts.getOrNull(0)?.toLongOrNull()
-        val to = parts.getOrNull(1)?.toLongOrNull()
-        val start = from ?: return null
-        if (start >= length) return null
-        val end = minOf(to ?: (length - 1), length - 1)
-        if (end < start) return null
-        return start..end
-    }
-
-    private fun isIgnored(name: String): Boolean =
-        name.startsWith(".") || name.endsWith(".tmp") || name.endsWith(".part")
-
-    private fun href(path: String): String {
-        if (path.isEmpty()) return "/dav/"
-        return "/dav/" + path.split('/').filter { it.isNotEmpty() }
-            .joinToString("/") { URLEncoder.encode(it, "UTF-8").replace("+", "%20") }
-    }
-
-    private fun entryXml(
+    private fun driveEntry(
         path: String,
         isDirectory: Boolean,
         displayName: String,
         size: Long,
         modified: Long,
     ): String {
-        val type = if (isDirectory) "<D:collection/>" else ""
         val modifiedText = DateTimeFormatter.RFC_1123_DATE_TIME
             .format(Instant.ofEpochMilli(modified).atZone(ZoneOffset.UTC))
-        val contentType = if (isDirectory) "" else "<D:getcontenttype>application/octet-stream</D:getcontenttype>"
-        return "<D:response>" +
-            "<D:href>${esc(href(path))}</D:href>" +
-            "<D:propstat><D:prop>" +
-            "<D:displayname>${esc(displayName)}</D:displayname>" +
-            "<D:resourcetype>$type</D:resourcetype>" +
-            "<D:getcontentlength>$size</D:getcontentlength>" +
-            "<D:getlastmodified>$modifiedText</D:getlastmodified>" +
-            contentType +
-            "<D:supportedlock/><D:lockdiscovery/>" +
-            "</D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat>" +
-            "</D:response>"
+        return WebDavProtocol.entryXml(path, isDirectory, displayName, size, modifiedText)
     }
 
-    private fun esc(value: String): String = value
-        .replace("&", "&amp;")
-        .replace("<", "&lt;")
-        .replace(">", "&gt;")
-        .replace("\"", "&quot;")
-        .replace("'", "&apos;")
+    private fun isIgnored(name: String): Boolean =
+        name.startsWith(".") || name.endsWith(".tmp") || name.endsWith(".part")
 
     companion object {
         private val XML_CONTENT = ContentType.parse("application/xml; charset=utf-8")
