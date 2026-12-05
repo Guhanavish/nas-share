@@ -41,6 +41,41 @@ export async function toggleSharedFolder(id: string, enabled: boolean): Promise<
   return await invoke("toggle_shared_folder", { id, enabled });
 }
 
+export interface DriveMapping {
+  device_id: string;
+  device_name: string;
+  address: string;
+  url: string;
+  username: string;
+  password: string;
+  drive_letter: string;
+  label: string;
+}
+
+export async function prepareWebDav(): Promise<string> {
+  return await invoke("prepare_webdav");
+}
+
+export async function getLocalIp(): Promise<string | null> {
+  return await invoke("get_local_ip");
+}
+
+export async function getDriveMappings(): Promise<DriveMapping[]> {
+  return await invoke("get_drive_mappings");
+}
+
+export async function mapDeviceDrive(
+  address: string,
+  deviceId: string,
+  deviceName: string
+): Promise<DriveMapping> {
+  return await invoke("map_device_drive", { address, deviceId, deviceName });
+}
+
+export async function removeDeviceDrive(deviceId: string): Promise<void> {
+  return await invoke("remove_device_drive", { deviceId });
+}
+
 export async function generatePairingCode(): Promise<string> {
   return await invoke("generate_pairing_code");
 }

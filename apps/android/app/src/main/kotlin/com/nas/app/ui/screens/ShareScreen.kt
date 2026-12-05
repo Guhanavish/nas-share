@@ -129,6 +129,9 @@ fun ShareScreen(
                     }
                 }
             }
+            // Flagship: this device as a network drive
+            StorageServerCard()
+
             // Quick default share shortcut if empty
             if (sharedFolders.isEmpty()) {
                 Card(
@@ -169,7 +172,9 @@ fun ShareScreen(
                 }
             } else {
                 LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     items(sharedFolders) { folder ->

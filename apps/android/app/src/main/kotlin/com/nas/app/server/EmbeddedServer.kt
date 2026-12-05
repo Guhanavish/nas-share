@@ -41,6 +41,15 @@ data class DeviceInfoResponse(
 )
 
 @Serializable
+data class DriveCredentialsResponse(
+    val ok: Boolean = true,
+    val username: String,
+    val password: String,
+    val url: String,
+    val device_name: String
+)
+
+@Serializable
 data class FileEntryResponse(
     val name: String,
     val entry_type: String, // "file" or "dir"
@@ -243,6 +252,7 @@ class EmbeddedServer(private val port: Int = 8743) {
 
     val sessionManager = SessionManager()
     val transferManager = TransferManager()
+    private val webDavHandler = WebDavHandler()
     val thumbnailManager by lazy { ThumbnailManager(File(NasApplication.instance.cacheDir, "thumbnails")) }
     private var server: ApplicationEngine? = null
 
@@ -390,6 +400,34 @@ class EmbeddedServer(private val port: Int = 8743) {
                     call.respond(status, ErrorJson(code = e.message ?: "UNAUTHORIZED", message = e.message))
                 } catch (e: IllegalArgumentException) {
                     call.respond(HttpStatusCode.BadRequest, ErrorJson(code = "BAD_REQUEST", message = e.message))
+                }
+            }
+
+            // Drive credentials: only a paired, authenticated device may read these.
+            get("/api/drive/credentials") {
+                if (call.authenticateDevice() == null) return@get
+                val context = NasApplication.instance
+                val credentials = DriveCredentials(context)
+                call.respond(
+                    DriveCredentialsResponse(
+                        username = credentials.username(),
+                        password = credentials.password(),
+                        url = LocalIp.webDavUrl(context),
+                        device_name = DeviceIdentity.getOrCreate(context).deviceName
+                    )
+                )
+            }
+
+            // WebDAV: makes this device openable as a network drive in File Explorer.
+            route("/dav") {
+                handle {
+                    webDavHandler.handle(call, "")
+                }
+                route("/{path...}") {
+                    handle {
+                        val path = call.parameters.getAll("path")?.joinToString("/") ?: ""
+                        webDavHandler.handle(call, path)
+                    }
                 }
             }
 

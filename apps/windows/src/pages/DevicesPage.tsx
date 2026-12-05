@@ -19,6 +19,9 @@ import {
   CheckCircle2,
   XCircle,
   X,
+  HardDrive,
+  Unplug,
+  MonitorUp,
 } from "lucide-react";
 import { DiscoveredDevice, TrustedDevice, DeviceInfo } from "../lib/types";
 import {
@@ -28,6 +31,12 @@ import {
   getDeviceInfo,
   diagnoseConnection,
   ConnectionDiagnostics,
+  prepareWebDav,
+  mapDeviceDrive,
+  getDriveMappings,
+  removeDeviceDrive,
+  getLocalIp,
+  DriveMapping,
 } from "../lib/tauri";
 
 interface DevicesPageProps {
@@ -52,6 +61,51 @@ export const DevicesPage: React.FC<DevicesPageProps> = ({
   const [localInfo, setLocalInfo] = useState<DeviceInfo | null>(null);
   const [copiedKey, setCopiedKey] = useState<boolean>(false);
   const [copiedId, setCopiedId] = useState<boolean>(false);
+  const [driveMappings, setDriveMappings] = useState<DriveMapping[]>([]);
+  const [localIp, setLocalIp] = useState<string | null>(null);
+  const [driveBusy, setDriveBusy] = useState<string | null>(null);
+  const [driveMessage, setDriveMessage] = useState<string | null>(null);
+
+  const loadDrives = async () => {
+    try {
+      const [mappings, ip] = await Promise.all([
+        getDriveMappings().catch(() => []),
+        getLocalIp().catch(() => null),
+      ]);
+      setDriveMappings(mappings);
+      setLocalIp(ip);
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleOpenAsDrive = async (device: { device_id: string; device_name: string; address: string }) => {
+    setDriveBusy(device.device_id);
+    setDriveMessage(null);
+    try {
+      await prepareWebDav();
+      const mapping = await mapDeviceDrive(
+        device.address,
+        device.device_id,
+        device.device_name
+      );
+      setDriveMessage(`${mapping.label} is open as drive ${mapping.drive_letter}\\`);
+      await loadDrives();
+    } catch (err) {
+      setDriveMessage(`Could not map drive: ${String(err)}`);
+    } finally {
+      setDriveBusy(null);
+    }
+  };
+
+  const handleRemoveDrive = async (deviceId: string) => {
+    try {
+      await removeDeviceDrive(deviceId);
+      await loadDrives();
+    } catch (err) {
+      setDriveMessage(String(err));
+    }
+  };
 
   // Diagnostics modal state
   const [diagDevice, setDiagDevice] = useState<TrustedDevice | null>(null);
@@ -136,6 +190,7 @@ export const DevicesPage: React.FC<DevicesPageProps> = ({
 
   useEffect(() => {
     loadDevices();
+    loadDrives();
     const interval = setInterval(loadDevices, 4000);
     return () => clearInterval(interval);
   }, []);
@@ -290,6 +345,80 @@ export const DevicesPage: React.FC<DevicesPageProps> = ({
         </div>
       )}
 
+      {/* Network Drives */}
+      <div className="bg-[#1B1D1B] border border-[#343934] rounded-2xl p-6 space-y-4 shadow-sm">
+        <div className="flex items-center justify-between border-b border-[#343934] pb-4">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-[#A3B899]/10 text-[#A3B899] flex items-center justify-center border border-[#A3B899]/20">
+              <HardDrive className="w-5 h-5" />
+            </div>
+            <div>
+              <h2 className="text-base font-display font-semibold text-[#F2F3F0]">Network Drives</h2>
+              <p className="text-xs text-[#929690]">
+                Open paired devices in Windows File Explorer
+              </p>
+            </div>
+          </div>
+          <button
+            onClick={async () => {
+              try {
+                setDriveMessage(await prepareWebDav());
+              } catch (err) {
+                setDriveMessage(String(err));
+              }
+            }}
+            className="px-3 py-2 bg-[#252825] hover:bg-[#2F332F] border border-[#343934] rounded-lg text-xs font-medium text-[#F2F3F0] transition"
+          >
+            Setup Windows once
+          </button>
+        </div>
+
+        <div className="bg-[#0C0D0C] border border-[#343934] rounded-xl p-3.5">
+          <div className="flex items-center gap-2 text-xs text-[#929690]">
+            <MonitorUp className="w-3.5 h-3.5 text-[#A3B899]" />
+            This PC is reachable on the LAN at
+          </div>
+          <p className="text-sm font-mono text-[#F2F3F0] mt-1">
+            {localIp ? `http://${localIp}:8743/dav/` : "No LAN address detected"}
+          </p>
+        </div>
+
+        {driveMessage && (
+          <p className="text-xs text-[#A3B899] bg-[#A3B899]/10 border border-[#A3B899]/20 rounded-lg p-3">
+            {driveMessage}
+          </p>
+        )}
+
+        {driveMappings.length > 0 ? (
+          <div className="space-y-2">
+            {driveMappings.map((m) => (
+              <div
+                key={m.device_id}
+                className="flex items-center justify-between bg-[#0C0D0C] border border-[#343934] rounded-xl p-3.5"
+              >
+                <div>
+                  <p className="text-sm font-semibold text-[#F2F3F0]">{m.label}</p>
+                  <p className="text-xs font-mono text-[#929690]">
+                    {m.drive_letter}\\ · {m.address}
+                  </p>
+                </div>
+                <button
+                  onClick={() => handleRemoveDrive(m.device_id)}
+                  className="p-2 rounded-lg border border-[#343934] text-[#929690] hover:text-[#F2F3F0] transition"
+                  title="Disconnect drive"
+                >
+                  <Unplug className="w-4 h-4" />
+                </button>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="text-xs text-[#929690]">
+            Choose "Open as drive" on any discovered device below. Nasend picks a free letter and labels it with the device name.
+          </p>
+        )}
+      </div>
+
       {/* Discovered on LAN */}
       <div className="space-y-4">
         <h2 className="text-xs font-semibold uppercase tracking-wider text-[#A3B899] flex items-center gap-2 font-mono">
@@ -323,9 +452,26 @@ export const DevicesPage: React.FC<DevicesPageProps> = ({
                     </p>
                   </div>
                 </div>
-                <span className="px-2.5 py-1 text-xs font-semibold rounded-full bg-[#A3B899]/15 text-[#A3B899] border border-[#A3B899]/30 font-mono">
-                  LAN Direct
-                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleOpenAsDrive({
+                        device_id: d.device_id,
+                        device_name: d.device_name,
+                        address: d.address,
+                      });
+                    }}
+                    disabled={driveBusy === d.device_id}
+                    className="flex items-center gap-1.5 px-3 py-2 bg-[#A3B899] hover:bg-[#B5C8AC] text-[#0C0D0C] font-semibold text-xs rounded-lg transition disabled:opacity-50"
+                  >
+                    <HardDrive className="w-3.5 h-3.5" />
+                    {driveBusy === d.device_id ? "Mapping..." : "Open as drive"}
+                  </button>
+                  <span className="px-2.5 py-1 text-xs font-semibold rounded-full bg-[#A3B899]/15 text-[#A3B899] border border-[#A3B899]/30 font-mono">
+                    LAN Direct
+                  </span>
+                </div>
               </div>
             ))}
           </div>

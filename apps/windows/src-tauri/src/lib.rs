@@ -1,5 +1,6 @@
 pub mod db;
 pub mod discovery;
+pub mod drive;
 pub mod identity;
 pub mod pairing;
 pub mod protocol;
@@ -17,6 +18,7 @@ use tauri::{Manager, State};
 
 use crate::db::{Database, SharedFolder, TrustedDevice};
 use crate::discovery::{DiscoveredDevice, MdnsDiscovery};
+use crate::drive::DriveMapping;
 use crate::identity::DeviceIdentity;
 use crate::pairing::PairingManager;
 use crate::protocol::{FileEntry, FileProtoClient};
@@ -383,6 +385,41 @@ async fn diagnose_connection(
 }
 
 // -----------------------------------------------------------------------------
+// Explorer network drives (WebDAV)
+// -----------------------------------------------------------------------------
+
+#[tauri::command]
+async fn prepare_webdav() -> Result<String, String> {
+    crate::drive::prepare_webdav()
+}
+
+#[tauri::command]
+async fn get_local_ip() -> Result<Option<String>, String> {
+    Ok(crate::drive::local_ip())
+}
+
+#[tauri::command]
+async fn get_drive_mappings() -> Result<Vec<DriveMapping>, String> {
+    Ok(crate::drive::load_mappings())
+}
+
+#[tauri::command]
+async fn map_device_drive(
+    state: State<'_, AppState>,
+    address: String,
+    device_id: String,
+    device_name: String,
+) -> Result<DriveMapping, String> {
+    crate::drive::map_device(&address, &device_id, &device_name, &state.identity).await
+}
+
+#[tauri::command]
+async fn remove_device_drive(state: State<'_, AppState>, device_id: String) -> Result<(), String> {
+    let _ = &state;
+    crate::drive::remove_mapping(&device_id)
+}
+
+// -----------------------------------------------------------------------------
 // App Initialization — never panic: log + degrade so the window always opens
 // -----------------------------------------------------------------------------
 
@@ -588,6 +625,11 @@ pub fn run() {
             add_shared_folder,
             remove_shared_folder,
             toggle_shared_folder,
+            prepare_webdav,
+            get_local_ip,
+            get_drive_mappings,
+            map_device_drive,
+            remove_device_drive,
             generate_pairing_code,
             start_initiator_pairing,
             join_pairing,
