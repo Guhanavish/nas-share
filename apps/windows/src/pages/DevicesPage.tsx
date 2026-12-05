@@ -376,10 +376,10 @@ export const DevicesPage: React.FC<DevicesPageProps> = ({
         <div className="bg-[#0C0D0C] border border-[#343934] rounded-xl p-3.5">
           <div className="flex items-center gap-2 text-xs text-[#929690]">
             <MonitorUp className="w-3.5 h-3.5 text-[#A3B899]" />
-            This PC is reachable on the LAN at
+            This PC is reachable by other Nasend apps at
           </div>
           <p className="text-sm font-mono text-[#F2F3F0] mt-1">
-            {localIp ? `http://${localIp}:8743/dav/` : "No LAN address detected"}
+            {localIp ? `http://${localIp}:8743` : "No LAN address detected"}
           </p>
         </div>
 
