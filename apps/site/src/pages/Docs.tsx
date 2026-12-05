@@ -49,6 +49,16 @@ const guides = [
       "Instantly revoke trusted devices with immediate session invalidation.",
     ],
   },
+  {
+    title: "6. Nasend Drive in Windows File Explorer",
+    steps: [
+      "On the phone, open Share and find the Storage Server card. It shows the Explorer address, a QR code, and a drive password.",
+      "Pair the phone with the PC using the 8-character code. Without pairing, the drive password is never handed out.",
+      "In the desktop app, open Devices and choose Open as drive on the paired device. Approve the one-time Windows WebDAV setup prompt.",
+      "Nasend picks a free drive letter, labels it with the device name, and opens it in File Explorer. It stays mapped after a restart.",
+      "Both devices must be on the same Wi-Fi or Ethernet network. Reload the password in the app if you change it.",
+    ],
+  },
 ];
 
 export function Docs() {
