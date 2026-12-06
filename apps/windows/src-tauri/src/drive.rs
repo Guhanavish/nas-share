@@ -91,6 +91,7 @@ fn encoded_command(script: &str) -> String {
 /// One-time Windows preparation. Raises a UAC prompt because WebClient settings
 /// are machine-wide. Safe to call repeatedly.
 pub fn prepare_webdav() -> Result<String, String> {
+    crate::log_line("WebDAV setup requested");
     let script = r#"
 $ErrorActionPreference = 'Stop'
 Set-Service -Name WebClient -StartupType Automatic -ErrorAction SilentlyContinue
@@ -111,14 +112,32 @@ New-ItemProperty -Path $p -Name FileSizeLimitInBytes -PropertyType DWord -Value 
         .output()
         .map_err(|e| e.to_string())?;
 
-    let stdout = String::from_utf8_lossy(&output.stdout).trim().to_string();
-    let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
-    if stdout.contains("WEBDAV_READY") {
+    // The elevated PowerShell runs in a hidden window, so its stdout never
+    // reaches us. Verify the actual machine settings instead of trusting a
+    // marker string that is not observable from this process.
+    let verification = Command::new("reg")
+        .args([
+            "query",
+            r"HKLM\SYSTEM\CurrentControlSet\Services\WebClient\Parameters",
+            "/v",
+            "BasicAuthLevel",
+        ])
+        .output()
+        .ok();
+    let configured = verification
+        .as_ref()
+        .map(|o| String::from_utf8_lossy(&o.stdout).contains("0x2"))
+        .unwrap_or(false);
+
+    if configured {
         Ok("Windows is ready for network drives".to_string())
-    } else if !stderr.is_empty() {
-        Err(stderr)
     } else {
-        Err("Windows setup did not complete. Approval may have been declined.".to_string())
+        let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
+        Err(if stderr.is_empty() {
+            "Windows setup did not complete. Approval may have been declined.".to_string()
+        } else {
+            stderr
+        })
     }
 }
 
@@ -248,6 +267,10 @@ pub async fn map_device(
     device_name: &str,
     identity: &DeviceIdentity,
 ) -> Result<DriveMapping, String> {
+    crate::log_line(&format!(
+        "Mapping drive for {} at {}",
+        device_name, address
+    ));
     let credentials = fetch_credentials(address, identity).await?;
     let url = if credentials.url.starts_with("http://") || credentials.url.starts_with("https://") {
         credentials.url.clone()
@@ -267,6 +290,10 @@ pub async fn map_device(
         label: format!("Nasend - {}", credentials.device_name),
     };
 
+    crate::log_line(&format!(
+        "Windows drive {} -> {} (label: {})",
+        mapping.drive_letter, mapping.url, mapping.label
+    ));
     map_drive(&mapping)?;
 
     let mut all = load_mappings();
