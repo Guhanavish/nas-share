@@ -47,7 +47,7 @@ impl MdnsDiscovery {
         device_name: &str,
     ) -> Result<(), String> {
         let service_type = "_nas-share._tcp.local.";
-        let instance_name = format!("NAS-{}", device_name);
+        let instance_name = format!("Nasend-{}", device_name);
         let host_name = format!("{}.local.", device_name);
 
         let mut properties = HashMap::new();
