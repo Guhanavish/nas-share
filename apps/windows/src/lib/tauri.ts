@@ -72,6 +72,20 @@ export async function mapDeviceDrive(
   return await invoke("map_device_drive", { address, deviceId, deviceName });
 }
 
+export async function mapDeviceDriveManual(
+  address: string,
+  deviceId: string,
+  deviceName: string,
+  password: string
+): Promise<DriveMapping> {
+  return await invoke("map_device_drive_manual", {
+    address,
+    deviceId,
+    deviceName,
+    password,
+  });
+}
+
 export async function removeDeviceDrive(deviceId: string): Promise<void> {
   return await invoke("remove_device_drive", { deviceId });
 }

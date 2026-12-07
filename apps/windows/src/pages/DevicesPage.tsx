@@ -33,6 +33,7 @@ import {
   ConnectionDiagnostics,
   prepareWebDav,
   mapDeviceDrive,
+  mapDeviceDriveManual,
   getDriveMappings,
   removeDeviceDrive,
   getLocalIp,
@@ -65,6 +66,7 @@ export const DevicesPage: React.FC<DevicesPageProps> = ({
   const [localIp, setLocalIp] = useState<string | null>(null);
   const [driveBusy, setDriveBusy] = useState<string | null>(null);
   const [driveMessage, setDriveMessage] = useState<string | null>(null);
+  const [drivePassword, setDrivePassword] = useState<string>("");
 
   const loadDrives = async () => {
     try {
@@ -84,11 +86,19 @@ export const DevicesPage: React.FC<DevicesPageProps> = ({
     setDriveMessage(null);
     try {
       await prepareWebDav();
-      const mapping = await mapDeviceDrive(
-        device.address,
-        device.device_id,
-        device.device_name
-      );
+      const typedPassword = drivePassword.trim();
+      const mapping = typedPassword
+        ? await mapDeviceDriveManual(
+            device.address,
+            device.device_id,
+            device.device_name,
+            typedPassword
+          )
+        : await mapDeviceDrive(
+            device.address,
+            device.device_id,
+            device.device_name
+          );
       setDriveMessage(`${mapping.label} is open as drive ${mapping.drive_letter}\\`);
       await loadDrives();
     } catch (err) {
@@ -380,6 +390,23 @@ export const DevicesPage: React.FC<DevicesPageProps> = ({
           </div>
           <p className="text-sm font-mono text-[#F2F3F0] mt-1">
             {localIp ? `http://${localIp}:8743` : "No LAN address detected"}
+          </p>
+        </div>
+
+        <div className="bg-[#0C0D0C] border border-[#343934] rounded-xl p-3.5 space-y-2">
+          <label className="text-xs text-[#929690] block" htmlFor="drive-password">
+            Drive password shown on the phone (optional)
+          </label>
+          <input
+            id="drive-password"
+            type="text"
+            value={drivePassword}
+            onChange={(e) => setDrivePassword(e.target.value)}
+            placeholder="Paste the password from the phone's Storage Server card"
+            className="w-full bg-[#1B1D1B] border border-[#343934] rounded-lg px-3 py-2 text-sm font-mono text-[#F2F3F0] placeholder:text-[#676B66] outline-none focus:border-[#A3B899]"
+          />
+          <p className="text-[11px] text-[#929690]">
+            Paste it here to skip pairing. Leave empty to use the paired-device handshake.
           </p>
         </div>
 

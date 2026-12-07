@@ -414,6 +414,24 @@ async fn map_device_drive(
 }
 
 #[tauri::command]
+async fn map_device_drive_manual(
+    address: String,
+    device_id: String,
+    device_name: String,
+    password: String,
+) -> Result<DriveMapping, String> {
+    crate::drive::map_device_with_password(
+        &address,
+        &device_id,
+        &device_name,
+        &device_id,
+        &password,
+        &device_name,
+    )
+    .await
+}
+
+#[tauri::command]
 async fn remove_device_drive(state: State<'_, AppState>, device_id: String) -> Result<(), String> {
     let _ = &state;
     crate::drive::remove_mapping(&device_id)
@@ -629,6 +647,7 @@ pub fn run() {
             get_local_ip,
             get_drive_mappings,
             map_device_drive,
+            map_device_drive_manual,
             remove_device_drive,
             generate_pairing_code,
             start_initiator_pairing,

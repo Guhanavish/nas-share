@@ -272,22 +272,40 @@ pub async fn map_device(
         device_name, address
     ));
     let credentials = fetch_credentials(address, identity).await?;
-    let url = if credentials.url.starts_with("http://") || credentials.url.starts_with("https://") {
-        credentials.url.clone()
-    } else {
-        format!("http://{}:8743/dav/", address)
-    };
 
+    map_device_with_password(
+        address,
+        device_id,
+        device_name,
+        &credentials.username,
+        &credentials.password,
+        &credentials.device_name,
+    )
+    .await
+}
+
+/// Maps a drive using the password the user copied from the device screen.
+/// This avoids the pairing/signing round trip for users who already have
+/// physical or visual access to the device.
+pub async fn map_device_with_password(
+    address: &str,
+    device_id: &str,
+    device_name: &str,
+    username: &str,
+    password: &str,
+    display_name: &str,
+) -> Result<DriveMapping, String> {
+    let url = format!("http://{}:8743/dav/", address);
     let letter = next_free_letter().ok_or_else(|| "No free drive letter from D to Z".to_string())?;
     let mapping = DriveMapping {
         device_id: device_id.to_string(),
         device_name: device_name.to_string(),
         address: address.to_string(),
         url,
-        username: credentials.username,
-        password: credentials.password,
+        username: username.to_string(),
+        password: password.to_string(),
         drive_letter: letter.to_string(),
-        label: format!("Nasend - {}", credentials.device_name),
+        label: format!("Nasend - {}", display_name),
     };
 
     crate::log_line(&format!(
