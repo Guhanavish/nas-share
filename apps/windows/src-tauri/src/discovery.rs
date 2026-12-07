@@ -102,8 +102,12 @@ impl MdnsDiscovery {
                         let target_addr = info
                             .get_addresses()
                             .iter()
-                            .find(|a| !a.is_loopback() && !a.to_string().starts_with("169.254"))
-                            .or_else(|| info.get_addresses().iter().next());
+                            .find(|a| {
+                                a.is_ipv4()
+                                    && !a.is_loopback()
+                                    && !a.to_string().starts_with("169.254")
+                            })
+                            .or_else(|| info.get_addresses().iter().find(|a| a.is_ipv4()));
 
                         if let Some(addr) = target_addr {
                             let ip_str = addr.to_string();

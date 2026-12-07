@@ -80,6 +80,21 @@ pub fn local_ip() -> Option<String> {
     }
 }
 
+fn dav_url(address: &str) -> String {
+    let trimmed = address.trim();
+    let host = match trimmed.rsplit_once(':') {
+        Some((host, port)) if port.parse::<u16>().is_ok() => host,
+        _ => trimmed,
+    }
+    .trim_matches(|c| c == '[' || c == ']');
+    let host = if host.contains(':') {
+        format!("[{}]", host)
+    } else {
+        host.to_string()
+    };
+    format!("http://{}:8743/dav/", host)
+}
+
 fn webdav_is_configured() -> bool {
     Command::new("reg")
         .args([
@@ -301,7 +316,7 @@ pub async fn map_device_with_password(
     password: &str,
     display_name: &str,
 ) -> Result<DriveMapping, String> {
-    let url = format!("http://{}:8743/dav/", address);
+    let url = dav_url(address);
     let letter = next_free_letter().ok_or_else(|| "No free drive letter from D to Z".to_string())?;
     let mapping = DriveMapping {
         device_id: device_id.to_string(),
