@@ -86,7 +86,8 @@ export const DevicesPage: React.FC<DevicesPageProps> = ({
     setDriveMessage(null);
     try {
       await prepareWebDav();
-      const typedPassword = drivePassword.trim();
+      const savedPassword = driveMappings.find((m) => m.device_id === device.device_id)?.password;
+      const typedPassword = drivePassword.trim() || savedPassword || "";
       const mapping = typedPassword
         ? await mapDeviceDriveManual(
             device.address,
