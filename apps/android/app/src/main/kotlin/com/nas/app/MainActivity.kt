@@ -47,8 +47,12 @@ class MainActivity : ComponentActivity() {
     private fun handleIntent(intent: Intent?) {
         val data = intent?.data
         if (data != null && data.scheme == "nas" && data.host == "join") {
-            val roomCode = data.getQueryParameter("room")
-            // Deep link room code will be picked up or prefilled
+            data.getQueryParameter("room")?.let { code ->
+                getSharedPreferences("nasend_pairing", MODE_PRIVATE)
+                    .edit()
+                    .putString("pending_code", code)
+                    .apply()
+            }
         }
     }
 
@@ -81,8 +85,13 @@ class MainActivity : ComponentActivity() {
                     }
                     startActivity(intent)
                 } catch (e: Exception) {
-                    val intent = Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)
-                    startActivity(intent)
+                    try {
+                        val intent = Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)
+                        startActivity(intent)
+                    } catch (ignored: Exception) {
+                        // Some TVs do not expose this settings screen. Continue
+                        // with the app-scoped folders instead of crashing.
+                    }
                 }
             }
         }

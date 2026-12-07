@@ -24,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nas.app.protocol.FileProtoClient
@@ -51,7 +52,7 @@ fun FilesScreen(
     var currentPath by remember { mutableStateOf("/") }
     var entries by remember { mutableStateOf<List<FileEntry>>(emptyList()) }
     var isLoading by remember { mutableStateOf(false) }
-    var isGridView by remember(posture.isTv, posture.columns) {
+    var isGridView by remember(posture.isTv) {
         mutableStateOf(posture.isTv || posture.columns > 1)
     }
 
@@ -170,8 +171,20 @@ fun FilesScreen(
             TopAppBar(
                 title = {
                     Column {
-                        Text(peerDeviceName, fontWeight = FontWeight.Bold, fontSize = titleSp(posture.isTv).sp)
-                        Text(currentPath, fontSize = bodySp(posture.isTv).sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+                        Text(
+                            peerDeviceName,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = titleSp(posture.isTv).sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            currentPath,
+                            fontSize = bodySp(posture.isTv).sp,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                 },
                 navigationIcon = {
@@ -202,6 +215,13 @@ fun FilesScreen(
                     }
                     IconButton(onClick = { loadPath(currentPath) }, modifier = Modifier.universalFocusable()) {
                         Icon(Icons.Default.Refresh, contentDescription = "Refresh")
+                    }
+                    // TV has no touch FAB, so upload lives here as a focusable action.
+                    IconButton(
+                        onClick = { uploadLauncher.launch(arrayOf("*/*")) },
+                        modifier = Modifier.universalFocusable()
+                    ) {
+                        Icon(Icons.Default.Upload, contentDescription = "Upload File")
                     }
                 }
             )
@@ -256,7 +276,7 @@ fun FilesScreen(
                 }
             } else if (isGridView) {
                 LazyVerticalGrid(
-                    columns = GridCells.Fixed(if (posture.isTv) posture.columns + 1 else posture.columns),
+                    columns = GridCells.Fixed(posture.columns.coerceAtLeast(1)),
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(horizontal = posture.horizontalPadding),
@@ -275,7 +295,7 @@ fun FilesScreen(
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(horizontal = 16.dp),
+                        .padding(horizontal = posture.horizontalPadding),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     items(entries) { entry ->

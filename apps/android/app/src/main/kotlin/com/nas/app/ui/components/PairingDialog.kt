@@ -5,6 +5,8 @@ import android.graphics.Color as AndroidColor
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -38,6 +40,7 @@ import kotlinx.coroutines.delay
 @Composable
 fun PairingDialog(
     initialCode: String? = null,
+    prefillCode: String? = null,
     pairingState: PairingState = PairingState.Idle,
     onJoinCode: (String) -> Unit,
     onRequestNewCode: () -> Unit,
@@ -47,10 +50,10 @@ fun PairingDialog(
     val isTv = posture.isTv
 
     var mode by remember { mutableStateOf(if (initialCode != null) "SHOW" else "ENTER") }
-    var enteredCode by remember { mutableStateOf("") }
+    var enteredCode by remember { mutableStateOf(prefillCode ?: "") }
     var timeLeftSeconds by remember { mutableStateOf(300) }
 
-    LaunchedEffect(mode) {
+    LaunchedEffect(mode, initialCode) {
         if (mode == "SHOW") {
             if (initialCode == null) {
                 onRequestNewCode()
@@ -86,6 +89,8 @@ fun PairingDialog(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .heightIn(max = if (isTv) 620.dp else 560.dp)
+                    .verticalScroll(rememberScrollState())
                     .padding(if (isTv) 32.dp else 20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
@@ -185,7 +190,7 @@ fun PairingDialog(
                         val codeToShow = initialCode ?: "••••-••••"
                         val qrUrl = "nas://join?room=${codeToShow.replace("-", "")}&v=1"
 
-                        val qrSize = if (isTv) 300 else 180
+                        val qrSize = if (isTv) 220 else 180
                         val qrBitmap = remember(codeToShow) {
                             if (initialCode != null) generateQrBitmap(qrUrl, 512) else null
                         }

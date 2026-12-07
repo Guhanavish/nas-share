@@ -90,7 +90,7 @@ class NasService : Service() {
     private fun startSharing() {
         wakeLock?.acquire(24 * 60 * 60 * 1000L) // 24h max wake lock
 
-        val notification = createNotification("NAS Service Starting...")
+        val notification = createNotification("Nasend storage server starting...")
         startForeground(NOTIFICATION_ID, notification)
 
         serviceScope.launch(Dispatchers.IO) {
@@ -152,7 +152,7 @@ class NasService : Service() {
         )
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle("NAS Storage Active")
+            .setContentTitle("Nasend Storage Active")
             .setContentText(content)
             .setSmallIcon(android.R.drawable.stat_sys_upload)
             .setContentIntent(pendingIntent)
@@ -166,10 +166,10 @@ class NasService : Service() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 CHANNEL_ID,
-                "NAS Background Service",
+                "Nasend Background Service",
                 NotificationManager.IMPORTANCE_LOW
             ).apply {
-                description = "Keeps the local NAS server accessible while app is in background"
+                description = "Keeps your Nasend storage server accessible while the app is in the background"
             }
             val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             manager.createNotificationChannel(channel)

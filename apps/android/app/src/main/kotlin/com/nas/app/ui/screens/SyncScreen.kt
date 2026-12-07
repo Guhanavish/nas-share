@@ -1,7 +1,9 @@
 package com.nas.app.ui.screens
 
 import android.widget.Toast
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -51,7 +53,6 @@ fun SyncScreen() {
     var discoveredDevices by remember { mutableStateOf<List<DiscoveredDevice>>(emptyList()) }
     val syncEngine = remember { SyncEngine(context) }
 
-    var autoBackupEnabled by remember { mutableStateOf(true) }
     var isSyncing by remember { mutableStateOf(false) }
     var syncStatus by remember { mutableStateOf("Up to date") } // "Idle", "Scanning", "Syncing", "Up to date", "Conflict"
     var syncProgressMessage by remember { mutableStateOf<String?>(null) }
@@ -127,7 +128,7 @@ fun SyncScreen() {
                             ) {
                                 Text(
                                     syncStatus,
-                                    color = Color.White,
+                                    color = Color(0xFF0C0D0C),
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
                                     modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
@@ -141,6 +142,12 @@ fun SyncScreen() {
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
                         )
 
+                        Text(
+                            text = lastSyncStatus,
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                        )
+
                         HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))
 
                         Row(
@@ -150,11 +157,12 @@ fun SyncScreen() {
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text("Automatic Background Sync", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                                Text("Syncs changes as peers appear", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))
+                                Text("Not available in this build. Use Preview Sync Plan below.", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))
                             }
                             Switch(
-                                checked = autoBackupEnabled,
-                                onCheckedChange = { autoBackupEnabled = it },
+                                checked = false,
+                                onCheckedChange = null,
+                                enabled = false,
                                 modifier = Modifier.universalFocusable()
                             )
                         }
@@ -270,7 +278,7 @@ fun SyncScreen() {
                             Badge(
                                 containerColor = if (folder.acl == "READWRITE") Secondary else MaterialTheme.colorScheme.primary
                             ) {
-                                Text(folder.acl, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                Text(folder.acl, color = Color(0xFF0C0D0C), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -408,7 +416,9 @@ fun SyncScreen() {
 
                     // Summary pills
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Badge(containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)) {

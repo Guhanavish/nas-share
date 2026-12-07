@@ -73,6 +73,32 @@ class WebDavHandler {
             return
         }
 
+        // Windows Explorer always asks for Desktop.ini. Answering 404 makes it
+        // retry forever and show a permanent spinner, so serve an empty file.
+        val lastSegment = rawPath.trim('/').substringAfterLast('/', "")
+        if (lastSegment.equals("Desktop.ini", ignoreCase = true)) {
+            when (method) {
+                "PROPFIND" -> {
+                    val entry = WebDavProtocol.entryXml(
+                        path = rawPath,
+                        isDirectory = false,
+                        displayName = "Desktop.ini",
+                        size = 0L,
+                        modifiedText = "Thu, 01 Jan 1970 00:00:00 GMT",
+                        creationText = "1970-01-01T00:00:00Z",
+                    )
+                    call.respondText(
+                        WebDavProtocol.multistatus(listOf(entry)),
+                        contentType = XML_CONTENT,
+                        status = HttpStatusCode.MultiStatus
+                    )
+                }
+                "GET", "HEAD" -> call.respond(HttpStatusCode.OK, "")
+                else -> call.respond(HttpStatusCode.MethodNotAllowed)
+            }
+            return
+        }
+
         try {
             when (method) {
                 "PROPFIND" -> propfind(call, rawPath)

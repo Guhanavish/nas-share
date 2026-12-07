@@ -64,6 +64,53 @@ class PairingManager(
             activeCode = formatted
             return formatted
         }
+
+        fun createAuthorizationGrant(
+            context: Context,
+            callerDeviceId: String,
+            callerPubkey: String,
+            durationMs: Long = 365L * 24 * 3600 * 1000L
+        ): JsonObject {
+            val identity = DeviceIdentity.getOrCreate(context)
+            val now = System.currentTimeMillis()
+            val expiresAt = now + durationMs
+            val canonical = "nasend-auth-grant-v1:${identity.deviceId}:$callerDeviceId:${callerPubkey.lowercase()}:$expiresAt"
+            val sig = DeviceIdentity.sign(context, canonical.toByteArray(Charsets.UTF_8))
+            return buildJsonObject {
+                put("target_device_id", identity.deviceId)
+                put("caller_device_id", callerDeviceId)
+                put("target_pubkey", identity.pubkeyHex)
+                put("expires_at", expiresAt)
+                put("signature", sig)
+            }
+        }
+
+        fun verifyReceivedAuthorizationGrant(
+            context: Context,
+            grantObj: JsonObject?,
+            expectedTargetId: String,
+            expectedTargetPubkey: String
+        ): Boolean {
+            if (grantObj == null) return false
+            val targetId = grantObj["target_device_id"]?.jsonPrimitive?.content ?: return false
+            val callerId = grantObj["caller_device_id"]?.jsonPrimitive?.content ?: return false
+            val targetPubkey = grantObj["target_pubkey"]?.jsonPrimitive?.content ?: return false
+            val expiresAt = grantObj["expires_at"]?.jsonPrimitive?.longOrNull ?: return false
+            val signature = grantObj["signature"]?.jsonPrimitive?.content ?: return false
+
+            val identity = DeviceIdentity.getOrCreate(context)
+            if (targetId != expectedTargetId) return false
+            if (callerId != identity.deviceId) return false
+            if (!targetPubkey.equals(expectedTargetPubkey, ignoreCase = true)) return false
+            if (System.currentTimeMillis() > expiresAt) return false
+
+            val canonical = "nasend-auth-grant-v1:$targetId:$callerId:${identity.pubkeyHex.lowercase()}:$expiresAt"
+            return DeviceIdentity.verifySignature(
+                pubkeyHex = targetPubkey,
+                message = canonical.toByteArray(Charsets.UTF_8),
+                signatureHex = signature
+            )
+        }
     }
 
     private val json = Json { ignoreUnknownKeys = true }
@@ -171,9 +218,11 @@ class PairingManager(
                             currentTranscript = transcript
 
                             val mySig = DeviceIdentity.sign(context, transcript.canonicalBytes())
+                            val myGrant = createAuthorizationGrant(context, peerId, peerPubkey)
                             val signMsg = buildJsonObject {
                                 put("type", "pairing_sign")
                                 put("signature", mySig)
+                                put("grant", myGrant)
                             }
                             webSocket.send(signMsg.toString())
                         }
@@ -185,6 +234,7 @@ class PairingManager(
                             val peerName = peerHello["device_name"]?.jsonPrimitive?.content ?: "Remote Peer"
                             val peerPubkey = peerHello["pubkey"]?.jsonPrimitive?.content ?: ""
                             val peerSig = root["signature"]?.jsonPrimitive?.content ?: ""
+                            val peerGrantObj = root["grant"] as? JsonObject
 
                             val transcript = currentTranscript
                                 ?: throw IllegalStateException("Missing transcript")
@@ -219,6 +269,19 @@ class PairingManager(
                                 return
                             }
 
+                            val grantVerified = verifyReceivedAuthorizationGrant(
+                                context = context,
+                                grantObj = peerGrantObj,
+                                expectedTargetId = peerId,
+                                expectedTargetPubkey = peerPubkey
+                            )
+
+                            if (!grantVerified) {
+                                onStateChange(PairingState.Error("Authorization grant verification failed!"))
+                                webSocket.close(1008, "Grant verification failed")
+                                return
+                            }
+
                             kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch {
                                 val dao = NasApplication.instance.database.trustedDeviceDao()
                                 val pinnedNow = System.currentTimeMillis()
@@ -229,7 +292,8 @@ class PairingManager(
                                         pubkey = peerPubkey,
                                         pinnedAt = pinnedNow,
                                         lastSeen = pinnedNow,
-                                        isRevoked = false
+                                        isRevoked = false,
+                                        authGrant = peerGrantObj.toString()
                                     )
                                 )
 
@@ -405,10 +469,26 @@ class PairingManager(
                                 return
                             }
 
+                            val peerGrantObj = root["grant"] as? JsonObject
+                            val grantVerified = verifyReceivedAuthorizationGrant(
+                                context = context,
+                                grantObj = peerGrantObj,
+                                expectedTargetId = initId,
+                                expectedTargetPubkey = initPubkey
+                            )
+
+                            if (!grantVerified) {
+                                onStateChange(PairingState.Error("Initiator authorization grant verification failed!"))
+                                webSocket.close(1008, "Grant verification failed")
+                                return
+                            }
+
+                            val myGrant = createAuthorizationGrant(context, initId, initPubkey)
                             val mySig = DeviceIdentity.sign(context, transcript.canonicalBytes())
                             val signMsg = buildJsonObject {
                                 put("type", "pairing_sign")
                                 put("signature", mySig)
+                                put("grant", myGrant)
                             }
                             webSocket.send(signMsg.toString())
 
@@ -422,7 +502,8 @@ class PairingManager(
                                         pubkey = initPubkey,
                                         pinnedAt = pinnedNow,
                                         lastSeen = pinnedNow,
-                                        isRevoked = false
+                                        isRevoked = false,
+                                        authGrant = peerGrantObj.toString()
                                     )
                                 )
                             }

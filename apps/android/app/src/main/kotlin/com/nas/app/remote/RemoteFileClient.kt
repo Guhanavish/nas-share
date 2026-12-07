@@ -30,4 +30,18 @@ class RemoteFileClient {
             onProgress = onProgress
         )
     }
+
+    suspend fun uploadFile(
+        deviceId: String,
+        localFile: File,
+        remotePath: String,
+        onProgress: (bytesUploaded: Long, totalBytes: Long) -> Unit = { _, _ -> }
+    ) = withContext(Dispatchers.IO) {
+        WebRtcTransferManager.uploadFile(
+            deviceId = deviceId,
+            localFile = localFile,
+            remotePath = remotePath,
+            onProgress = onProgress
+        )
+    }
 }

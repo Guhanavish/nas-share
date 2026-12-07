@@ -68,7 +68,7 @@ object DeviceIdentity {
                     if (existingPubkey.equals(expectedPubkey, ignoreCase = true)) {
                         return Identity(
                             deviceId = deviceId,
-                            deviceName = deviceName ?: Build.MODEL ?: "Android-NAS",
+                            deviceName = deviceName ?: Build.MODEL ?: "Nasend Device",
                             pubkeyHex = existingPubkey.lowercase(),
                             requiresRepair = persistedRepairState
                         )
@@ -104,7 +104,7 @@ object DeviceIdentity {
         privBytes.fill(0) // Wipe from memory
 
         val finalDeviceId = deviceId ?: UUID.randomUUID().toString()
-        val finalDeviceName = deviceName ?: Build.MODEL ?: "Android-NAS"
+        val finalDeviceName = deviceName ?: Build.MODEL ?: "Nasend Device"
         val requiresRepair = isLegacy || isCorruptOrReplaced
 
         prefs.edit()

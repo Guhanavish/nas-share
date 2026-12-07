@@ -104,116 +104,110 @@ fun ShareScreen(
             }
         }
     ) { padding ->
-        Column(
+        LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .padding(horizontal = posture.horizontalPadding, vertical = posture.verticalPadding)
+                .padding(horizontal = posture.horizontalPadding, vertical = posture.verticalPadding),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             if (posture.isTv) {
-                Card(
-                    shape = RoundedCornerShape(12.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 12.dp)
-                ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Text("TV runs best as a viewer", fontWeight = FontWeight.Bold, fontSize = titleSp(true).sp)
-                        Text(
-                            "Browse and play from your phone or PC. Sharing from TV is optional and uses the Downloads folder.",
-                            fontSize = bodySp(true).sp,
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
-                            modifier = Modifier.padding(vertical = 6.dp)
-                        )
+                item {
+                    Card(
+                        shape = RoundedCornerShape(12.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(16.dp)) {
+                            Text("TV runs best as a viewer", fontWeight = FontWeight.Bold, fontSize = titleSp(true).sp)
+                            Text(
+                                "Browse and play from your phone or PC. Sharing from TV is optional and uses the Downloads folder.",
+                                fontSize = bodySp(true).sp,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+                                modifier = Modifier.padding(vertical = 6.dp)
+                            )
+                        }
                     }
                 }
             }
-            // Flagship: this device as a network drive
-            StorageServerCard()
 
-            // Quick default share shortcut if empty
+            item { StorageServerCard() }
+
             if (sharedFolders.isEmpty()) {
-                Card(
-                    shape = RoundedCornerShape(12.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 12.dp)
-                ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Text("No folders shared yet", fontWeight = FontWeight.Bold)
-                        Text(
-                            "Share a folder so other devices on your WiFi or remote devices can browse and download files.",
-                            fontSize = 13.sp,
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
-                            modifier = Modifier.padding(vertical = 6.dp)
-                        )
-                        Button(
-                            onClick = {
-                                scope.launch {
-                                    val downloads = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS).absolutePath
-                                    dao.insert(
-                                        SharedFolderEntity(
-                                            id = UUID.randomUUID().toString(),
-                                            path = downloads,
-                                            label = "Downloads",
-                                            acl = "READWRITE",
-                                            enabled = true
+                item {
+                    Card(
+                        shape = RoundedCornerShape(12.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(16.dp)) {
+                            Text("No folders shared yet", fontWeight = FontWeight.Bold)
+                            Text(
+                                "Share a folder so other devices on your WiFi or remote devices can browse and download files.",
+                                fontSize = 13.sp,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+                                modifier = Modifier.padding(vertical = 6.dp)
+                            )
+                            Button(
+                                onClick = {
+                                    scope.launch {
+                                        val downloads = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS).absolutePath
+                                        dao.insert(
+                                            SharedFolderEntity(
+                                                id = UUID.randomUUID().toString(),
+                                                path = downloads,
+                                                label = "Downloads",
+                                                acl = "READWRITE",
+                                                enabled = true
+                                            )
                                         )
-                                    )
-                                    NasService.start(context)
-                                }
+                                        NasService.start(context)
+                                    }
+                                },
+                                modifier = Modifier.universalFocusable()
+                            ) {
+                                Text("Share Downloads Folder")
                             }
-                        ) {
-                            Text("Share Downloads Folder")
                         }
                     }
                 }
             } else {
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    items(sharedFolders) { folder ->
-                        Card(
-                            shape = RoundedCornerShape(12.dp),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                            modifier = Modifier.fillMaxWidth()
+                items(sharedFolders) { folder ->
+                    Card(
+                        shape = RoundedCornerShape(12.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(16.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                            Icon(
+                                Icons.Default.Folder,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(if (posture.isTv) 40.dp else 32.dp)
+                            )
+                            Spacer(modifier = Modifier.width(16.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(folder.label, fontWeight = FontWeight.Bold, fontSize = titleSp(posture.isTv).sp)
+                                Text(folder.path, fontSize = bodySp(posture.isTv).sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))
+                                Text("ACL: ${folder.acl}", fontSize = bodySp(posture.isTv).sp, color = MaterialTheme.colorScheme.primary)
+                            }
+                            Switch(
+                                checked = folder.enabled,
+                                onCheckedChange = { checked ->
+                                    scope.launch { dao.setEnabled(folder.id, checked) }
+                                },
+                                modifier = Modifier.universalFocusable()
+                            )
+                            IconButton(
+                                onClick = { scope.launch { dao.delete(folder) } },
+                                modifier = Modifier.universalFocusable()
                             ) {
-                                Icon(
-                                    Icons.Default.Folder,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(if (posture.isTv) 40.dp else 32.dp)
-                                )
-                                Spacer(modifier = Modifier.width(16.dp))
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(folder.label, fontWeight = FontWeight.Bold, fontSize = titleSp(posture.isTv).sp)
-                                    Text(folder.path, fontSize = bodySp(posture.isTv).sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))
-                                    Text("ACL: ${folder.acl}", fontSize = bodySp(posture.isTv).sp, color = MaterialTheme.colorScheme.primary)
-                                }
-                                Switch(
-                                    checked = folder.enabled,
-                                    onCheckedChange = { checked ->
-                                        scope.launch { dao.setEnabled(folder.id, checked) }
-                                    },
-                                    modifier = Modifier.universalFocusable()
-                                )
-                                IconButton(
-                                    onClick = { scope.launch { dao.delete(folder) } },
-                                    modifier = Modifier.universalFocusable()
-                                ) {
-                                    Icon(Icons.Default.Delete, contentDescription = "Delete", tint = MaterialTheme.colorScheme.error)
-                                }
+                                Icon(Icons.Default.Delete, contentDescription = "Delete", tint = MaterialTheme.colorScheme.error)
                             }
                         }
                     }

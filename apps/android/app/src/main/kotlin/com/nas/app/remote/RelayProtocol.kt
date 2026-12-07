@@ -26,10 +26,13 @@ data class RelayRecv(
 // FileProto operation tunneled through the relay.
 @Serializable
 data class FileProtoOp(
-    val op: String, // "list" | "read"
+    val op: String, // "list" | "read" | "stat" | "write"
     val path: String = "/",
     val offset: Long = 0,
-    val len: Long = 65536
+    val len: Long = 65536,
+    val data_b64: String? = null,
+    val total_size: Long? = null,
+    val hash: String? = null
 )
 
 // FileProto response tunneled back. Data is base64, max 64KB per round-trip.
@@ -39,6 +42,10 @@ data class FileProtoResp(
     val entries: List<RelayFileEntry>? = null,
     val data_b64: String? = null,
     val total: Long = -1,
+    val size: Long? = null,
+    val hash: String? = null,
+    val bytes_read: Int? = null,
+    val bytes_written: Int? = null,
     val error: String? = null
 )
 

@@ -11,6 +11,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -185,26 +186,8 @@ fun DevicesScreen(
             isDiagnosing = false
         }
     }
-    var auditLogs by remember {
-        mutableStateOf(
-            listOf(
-                SecurityLog(
-                    id = "log-1",
-                    title = "LAN Challenge-Response Granted",
-                    detail = "Ed25519 signature validated. Issued 3600s session credential.",
-                    timestamp = System.currentTimeMillis() - 7200000L,
-                    type = "auth_success"
-                ),
-                SecurityLog(
-                    id = "log-2",
-                    title = "Pairing Transcript Verified",
-                    detail = "Single-use Crockford Base32 pairing code validated. Public key pinned.",
-                    timestamp = System.currentTimeMillis() - 18000000L,
-                    type = "pairing"
-                )
-            )
-        )
-    }
+    // Security events are only recorded when something actually happens.
+    var auditLogs by remember { mutableStateOf(emptyList<SecurityLog>()) }
 
     LaunchedEffect(Unit) {
         val mdnsManager = MdnsManager(context)
@@ -273,7 +256,7 @@ fun DevicesScreen(
                                 Text("This Device Identity", fontWeight = FontWeight.Bold, fontSize = 15.sp)
                             }
                             Badge(containerColor = Secondary) {
-                                Text("Android Keystore AES-GCM", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                Text("Android Keystore AES-GCM", color = Color(0xFF0C0D0C), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                             }
                         }
 
@@ -344,9 +327,11 @@ fun DevicesScreen(
                     )
                 }
             } else {
-                items(discoveredDevices) { device ->
+                itemsIndexed(discoveredDevices) { index, device ->
                     DiscoveredDeviceItem(
                         device = device,
+                        isTv = posture.isTv,
+                        modifier = if (index == 0) Modifier.focusRequester(firstItemFocus) else Modifier,
                         onClick = { onSelectDevice(device.deviceId, device.deviceName, device.address) }
                     )
                 }
@@ -774,7 +759,7 @@ fun DiscoveredDeviceItem(
                 Text(device.address, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f), fontSize = bodySp(isTv).sp)
             }
             Badge(containerColor = Secondary) {
-                Text("LAN Direct", color = Color.White, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
+                Text("LAN Direct", color = Color(0xFF0C0D0C), modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
             }
         }
     }

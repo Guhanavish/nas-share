@@ -27,7 +27,7 @@ class MdnsManager(private val context: Context) {
 
     fun registerService(port: Int, deviceId: String, deviceName: String) {
         val serviceInfo = NsdServiceInfo().apply {
-            this.serviceName = "NAS-$deviceName"
+            this.serviceName = "Nasend-$deviceName"
             this.serviceType = this@MdnsManager.serviceType
             this.port = port
             setAttribute("device_id", deviceId)

@@ -29,8 +29,10 @@ import org.webrtc.PeerConnectionFactory
 import org.webrtc.RtpReceiver
 import org.webrtc.SdpObserver
 import org.webrtc.SessionDescription
+import com.nas.protocol.DataChannelAuth
 import java.io.File
 import java.io.FileOutputStream
+import java.io.RandomAccessFile
 import java.nio.ByteBuffer
 import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
@@ -39,6 +41,7 @@ import java.util.Base64
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * WebRTC DataChannel transfer manager for Android.
@@ -58,11 +61,19 @@ object WebRtcTransferManager {
 
     private val peers = ConcurrentHashMap<String, PeerSession>()
 
+    data class OutstandingChallenge(
+        val nonce: String,
+        val sessionId: String,
+        val timestamp: Long
+    )
+
     class PeerSession(
         val peerDeviceId: String,
         val peerPubkey: String,
         val pc: PeerConnection,
         @Volatile var dc: DataChannel? = null,
+        val sessionId: String = UUID.randomUUID().toString(),
+        val outstandingChallenge: AtomicReference<OutstandingChallenge?> = AtomicReference(null),
         val authenticated: AtomicBoolean = AtomicBoolean(false),
         val pending: ConcurrentHashMap<String, CompletableDeferred<String>> = ConcurrentHashMap()
     )
@@ -346,8 +357,10 @@ object WebRtcTransferManager {
                         val nonceBytes = ByteArray(32).apply { SecureRandom().nextBytes(this) }
                         val nonce = nonceBytes.joinToString("") { "%02x".format(it) }
                         val now = System.currentTimeMillis()
+                        session.outstandingChallenge.set(OutstandingChallenge(nonce, session.sessionId, now))
                         val challenge = buildJsonObject {
                             put("type", "auth_challenge")
+                            put("session_id", session.sessionId)
                             put("nonce", nonce)
                             put("timestamp", now)
                         }
@@ -355,6 +368,7 @@ object WebRtcTransferManager {
                     }
                 } else if (dc.state() == DataChannel.State.CLOSED) {
                     session.authenticated.set(false)
+                    session.outstandingChallenge.set(null)
                 }
             }
 
@@ -373,27 +387,106 @@ object WebRtcTransferManager {
 
         when (type) {
             "auth_challenge" -> {
+                val sessId = root["session_id"]?.jsonPrimitive?.content ?: session.sessionId
                 val nonce = root["nonce"]?.jsonPrimitive?.content ?: ""
                 val ts = root["timestamp"]?.jsonPrimitive?.longOrNull ?: 0L
-                val canonical = "nasend-datachannel-auth-v1:$nonce:$ts"
-                val signature = DeviceIdentity.sign(NasApplication.instance, canonical.toByteArray(Charsets.UTF_8))
+                val now = System.currentTimeMillis()
+                if (Math.abs(now - ts) > 60_000L || nonce.isEmpty()) {
+                    Log.w(TAG, "Rejected invalid/expired auth_challenge from ${session.peerDeviceId}")
+                    dc.close()
+                    return
+                }
+
                 val identity = DeviceIdentity.getOrCreate(NasApplication.instance)
+                val canonical = DataChannelAuth.canonicalBytes(
+                    sessionId = sessId,
+                    challengerDeviceId = session.peerDeviceId,
+                    responderDeviceId = identity.deviceId,
+                    nonce = nonce,
+                    timestamp = ts
+                )
+                val signature = DeviceIdentity.sign(NasApplication.instance, canonical)
 
                 val resp = buildJsonObject {
                     put("type", "auth_response")
                     put("pubkey", identity.pubkeyHex)
                     put("signature", signature)
+                    put("nonce", nonce)
                 }
                 sendOverDataChannel(dc, resp.toString())
+
+                // If this peer has not yet sent an auth challenge, send one for mutual authentication
+                if (session.outstandingChallenge.get() == null) {
+                    val myNonceBytes = ByteArray(32).apply { SecureRandom().nextBytes(this) }
+                    val myNonce = myNonceBytes.joinToString("") { "%02x".format(it) }
+                    session.outstandingChallenge.set(OutstandingChallenge(myNonce, sessId, now))
+                    val challenge = buildJsonObject {
+                        put("type", "auth_challenge")
+                        put("session_id", sessId)
+                        put("nonce", myNonce)
+                        put("timestamp", now)
+                    }
+                    sendOverDataChannel(dc, challenge.toString())
+                }
             }
 
             "auth_response" -> {
-                val pubkey = root["pubkey"]?.jsonPrimitive?.content ?: ""
-                if (pubkey.equals(session.peerPubkey, ignoreCase = true)) {
+                val respPubkey = root["pubkey"]?.jsonPrimitive?.content ?: ""
+                val respSig = root["signature"]?.jsonPrimitive?.content ?: ""
+                val respNonce = root["nonce"]?.jsonPrimitive?.content ?: ""
+
+                // Consume-once check
+                val challenge = session.outstandingChallenge.getAndSet(null)
+                if (challenge == null) {
+                    Log.w(TAG, "Rejected unexpected or replayed auth_response from ${session.peerDeviceId}")
+                    dc.close()
+                    return
+                }
+
+                val now = System.currentTimeMillis()
+                if (Math.abs(now - challenge.timestamp) > 60_000L || challenge.nonce != respNonce) {
+                    Log.w(TAG, "Rejected expired or mismatched auth_response from ${session.peerDeviceId}")
+                    dc.close()
+                    return
+                }
+
+                // Verify public key matches pinned peer public key
+                if (!respPubkey.equals(session.peerPubkey, ignoreCase = true)) {
+                    Log.w(TAG, "DataChannel peer pubkey mismatch: expected ${session.peerPubkey}, got $respPubkey")
+                    dc.close()
+                    return
+                }
+
+                // Verify peer is still trusted & not revoked in database
+                val db = NasApplication.instance.database
+                val trusted = db.trustedDeviceDao().getById(session.peerDeviceId)
+                if (trusted == null || trusted.isRevoked) {
+                    Log.w(TAG, "Peer ${session.peerDeviceId} is revoked or untrusted in local database")
+                    dc.close()
+                    return
+                }
+
+                val identity = DeviceIdentity.getOrCreate(NasApplication.instance)
+                val canonical = DataChannelAuth.canonicalBytes(
+                    sessionId = challenge.sessionId,
+                    challengerDeviceId = identity.deviceId,
+                    responderDeviceId = session.peerDeviceId,
+                    nonce = challenge.nonce,
+                    timestamp = challenge.timestamp
+                )
+
+                val verified = DeviceIdentity.verifySignature(
+                    pubkeyHex = session.peerPubkey,
+                    message = canonical,
+                    signatureHex = respSig
+                )
+
+                if (verified) {
                     session.authenticated.set(true)
-                    Log.i(TAG, "DataChannel peer ${session.peerDeviceId} authenticated successfully")
+                    Log.i(TAG, "WebRTC DataChannel peer ${session.peerDeviceId} mutually authenticated successfully")
                 } else {
-                    Log.w(TAG, "DataChannel peer pubkey mismatch: expected ${session.peerPubkey}, got $pubkey")
+                    Log.w(TAG, "WebRTC DataChannel authentication failed for ${session.peerDeviceId}")
+                    session.authenticated.set(false)
                     dc.close()
                 }
             }
@@ -404,25 +497,43 @@ object WebRtcTransferManager {
                     dc.close()
                     return
                 }
+
+                val db = NasApplication.instance.database
+                val trusted = db.trustedDeviceDao().getById(session.peerDeviceId)
+                if (trusted == null || trusted.isRevoked) {
+                    Log.w(TAG, "Peer ${session.peerDeviceId} revoked; closing DataChannel")
+                    session.authenticated.set(false)
+                    dc.close()
+                    return
+                }
+
                 val reqId = root["id"]?.jsonPrimitive?.content ?: ""
                 val opStr = root["op"]?.jsonPrimitive?.content ?: ""
                 val path = root["path"]?.jsonPrimitive?.content ?: "/"
                 val offset = root["offset"]?.jsonPrimitive?.longOrNull ?: 0L
                 val len = root["len"]?.jsonPrimitive?.longOrNull ?: MAX_CHUNK_SIZE.toLong()
+                val dataB64 = root["data_b64"]?.jsonPrimitive?.content
+                val totalSize = root["total_size"]?.jsonPrimitive?.longOrNull
+                val hash = root["hash"]?.jsonPrimitive?.content
 
-                val op = FileProtoOp(op = opStr, path = path, offset = offset, len = len)
+                val op = FileProtoOp(
+                    op = opStr,
+                    path = path,
+                    offset = offset,
+                    len = len,
+                    data_b64 = dataB64,
+                    total_size = totalSize,
+                    hash = hash
+                )
                 val resp = RemoteResponder.handleFileProtoOp(
                     fromDeviceId = session.peerDeviceId,
-                    op = op,
-                    signature = "internal-authenticated-dc",
-                    nonce = "internal",
-                    timestamp = System.currentTimeMillis()
+                    op = op
                 )
 
                 val reply = buildJsonObject {
                     put("type", "fileproto_resp")
                     put("id", reqId)
-                    put("result", json.encodeToString(resp))
+                    put("result", json.encodeToJsonElement(FileProtoResp.serializer(), resp))
                 }
                 sendOverDataChannel(dc, reply.toString())
             }
@@ -433,6 +544,77 @@ object WebRtcTransferManager {
                 deferred?.complete(text)
             }
         }
+    }
+
+    suspend fun uploadFile(
+        deviceId: String,
+        localFile: File,
+        remotePath: String,
+        onProgress: (bytesUploaded: Long, totalBytes: Long) -> Unit = { _, _ -> }
+    ) = withContext(Dispatchers.IO) {
+        if (!localFile.exists()) {
+            throw IllegalArgumentException("Local file does not exist")
+        }
+        val totalSize = localFile.length()
+        val hash = calculateSha256(localFile)
+
+        val session = getOrConnectPeer(deviceId)
+        val dc = ensureDataChannelReady(session)
+
+        var uploaded = 0L
+        RandomAccessFile(localFile, "r").use { raf ->
+            val buf = ByteArray(MAX_CHUNK_SIZE)
+            while (uploaded < totalSize) {
+                val toRead = ((totalSize - uploaded).coerceAtMost(MAX_CHUNK_SIZE.toLong())).toInt()
+                raf.seek(uploaded)
+                val read = raf.read(buf, 0, toRead)
+                if (read <= 0) break
+
+                val chunk = if (read == buf.size) buf else buf.copyOf(read)
+                val b64 = Base64.getEncoder().encodeToString(chunk)
+                val chunkId = UUID.randomUUID().toString()
+
+                val chunkReq = buildJsonObject {
+                    put("type", "fileproto_req")
+                    put("id", chunkId)
+                    put("op", "write")
+                    put("path", remotePath)
+                    put("offset", uploaded)
+                    put("data_b64", b64)
+                    put("total_size", totalSize)
+                    put("hash", hash)
+                }
+
+                val chunkDeferred = CompletableDeferred<String>()
+                session.pending[chunkId] = chunkDeferred
+                sendOverDataChannel(dc, chunkReq.toString())
+
+                val chunkRespText = withTimeout(15_000L) { chunkDeferred.await() }
+                val chunkRoot = json.parseToJsonElement(chunkRespText).jsonObject
+                val chunkResult = chunkRoot["result"]?.jsonObject ?: chunkRoot
+
+                val ok = chunkResult["ok"]?.jsonPrimitive?.content?.toBoolean() ?: false
+                if (!ok) {
+                    val err = chunkResult["error"]?.jsonPrimitive?.content ?: "Failed writing chunk"
+                    throw IllegalStateException(err)
+                }
+
+                uploaded += read
+                onProgress(uploaded, totalSize)
+            }
+        }
+    }
+
+    private fun calculateSha256(file: File): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buf = ByteArray(65536)
+            var n: Int
+            while (input.read(buf).also { n = it } != -1) {
+                digest.update(buf, 0, n)
+            }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
     }
 
     private fun sendOverDataChannel(dc: DataChannel, message: String) {

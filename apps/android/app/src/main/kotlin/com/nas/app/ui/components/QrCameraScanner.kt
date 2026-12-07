@@ -71,7 +71,7 @@ fun QrCameraScanner(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(280.dp)
+            .heightIn(min = 180.dp, max = 260.dp)
             .clip(RoundedCornerShape(16.dp))
             .background(Color.Black),
         contentAlignment = Alignment.Center
@@ -124,6 +124,15 @@ private fun CameraPreviewWithScanner(
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val isScanned = remember { AtomicBoolean(false) }
+    val cameraExecutor = remember { Executors.newSingleThreadExecutor() }
+    var boundProvider by remember { mutableStateOf<ProcessCameraProvider?>(null) }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            boundProvider?.unbindAll()
+            cameraExecutor.shutdown()
+        }
+    }
 
     AndroidView(
         factory = { ctx ->
@@ -136,11 +145,11 @@ private fun CameraPreviewWithScanner(
             }
 
             val cameraProviderFuture = ProcessCameraProvider.getInstance(ctx)
-            val cameraExecutor = Executors.newSingleThreadExecutor()
 
             cameraProviderFuture.addListener({
                 try {
                     val cameraProvider = cameraProviderFuture.get()
+                    boundProvider = cameraProvider
                     val preview = Preview.Builder().build().also {
                         it.setSurfaceProvider(previewView.surfaceProvider)
                     }

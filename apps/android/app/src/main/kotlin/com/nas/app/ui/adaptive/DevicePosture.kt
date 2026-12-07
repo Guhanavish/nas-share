@@ -47,7 +47,7 @@ fun rememberUniversalPosture(): UniversalPosture {
     val context = LocalContext.current
     val config = LocalConfiguration.current
 
-    return remember(config.screenWidthDp, config.orientation) {
+    return remember(config.screenWidthDp, config.orientation, config.uiMode) {
         val uiModeManager = context.getSystemService(Context.UI_MODE_SERVICE) as? UiModeManager
         val isTv = uiModeManager?.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION ||
             config.uiMode and Configuration.UI_MODE_TYPE_MASK == Configuration.UI_MODE_TYPE_TELEVISION

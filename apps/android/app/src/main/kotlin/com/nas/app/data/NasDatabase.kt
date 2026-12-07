@@ -7,7 +7,7 @@ import androidx.room.RoomDatabase
 
 @Database(
     entities = [TrustedDeviceEntity::class, SharedFolderEntity::class, SyncHistoryEntity::class],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class NasDatabase : RoomDatabase() {

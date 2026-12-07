@@ -84,7 +84,7 @@ fun TransfersScreen(onBack: () -> Unit = {}) {
                     id = m.transfer_id,
                     name = fileName,
                     destination = m.destination,
-                    direction = "upload",
+                    direction = "transfer",
                     totalBytes = m.expected_size,
                     transferredBytes = m.current_size,
                     speedBytesPerSec = if (isDone) 0L else speed,
@@ -193,7 +193,7 @@ fun TransfersScreen(onBack: () -> Unit = {}) {
                                     modifier = Modifier.weight(1f)
                                 ) {
                                     Badge(containerColor = MaterialTheme.colorScheme.tertiary) {
-                                        Text("PART", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                        Text("PART", color = Color(0xFF0C0D0C), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                     }
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Column {
@@ -203,16 +203,6 @@ fun TransfersScreen(onBack: () -> Unit = {}) {
                                 }
 
                                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    Button(
-                                        onClick = { /* Resume */ },
-                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                                        shape = RoundedCornerShape(8.dp)
-                                    ) {
-                                        Icon(Icons.Default.PlayArrow, contentDescription = "Resume", modifier = Modifier.size(14.dp))
-                                        Spacer(modifier = Modifier.width(4.dp))
-                                        Text("Resume", fontSize = 12.sp)
-                                    }
-
                                     OutlinedButton(
                                         onClick = { discardTarget = inc },
                                         colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
@@ -305,7 +295,7 @@ fun TransfersScreen(onBack: () -> Unit = {}) {
                                     Badge(
                                         containerColor = if (t.direction == "upload") MaterialTheme.colorScheme.primary else Secondary
                                     ) {
-                                        Text(t.direction.uppercase(), color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                        Text(t.direction.uppercase(), color = Color(0xFF0C0D0C), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                     }
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Column {
@@ -315,26 +305,6 @@ fun TransfersScreen(onBack: () -> Unit = {}) {
                                 }
 
                                 Row {
-                                    if (t.status == "active") {
-                                        IconButton(
-                                            onClick = {
-                                                transfers = transfers.map { if (it.id == t.id) it.copy(status = "paused", speedBytesPerSec = 0L) else it }
-                                            },
-                                            modifier = Modifier.size(36.dp)
-                                        ) {
-                                            Icon(Icons.Default.Pause, contentDescription = "Pause", modifier = Modifier.size(18.dp))
-                                        }
-                                    } else {
-                                        IconButton(
-                                            onClick = {
-                                                transfers = transfers.map { if (it.id == t.id) it.copy(status = "active", speedBytesPerSec = 12582912L) else it }
-                                            },
-                                            modifier = Modifier.size(36.dp)
-                                        ) {
-                                            Icon(Icons.Default.PlayArrow, contentDescription = "Resume", modifier = Modifier.size(18.dp))
-                                        }
-                                    }
-
                                     IconButton(
                                         onClick = {
                                             com.nas.app.service.NasService.serverInstance?.transferManager?.cancelTransfer(t.id)

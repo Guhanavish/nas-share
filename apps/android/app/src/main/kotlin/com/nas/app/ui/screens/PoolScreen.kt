@@ -245,7 +245,7 @@ fun PoolScreen() {
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(horizontal = 16.dp),
+                        .padding(horizontal = posture.horizontalPadding),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     filtered.forEach { section ->

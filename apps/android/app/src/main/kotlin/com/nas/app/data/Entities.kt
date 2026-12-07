@@ -22,7 +22,8 @@ data class TrustedDeviceEntity(
     @ColumnInfo(name = "pubkey") val pubkey: String,
     @ColumnInfo(name = "pinned_at") val pinnedAt: Long,
     @ColumnInfo(name = "last_seen") val lastSeen: Long? = null,
-    @ColumnInfo(name = "is_revoked") val isRevoked: Boolean = false
+    @ColumnInfo(name = "is_revoked") val isRevoked: Boolean = false,
+    @ColumnInfo(name = "auth_grant") val authGrant: String? = null
 )
 
 @Dao

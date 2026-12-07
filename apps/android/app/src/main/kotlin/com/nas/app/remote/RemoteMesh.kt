@@ -224,10 +224,18 @@ object RemoteMesh {
         val ws = socket ?: return false
         if (!authenticated) return false
 
+        val trusted = NasApplication.instance.database.trustedDeviceDao().getById(to)
+        val grantElement = trusted?.authGrant?.let {
+            try { json.parseToJsonElement(it) } catch (_: Exception) { null }
+        }
+
         val msg = buildJsonObject {
             put("type", "signal")
             put("to", to)
             put("signal", signal)
+            if (grantElement != null) {
+                put("grant", grantElement)
+            }
         }
         return try {
             ws.send(msg.toString())
@@ -249,12 +257,23 @@ object RemoteMesh {
             val canonical = "nasend-presence-query-v1:${identity.deviceId}:${identity.pubkeyHex.lowercase()}:$nowMs:$sortedTargets"
             val sig = DeviceIdentity.sign(NasApplication.instance, canonical.toByteArray(Charsets.UTF_8))
 
+            val grants = buildJsonObject {
+                for (dev in trusted) {
+                    if (!dev.isRevoked && dev.authGrant != null) {
+                        try {
+                            put(dev.deviceId, json.parseToJsonElement(dev.authGrant))
+                        } catch (_: Exception) {}
+                    }
+                }
+            }
+
             val reqBody = buildJsonObject {
                 put("caller_device_id", identity.deviceId)
                 put("caller_pubkey", identity.pubkeyHex)
                 put("timestamp", nowMs)
                 put("signature", sig)
                 put("target_device_ids", kotlinx.serialization.json.JsonArray(targetIds.map { kotlinx.serialization.json.JsonPrimitive(it) }))
+                put("authorization_grants", grants)
             }
 
             val req = Request.Builder()

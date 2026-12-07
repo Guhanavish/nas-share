@@ -157,8 +157,10 @@ fun StorageServerCard() {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     if (passwordVisible) password else "•".repeat(password.length),
-                    fontSize = 16.sp,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
                 )
                 IconButton(onClick = { passwordVisible = !passwordVisible }, modifier = Modifier.universalFocusable()) {
