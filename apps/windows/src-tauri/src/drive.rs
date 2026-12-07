@@ -80,6 +80,20 @@ pub fn local_ip() -> Option<String> {
     }
 }
 
+fn webdav_is_configured() -> bool {
+    Command::new("reg")
+        .args([
+            "query",
+            r"HKLM\SYSTEM\CurrentControlSet\Services\WebClient\Parameters",
+            "/v",
+            "BasicAuthLevel",
+        ])
+        .output()
+        .ok()
+        .map(|o| String::from_utf8_lossy(&o.stdout).contains("0x2"))
+        .unwrap_or(false)
+}
+
 fn encoded_command(script: &str) -> String {
     let mut bytes = Vec::with_capacity(script.len() * 2);
     for unit in script.encode_utf16() {
@@ -92,6 +106,12 @@ fn encoded_command(script: &str) -> String {
 /// are machine-wide. Safe to call repeatedly.
 pub fn prepare_webdav() -> Result<String, String> {
     crate::log_line("WebDAV setup requested");
+
+    // If Windows is already configured, do not raise UAC again.
+    if webdav_is_configured() {
+        return Ok("Windows is ready for network drives".to_string());
+    }
+
     let script = r#"
 $ErrorActionPreference = 'Stop'
 Set-Service -Name WebClient -StartupType Automatic -ErrorAction SilentlyContinue
@@ -115,21 +135,7 @@ New-ItemProperty -Path $p -Name FileSizeLimitInBytes -PropertyType DWord -Value 
     // The elevated PowerShell runs in a hidden window, so its stdout never
     // reaches us. Verify the actual machine settings instead of trusting a
     // marker string that is not observable from this process.
-    let verification = Command::new("reg")
-        .args([
-            "query",
-            r"HKLM\SYSTEM\CurrentControlSet\Services\WebClient\Parameters",
-            "/v",
-            "BasicAuthLevel",
-        ])
-        .output()
-        .ok();
-    let configured = verification
-        .as_ref()
-        .map(|o| String::from_utf8_lossy(&o.stdout).contains("0x2"))
-        .unwrap_or(false);
-
-    if configured {
+    if webdav_is_configured() {
         Ok("Windows is ready for network drives".to_string())
     } else {
         let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
