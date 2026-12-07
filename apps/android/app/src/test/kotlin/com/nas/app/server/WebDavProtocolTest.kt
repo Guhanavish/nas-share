@@ -20,8 +20,8 @@ class WebDavProtocolTest {
     fun multistatus_is_well_formed_and_describes_collections_and_files() {
         val xml = WebDavProtocol.multistatus(
             listOf(
-                WebDavProtocol.entryXml("", true, "Nasend", 0L, "Wed, 21 Oct 2015 07:28:00 GMT"),
-                WebDavProtocol.entryXml("Phone/photo 1.jpg", false, "photo 1.jpg", 2048L, "Wed, 21 Oct 2015 07:28:00 GMT"),
+                WebDavProtocol.entryXml("", true, "Nasend", 0L, "Wed, 21 Oct 2015 07:28:00 GMT", "2015-10-21T07:28:00Z"),
+                WebDavProtocol.entryXml("Phone/photo 1.jpg", false, "photo 1.jpg", 2048L, "Wed, 21 Oct 2015 07:28:00 GMT", "2015-10-21T07:28:00Z"),
             )
         )
 
@@ -41,6 +41,7 @@ class WebDavProtocolTest {
             displayName = "a & b <c>.txt",
             size = 12L,
             modifiedText = "Wed, 21 Oct 2015 07:28:00 GMT",
+            creationText = "2015-10-21T07:28:00Z",
         )
         val document = parse(WebDavProtocol.multistatus(listOf(xml)))
         assertEquals("a & b <c>.txt", document.getElementsByTagNameNS("DAV:", "displayname").item(0).textContent)

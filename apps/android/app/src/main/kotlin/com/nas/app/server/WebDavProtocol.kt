@@ -31,6 +31,7 @@ object WebDavProtocol {
         displayName: String,
         size: Long,
         modifiedText: String,
+        creationText: String,
     ): String {
         val collection = if (isDirectory) "<D:collection/>" else ""
         val contentType = if (isDirectory) "" else "<D:getcontenttype>application/octet-stream</D:getcontenttype>"
@@ -41,6 +42,8 @@ object WebDavProtocol {
             "<D:resourcetype>$collection</D:resourcetype>" +
             "<D:getcontentlength>$size</D:getcontentlength>" +
             "<D:getlastmodified>$modifiedText</D:getlastmodified>" +
+            "<D:creationdate>$creationText</D:creationdate>" +
+            "<D:getetag>&quot;$size-${modifiedText.hashCode()}&quot;</D:getetag>" +
             contentType +
             "<D:supportedlock/><D:lockdiscovery/>" +
             "</D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat>" +

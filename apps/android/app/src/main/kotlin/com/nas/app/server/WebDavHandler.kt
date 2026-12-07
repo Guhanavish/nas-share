@@ -11,6 +11,7 @@ import io.ktor.http.headersOf
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.request.header
 import io.ktor.server.request.httpMethod
+import io.ktor.server.request.path
 import io.ktor.server.request.receiveStream
 import io.ktor.server.response.header
 import io.ktor.server.response.respond
@@ -50,15 +51,15 @@ class WebDavHandler {
     )
 
     suspend fun handle(call: ApplicationCall, rawPath: String) {
-        call.response.header("DAV", "1, 3")
+        call.response.header("DAV", "1, 2, 3")
         call.response.header("MS-Author-Via", "DAV")
 
         val method = call.request.httpMethod.value.uppercase()
+        android.util.Log.i("NasWebDav", "$method ${call.request.path()} depth=${call.request.header("Depth")} auth=${call.request.header(HttpHeaders.Authorization)?.take(12) ?: "none"}")
         if (method == "OPTIONS") {
-            call.response.header(
-                HttpHeaders.Allow,
-                "OPTIONS, PROPFIND, GET, HEAD, PUT, MKCOL, DELETE, MOVE"
-            )
+            val methods = "OPTIONS, PROPFIND, GET, HEAD, PUT, MKCOL, DELETE, MOVE"
+            call.response.header(HttpHeaders.Allow, methods)
+            call.response.header("Public", methods)
             call.respond(HttpStatusCode.OK)
             return
         }
@@ -66,7 +67,7 @@ class WebDavHandler {
         if (!authorized(call)) {
             call.response.header(
                 HttpHeaders.WWWAuthenticate,
-                "Basic realm=\"Nasend\", charset=\"UTF-8\""
+                "Basic realm=\"Nasend\""
             )
             call.respond(HttpStatusCode.Unauthorized)
             return
@@ -154,16 +155,18 @@ class WebDavHandler {
 
         if (rawPath.trim('/').isEmpty()) {
             xml.append(driveEntry("", true, "Nasend", 0L, System.currentTimeMillis()))
-            for (folder in enabledFolders()) {
-                xml.append(
-                    driveEntry(
-                        path = folder.label,
-                        isDirectory = true,
-                        displayName = folder.label,
-                        size = 0L,
-                        modified = File(folder.path).lastModified()
+            if (depth != "0") {
+                for (folder in enabledFolders()) {
+                    xml.append(
+                        driveEntry(
+                            path = folder.label,
+                            isDirectory = true,
+                            displayName = folder.label,
+                            size = 0L,
+                            modified = File(folder.path).lastModified()
+                        )
                     )
-                )
+                }
             }
         } else {
             val target = resolve(rawPath)
@@ -343,7 +346,9 @@ class WebDavHandler {
     ): String {
         val modifiedText = DateTimeFormatter.RFC_1123_DATE_TIME
             .format(Instant.ofEpochMilli(modified).atZone(ZoneOffset.UTC))
-        return WebDavProtocol.entryXml(path, isDirectory, displayName, size, modifiedText)
+        val creationText = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss'Z'")
+            .format(Instant.ofEpochMilli(modified).atZone(ZoneOffset.UTC))
+        return WebDavProtocol.entryXml(path, isDirectory, displayName, size, modifiedText, creationText)
     }
 
     private fun isIgnored(name: String): Boolean =
