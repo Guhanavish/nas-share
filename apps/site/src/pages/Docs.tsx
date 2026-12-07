@@ -57,6 +57,7 @@ const guides = [
       "In the desktop app, open Devices and choose Open as drive on the paired device. Approve the one-time Windows WebDAV setup prompt.",
       "Nasend picks a free drive letter, labels it with the device name, and opens it in File Explorer. It stays mapped after a restart.",
       "Both devices must be on the same Wi-Fi or Ethernet network. Reload the password in the app if you change it.",
+      "This works with any phone, tablet or Android TV running Nasend. Each device shows its own address and password. If a device is not discovered, type its address directly in the desktop app's Network Drives section.",
     ],
   },
 ];

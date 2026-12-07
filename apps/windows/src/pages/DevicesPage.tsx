@@ -67,6 +67,7 @@ export const DevicesPage: React.FC<DevicesPageProps> = ({
   const [driveBusy, setDriveBusy] = useState<string | null>(null);
   const [driveMessage, setDriveMessage] = useState<string | null>(null);
   const [drivePassword, setDrivePassword] = useState<string>("");
+  const [manualIp, setManualIp] = useState<string>("");
 
   const loadDrives = async () => {
     try {
@@ -101,6 +102,7 @@ export const DevicesPage: React.FC<DevicesPageProps> = ({
             device.device_name
           );
       setDriveMessage(`${mapping.label} is open as drive ${mapping.drive_letter}\\`);
+      setDrivePassword("");
       await loadDrives();
     } catch (err) {
       setDriveMessage(`Could not map drive: ${String(err)}`);
@@ -115,6 +117,29 @@ export const DevicesPage: React.FC<DevicesPageProps> = ({
       await loadDrives();
     } catch (err) {
       setDriveMessage(String(err));
+    }
+  };
+
+  const handleManualAddress = async () => {
+    const address = manualIp.trim().replace(/^https?:\/\//, "").replace(/\/.*$/, "");
+    const password = drivePassword.trim();
+    if (!address || !password) {
+      setDriveMessage("Enter the device address and the password shown on its Storage Server card.");
+      return;
+    }
+    setDriveBusy(address);
+    setDriveMessage(null);
+    try {
+      await prepareWebDav();
+      const mapping = await mapDeviceDriveManual(address, address, "Nasend Device", password);
+      setDriveMessage(`${mapping.label} is open as drive ${mapping.drive_letter}\\`);
+      setDrivePassword("");
+      setManualIp("");
+      await loadDrives();
+    } catch (err) {
+      setDriveMessage(`Could not map drive: ${String(err)}`);
+    } finally {
+      setDriveBusy(null);
     }
   };
 
@@ -408,6 +433,32 @@ export const DevicesPage: React.FC<DevicesPageProps> = ({
           />
           <p className="text-[11px] text-[#929690]">
             Paste it here to skip pairing. Leave empty to use the paired-device handshake.
+          </p>
+        </div>
+
+        <div className="bg-[#0C0D0C] border border-[#343934] rounded-xl p-3.5 space-y-2">
+          <label className="text-xs text-[#929690] block" htmlFor="manual-ip">
+            Device not listed? Enter its address
+          </label>
+          <div className="flex gap-2">
+            <input
+              id="manual-ip"
+              type="text"
+              value={manualIp}
+              onChange={(e) => setManualIp(e.target.value)}
+              placeholder="192.168.1.25:8743"
+              className="flex-1 bg-[#1B1D1B] border border-[#343934] rounded-lg px-3 py-2 text-sm font-mono text-[#F2F3F0] placeholder:text-[#676B66] outline-none focus:border-[#A3B899]"
+            />
+            <button
+              onClick={handleManualAddress}
+              disabled={driveBusy === manualIp.trim()}
+              className="px-3 py-2 bg-[#A3B899] hover:bg-[#B5C8AC] text-[#0C0D0C] font-semibold text-xs rounded-lg transition disabled:opacity-50"
+            >
+              Connect
+            </button>
+          </div>
+          <p className="text-[11px] text-[#929690]">
+            Works for any Nasend device on the same network, including Android TV.
           </p>
         </div>
 
