@@ -60,6 +60,16 @@ const guides = [
       "This works with any phone, tablet or Android TV running Nasend. Each device shows its own address and password. If a device is not discovered, type its address directly in the desktop app's Network Drives section.",
     ],
   },
+  {
+    title: "7. Phone-Hosted Pool",
+    steps: [
+      "On the phone, open Pool and then node management. Pair a Windows PC, another phone, or a TV first; pairing alone does not add it to the Pool.",
+      "Add the paired device as a Pool node. Remove it at any time without deleting its files or its pairing.",
+      "The Pool shows one namespace: Pool/Device name/Shared folder/... Files stay on their original devices; the host never copies them into itself.",
+      "Browse folders and download files from the Pool screen on Android, or select the phone as the host in the Windows Pool page.",
+      "The host uses authenticated LAN first and falls back to authenticated WebRTC. Offline nodes are labeled and cannot be opened. Cloudflare carries presence and signaling only, never file paths or contents.",
+    ],
+  },
 ];
 
 export function Docs() {

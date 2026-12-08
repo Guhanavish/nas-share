@@ -16,6 +16,7 @@ import com.nas.app.MainActivity
 import com.nas.app.NasApplication
 import com.nas.app.discovery.MdnsManager
 import com.nas.app.pairing.DeviceIdentity
+import com.nas.app.pool.PoolHost
 import com.nas.app.remote.RemoteMesh
 import com.nas.app.remote.RemoteResponder
 import com.nas.app.server.EmbeddedServer
@@ -112,6 +113,10 @@ class NasService : Service() {
             // so this device is poolable without LAN.
             RemoteMesh.connect(identity.deviceId, identity.deviceName)
             RemoteResponder.attach()
+
+            PoolHost.router(applicationContext)
+            PoolHost.refresh(applicationContext)
+            PoolHost.startDiscovery(applicationContext, serviceScope)
 
             val sharedFolders = NasApplication.instance.database.sharedFolderDao().getAll().firstOrNull() ?: emptyList()
             val folderCount = sharedFolders.filter { it.enabled }.size

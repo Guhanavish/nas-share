@@ -1,158 +1,151 @@
 package com.nas.app.ui.screens
 
+import android.content.Context
 import android.os.Environment
 import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AudioFile
-import androidx.compose.material.icons.filled.CloudOff
+import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.InsertDriveFile
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.VideoFile
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.nas.app.NasApplication
-import com.nas.app.discovery.MdnsManager
-import com.nas.app.pool.PoolRepository
-import com.nas.app.pool.PoolSection
-import com.nas.app.pool.PooledEntry
-import com.nas.app.protocol.FileProtoClient
-import com.nas.app.remote.RemoteFileClient
-import com.nas.app.remote.RemoteMesh
-import com.nas.app.ui.adaptive.bodySp
+import com.nas.app.pool.PoolFileEntry
+import com.nas.app.pool.PoolHost
+import com.nas.app.pool.PoolNamespace
+import com.nas.app.pool.PoolResult
 import com.nas.app.ui.adaptive.rememberUniversalPosture
 import com.nas.app.ui.adaptive.titleSp
 import com.nas.app.ui.adaptive.universalFocusable
-import com.nas.protocol.DiscoveredDevice
-import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.FileOutputStream
 
-/**
- * Pool: one section listing files from every trusted device.
- * Rows are pointers — tap downloads source device -> this device.
- * Offline devices render greyed and are not tappable.
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PoolScreen() {
+fun PoolScreen(onManageNodes: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val posture = rememberUniversalPosture()
-    val dao = remember { NasApplication.instance.database.trustedDeviceDao() }
-    val trusted by dao.getAllTrusted().collectAsState(initial = emptyList())
-    var discovered by remember { mutableStateOf<List<DiscoveredDevice>>(emptyList()) }
-    var sections by remember { mutableStateOf<List<PoolSection>>(emptyList()) }
-    var isLoading by remember { mutableStateOf(false) }
+
+    var path by remember { mutableStateOf("") }
+    var entries by remember { mutableStateOf<List<PoolFileEntry>>(emptyList()) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var loading by remember { mutableStateOf(true) }
     var query by remember { mutableStateOf("") }
-    var progressMessage by remember { mutableStateOf<String?>(null) }
-    var progressFraction by remember { mutableStateOf<Float?>(null) }
+    var searchResults by remember { mutableStateOf<List<Pair<PoolFileEntry, String>>>(emptyList()) }
+    var progress by remember { mutableStateOf<String?>(null) }
 
-    val repository = remember { PoolRepository() }
-    val client = remember { FileProtoClient() }
-    val remoteClient = remember { RemoteFileClient() }
-
-    LaunchedEffect(Unit) {
-        MdnsManager(context).discoverServices().collectLatest { discovered = it }
-    }
-
-    fun refresh(latest: List<DiscoveredDevice>) {
-        if (trusted.isEmpty()) {
-            sections = emptyList()
-            return
-        }
-        scope.launch {
-            isLoading = true
-            try {
-                // Remote presence: trusted devices missing from LAN but
-                // reporting to the Worker are served via relay.
-                val remoteOnline = RemoteMesh.fetchOnline()
-                sections = repository.loadPool(trusted, latest, remoteOnline)
-            } finally {
-                isLoading = false
+    suspend fun load(target: String) {
+        loading = true
+        error = null
+        PoolHost.refresh(context)
+        when (val result = PoolHost.router(context).list(target)) {
+            is PoolResult.Success -> entries = result.value
+            is PoolResult.Failure -> {
+                entries = emptyList()
+                error = "${result.code}: ${result.message}"
             }
         }
+        loading = false
     }
 
-    LaunchedEffect(trusted, discovered) { refresh(discovered) }
+    LaunchedEffect(path) { load(path) }
 
-    fun download(entry: PooledEntry) {
-        if (entry.isDirectory) {
-            Toast.makeText(context, "Open the device to browse folders", Toast.LENGTH_SHORT).show()
+    suspend fun search(text: String) {
+        if (text.isBlank()) {
+            searchResults = emptyList()
             return
         }
-        scope.launch {
-            try {
-                val downloadsDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
-                val localFile = File(downloadsDir, entry.name)
-                val via = if (entry.transport == "relay") "via relay" else "via LAN"
-                progressMessage = "Downloading ${entry.name} from ${entry.deviceName} ($via)..."
-                val onProgress = { downloaded: Long, total: Long ->
-                    if (total > 0) {
-                        progressFraction = downloaded.toFloat() / total.toFloat()
-                        progressMessage = "Downloading: ${downloaded / 1024} KB / ${total / 1024} KB"
+        loading = true
+        val found = mutableListOf<Pair<PoolFileEntry, String>>()
+        val failures = mutableListOf<String>()
+        val queue = ArrayDeque<Pair<String, Int>>()
+        queue.add("" to 0)
+        while (queue.isNotEmpty()) {
+            val (nodePath, depth) = queue.removeFirst()
+            if (depth > 3 || found.size >= 200) continue
+            when (val result = PoolHost.router(context).list(nodePath)) {
+                is PoolResult.Success -> result.value.forEach { entry ->
+                    val virtual = PoolNamespace.child(nodePath, entry.name)
+                    if (entry.name.contains(text, ignoreCase = true)) found += entry to virtual
+                    if (entry.entryType == "dir" && entry.transport != "offline") {
+                        val child = PoolNamespace.child(nodePath, entry.name)
+                        queue.add(child to depth + 1)
                     }
                 }
-                if (entry.transport == "relay") {
-                    remoteClient.downloadFile(
-                        deviceId = entry.deviceId,
-                        remotePath = entry.path,
-                        destinationFile = localFile,
-                        onProgress = onProgress
-                    )
-                } else {
-                    client.downloadFile(
-                        peerAddress = entry.address,
-                        remotePath = entry.path,
-                        destinationFile = localFile,
-                        onProgress = onProgress
-                    )
-                }
-                Toast.makeText(context, "Saved ${localFile.name}", Toast.LENGTH_SHORT).show()
-            } catch (e: Exception) {
-                Toast.makeText(context, "Download failed: ${e.message}", Toast.LENGTH_SHORT).show()
-            } finally {
-                progressMessage = null
-                progressFraction = null
+                is PoolResult.Failure -> failures += "${result.code}: ${result.message}"
             }
         }
+        searchResults = found
+        error = failures.take(3).joinToString(" | ").ifBlank { null }
+        loading = false
     }
 
-    val filtered = remember(sections, query) {
-        if (query.isBlank()) sections
-        else sections.map { s ->
-            s.copy(entries = s.entries.filter { it.name.contains(query, ignoreCase = true) })
-        }.filter { it.online && it.entries.isNotEmpty() || !it.online }
+    fun download(context: Context, virtualPath: String, entry: PoolFileEntry) {
+        scope.launch {
+            progress = "Downloading ${entry.name}"
+            try {
+                val downloads = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+                val final = File(downloads, entry.name)
+                val part = File(downloads, ".${entry.name}.pool-part")
+                withContext(Dispatchers.IO) {
+                    FileOutputStream(part, false).use { output ->
+                        var offset = 0L
+                        while (true) {
+                            when (val chunk = PoolHost.router(context).read(virtualPath, offset, 64 * 1024)) {
+                                is PoolResult.Success -> {
+                                    if (chunk.value.isEmpty()) break
+                                    output.write(chunk.value)
+                                    offset += chunk.value.size
+                                }
+                                is PoolResult.Failure -> throw IllegalStateException("${chunk.code}: ${chunk.message}")
+                            }
+                        }
+                    }
+                    // Keep the existing destination until the full file is received.
+                    if (final.exists() && !final.delete()) throw IllegalStateException("Could not replace existing file")
+                    if (!part.renameTo(final)) throw IllegalStateException("Could not save downloaded file")
+                }
+                progress = "Saved ${entry.name}"
+            } catch (e: Exception) {
+                progress = "Download failed: ${e.message}. The previous file was kept."
+            }
+        }
     }
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Pool — All Devices", fontWeight = FontWeight.Bold, fontSize = titleSp(posture.isTv).sp) },
+                title = { Text("Pool", fontSize = titleSp(posture.isTv).sp) },
+                navigationIcon = {
+                    if (path.isNotEmpty()) {
+                        IconButton(
+                            onClick = { path = path.substringBeforeLast("/", "").ifEmpty { "" } },
+                            modifier = Modifier.universalFocusable()
+                        ) { Icon(Icons.Default.ArrowBack, contentDescription = "Up") }
+                    }
+                },
                 actions = {
-                    IconButton(
-                        onClick = { refresh(discovered) },
-                        modifier = Modifier.universalFocusable()
-                    ) {
+                    IconButton(onClick = { scope.launch { load(path) } }, modifier = Modifier.universalFocusable()) {
                         Icon(Icons.Default.Refresh, contentDescription = "Refresh Pool")
+                    }
+                    IconButton(onClick = onManageNodes, modifier = Modifier.universalFocusable()) {
+                        Icon(Icons.Default.Settings, contentDescription = "Manage nodes")
                     }
                 }
             )
@@ -162,209 +155,94 @@ fun PoolScreen() {
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
+                .padding(horizontal = posture.horizontalPadding)
         ) {
             OutlinedTextField(
                 value = query,
-                onValueChange = { query = it },
+                onValueChange = { value ->
+                    query = value
+                    scope.launch { search(value) }
+                },
+                label = { Text("Search reachable Pool devices") },
                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                label = { Text("Search all devices") },
                 singleLine = true,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = posture.horizontalPadding, vertical = 8.dp)
-                    .universalFocusable()
+                modifier = Modifier.fillMaxWidth()
             )
 
-            if (progressMessage != null) {
+            if (path.isNotEmpty()) {
+                Text(path, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f), modifier = Modifier.padding(top = 8.dp))
+            }
+
+            error?.let { message ->
                 Card(
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = posture.horizontalPadding, vertical = 4.dp)
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
                 ) {
-                    Column(modifier = Modifier.padding(12.dp)) {
-                        Text(progressMessage ?: "", fontWeight = FontWeight.SemiBold, fontSize = bodySp(posture.isTv).sp)
-                        Spacer(modifier = Modifier.height(6.dp))
-                        if (progressFraction != null) {
-                            LinearProgressIndicator(
-                                progress = { progressFraction ?: 0f },
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        } else {
-                            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                        }
+                    Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(message, modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onErrorContainer)
+                        Button(onClick = { scope.launch { load(path) } }) { Text("Retry") }
                     }
                 }
             }
+            progress?.let { Text(it, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 8.dp)) }
 
-            if (isLoading && sections.isEmpty()) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            if (loading) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator()
                 }
-            } else if (trusted.isEmpty()) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text(
-                        "Pair a device first — Pool shows here.",
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
-                        fontSize = bodySp(posture.isTv).sp
-                    )
-                }
-            } else if (posture.columns > 1) {
-                LazyVerticalGrid(
-                    columns = GridCells.Fixed(posture.columns),
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = posture.horizontalPadding),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    filtered.forEach { section ->
-                        item(span = { GridItemSpan(posture.columns) }) {
-                            PoolHeader(section = section, isTv = posture.isTv)
-                        }
-                        if (!section.online) {
-                            item(span = { GridItemSpan(posture.columns) }) {
-                                OfflineNote(isTv = posture.isTv)
-                            }
-                        } else if (section.entries.isEmpty()) {
-                            item(span = { GridItemSpan(posture.columns) }) {
-                                Text(
-                                    "No files shared",
-                                    fontSize = bodySp(posture.isTv).sp,
-                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
-                                )
-                            }
-                        } else {
-                            items(section.entries, key = { "${section.deviceId}:${it.path}" }) { entry ->
-                                PoolRow(entry = entry, isTv = posture.isTv, onClick = { download(entry) })
-                            }
-                        }
-                    }
-                }
             } else {
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = posture.horizontalPadding),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    filtered.forEach { section ->
-                        item {
-                            PoolHeader(section = section, isTv = posture.isTv)
-                        }
-                        if (!section.online) {
-                            item { OfflineNote(isTv = posture.isTv) }
-                        } else if (section.entries.isEmpty()) {
-                            item {
-                                Text(
-                                    "No files shared",
-                                    fontSize = bodySp(posture.isTv).sp,
-                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
-                                )
-                            }
-                        } else {
-                            items(section.entries, key = { "${section.deviceId}:${it.path}" }) { entry ->
-                                PoolRow(entry = entry, isTv = posture.isTv, onClick = { download(entry) })
+                val shown: List<Pair<PoolFileEntry, String>> = if (query.isNotBlank()) {
+                    searchResults
+                } else {
+                    entries.map { entry ->
+                        entry to if (path.isEmpty()) entry.name else PoolNamespace.child(path, entry.name)
+                    }
+                }
+                if (shown.isEmpty()) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text(if (query.isNotBlank()) "No matching files" else "No Pool nodes yet. Add a trusted device in node management.")
+                    }
+                } else {
+                    LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 12.dp)) {
+                        items(shown, key = { "${it.first.sourceDeviceId}/${it.first.sourcePath}" }) { pair ->
+                            val entry = pair.first
+                            val virtual = pair.second
+                            val isDir = entry.entryType == "dir"
+                            Card(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .universalFocusable()
+                                    .clickable(enabled = entry.transport != "offline") {
+                                        if (isDir) {
+                                            path = virtual
+                                            query = ""
+                                        } else {
+                                            download(context, virtual, entry)
+                                        }
+                                    }
+                            ) {
+                                Row(modifier = Modifier.padding(14.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(
+                                        if (isDir) Icons.Default.Folder else Icons.Default.InsertDriveFile,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                    )
+                                    Spacer(Modifier.width(12.dp))
+                                    Column(Modifier.weight(1f)) {
+                                        Text(entry.name, fontWeight = FontWeight.SemiBold)
+                                        Text(
+                                            listOf(entry.sourceDeviceId, entry.transport).joinToString(" • "),
+                                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                                        )
+                                    }
+                                    if (entry.transport == "offline") {
+                                        Text("Offline", color = MaterialTheme.colorScheme.error)
+                                    }
+                                }
                             }
                         }
                     }
                 }
-            }
-        }
-    }
-}
-
-@Composable
-private fun PoolHeader(section: PoolSection, isTv: Boolean) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 12.dp, bottom = 4.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = section.deviceName,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold,
-            fontSize = titleSp(isTv).sp,
-            color = if (section.online) MaterialTheme.colorScheme.primary
-            else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f),
-            modifier = Modifier
-                .weight(1f)
-                .alpha(if (section.online) 1f else 0.6f)
-        )
-        Badge(
-            containerColor = if (section.online) MaterialTheme.colorScheme.primary
-            else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f)
-        ) {
-            Text(
-                if (!section.online) "Offline"
-                else if (section.transport == "relay") "${section.entries.size} files • Relay"
-                else "${section.entries.size} files • LAN",
-                color = androidx.compose.ui.graphics.Color.White,
-                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-            )
-        }
-    }
-}
-
-@Composable
-private fun OfflineNote(isTv: Boolean) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Icon(
-            Icons.Default.CloudOff,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f),
-            modifier = Modifier.size(20.dp)
-        )
-        Spacer(modifier = Modifier.width(8.dp))
-        Text(
-            "Device offline — files unavailable",
-            fontSize = bodySp(isTv).sp,
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f)
-        )
-    }
-}
-
-@Composable
-private fun PoolRow(entry: PooledEntry, isTv: Boolean, onClick: () -> Unit) {
-    Card(
-        shape = RoundedCornerShape(8.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        modifier = Modifier
-            .fillMaxWidth()
-            .universalFocusable(onDpadCenter = onClick)
-            .clickable(onClick = onClick)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            val icon = if (entry.isDirectory) {
-                Icons.Default.Folder
-            } else when (entry.name.substringAfterLast(".", "").lowercase()) {
-                "mp4", "mkv", "mov" -> Icons.Default.VideoFile
-                "mp3", "flac", "wav" -> Icons.Default.AudioFile
-                "jpg", "jpeg", "png" -> Icons.Default.Image
-                else -> Icons.Default.InsertDriveFile
-            }
-            Icon(
-                icon,
-                contentDescription = null,
-                tint = if (entry.isDirectory) MaterialTheme.colorScheme.primary
-                else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
-                modifier = Modifier.size(if (isTv) 40.dp else 32.dp)
-            )
-            Spacer(modifier = Modifier.width(16.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(entry.name, fontWeight = FontWeight.Medium, fontSize = titleSp(isTv).sp)
-                Text(
-                    "${formatBytes(entry.size)} • ${entry.deviceName}",
-                    fontSize = bodySp(isTv).sp,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
-                )
             }
         }
     }

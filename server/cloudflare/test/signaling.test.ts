@@ -587,4 +587,100 @@ describe("Signaling & Presence Unit Tests", () => {
     });
     expect(resForged.status).toBe(401);
   });
+
+  it("WebSocket query_presence requires valid authorization grants and respects revocation", async () => {
+    const caller = await generateEd25519Key();
+    const callerId = await deriveDeviceId(caller.pubkeyHex);
+
+    const authorizedTarget = await generateEd25519Key();
+    const authorizedTargetId = await deriveDeviceId(authorizedTarget.pubkeyHex);
+
+    const unauthorizedTarget = await generateEd25519Key();
+    const unauthorizedTargetId = await deriveDeviceId(unauthorizedTarget.pubkeyHex);
+
+    const state = new MockDurableObjectState();
+    const presence = new Presence(state as any, {} as any);
+
+    // Target sockets connected
+    const targetWs1 = new MockWebSocket();
+    targetWs1.serializeAttachment({
+      stage: "authenticated",
+      deviceId: authorizedTargetId,
+      deviceName: "Authorized Node",
+      pubkey: authorizedTarget.pubkeyHex,
+      lastPing: Date.now(),
+    });
+    state.sockets.push(targetWs1);
+
+    const targetWs2 = new MockWebSocket();
+    targetWs2.serializeAttachment({
+      stage: "authenticated",
+      deviceId: unauthorizedTargetId,
+      deviceName: "Unauthorized Node",
+      pubkey: unauthorizedTarget.pubkeyHex,
+      lastPing: Date.now(),
+    });
+    state.sockets.push(targetWs2);
+
+    // Caller socket connected
+    const callerWs = new MockWebSocket();
+    callerWs.serializeAttachment({
+      stage: "authenticated",
+      deviceId: callerId,
+      pubkey: caller.pubkeyHex,
+      lastPing: Date.now(),
+    });
+    state.sockets.push(callerWs);
+
+    // Valid grant from authorizedTarget to caller
+    const expiresAt = Date.now() + 300_000;
+    const grantCanonical = `nasend-auth-grant-v1:${authorizedTargetId}:${callerId}:${caller.pubkeyHex.toLowerCase()}:${expiresAt}`;
+    const grantSig = await signMessage(authorizedTarget.keyPair, grantCanonical);
+    const validGrant: AuthorizationGrant = {
+      target_device_id: authorizedTargetId,
+      caller_device_id: callerId,
+      target_pubkey: authorizedTarget.pubkeyHex,
+      expires_at: expiresAt,
+      signature: grantSig,
+    };
+
+    // Query both targets with grant for authorizedTarget only
+    await presence.webSocketMessage(callerWs as any, JSON.stringify({
+      type: "query_presence",
+      target_device_ids: [authorizedTargetId, unauthorizedTargetId],
+      authorization_grants: [validGrant],
+    }));
+
+    const response = JSON.parse(callerWs.sent[callerWs.sent.length - 1]);
+    expect(response.type).toBe("presence_status");
+    expect(response.devices.length).toBe(1);
+    expect(response.devices[0].device_id).toBe(authorizedTargetId);
+
+    // Now test revocation
+    await state.storage.put(`revoked:${authorizedTargetId}:${callerId}`, true);
+    await presence.webSocketMessage(callerWs as any, JSON.stringify({
+      type: "query_presence",
+      target_device_ids: [authorizedTargetId],
+      authorization_grants: [validGrant],
+    }));
+
+    const responseAfterRevoke = JSON.parse(callerWs.sent[callerWs.sent.length - 1]);
+    expect(responseAfterRevoke.type).toBe("presence_status");
+    expect(responseAfterRevoke.devices.length).toBe(0);
+  });
+
+  it("rejects Pool file metadata in signaling payloads", () => {
+    const attacks = [
+      { type: "offer", sdp: "v=0", path: "Phone/Downloads/report.pdf" },
+      { type: "ice", candidate: "candidate:1", entries: [{ name: "report.pdf" }] },
+      { type: "answer", sdp: "v=0", filename: "report.pdf" },
+      { type: "offer", sdp: "v=0", base64: "aGVsbG8=" },
+    ];
+    for (const payload of attacks) {
+      expect(isValidSignalPayload(payload)).toBe(false);
+    }
+    // Legitimate signaling remains accepted.
+    expect(isValidSignalPayload({ type: "offer", sdp: "v=0" })).toBe(true);
+    expect(isValidSignalPayload({ type: "ice", candidate: "candidate:1" })).toBe(true);
+  });
 });

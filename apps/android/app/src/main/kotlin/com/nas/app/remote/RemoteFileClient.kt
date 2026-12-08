@@ -15,6 +15,14 @@ class RemoteFileClient {
         WebRtcTransferManager.listFiles(deviceId, path)
     }
 
+    suspend fun statFile(deviceId: String, path: String): Long? = withContext(Dispatchers.IO) {
+        WebRtcTransferManager.statFile(deviceId, path)
+    }
+
+    suspend fun readChunk(deviceId: String, path: String, offset: Long, len: Int): ByteArray = withContext(Dispatchers.IO) {
+        WebRtcTransferManager.readChunk(deviceId, path, offset, len)
+    }
+
     suspend fun downloadFile(
         deviceId: String,
         remotePath: String,

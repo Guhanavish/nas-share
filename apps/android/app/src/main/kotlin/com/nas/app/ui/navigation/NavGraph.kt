@@ -10,6 +10,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Devices
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Layers
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.SwapVert
@@ -32,6 +33,7 @@ import com.nas.app.ui.adaptive.universalFocusable
 import com.nas.app.ui.components.PairingDialog
 import com.nas.app.ui.screens.DevicesScreen
 import com.nas.app.ui.screens.FilesScreen
+import com.nas.app.ui.screens.PoolManageScreen
 import com.nas.app.ui.screens.PoolScreen
 import com.nas.app.ui.screens.ShareScreen
 import com.nas.app.ui.screens.SyncScreen
@@ -44,6 +46,7 @@ sealed class Screen(val route: String, val title: String, val icon: androidx.com
     object Share : Screen("share", "Share", Icons.Default.Share)
     object Sync : Screen("sync", "Sync", Icons.Default.Sync)
     object Transfers : Screen("transfers", "Transfers", Icons.Default.SwapVert)
+    object PoolManage : Screen("pool/manage", "Pool Nodes", Icons.Default.Settings)
     object Files : Screen("files/{address}/{deviceName}", "Files", Icons.Default.Folder) {
         fun createRoute(address: String, deviceName: String) =
             "files/${java.net.URLEncoder.encode(address, "UTF-8")}/${java.net.URLEncoder.encode(deviceName, "UTF-8")}"
@@ -165,7 +168,12 @@ fun MainAppNavigation() {
             }
             composable(Screen.Sync.route) { SyncScreen() }
             composable(Screen.Transfers.route) { TransfersScreen() }
-            composable(Screen.Pool.route) { PoolScreen() }
+            composable(Screen.Pool.route) {
+                PoolScreen(onManageNodes = { navController.navigate(Screen.PoolManage.route) })
+            }
+            composable(Screen.PoolManage.route) {
+                PoolManageScreen(onBack = { navController.popBackStack() })
+            }
             composable(Screen.Files.route) { entry ->
                 val address = entry.arguments?.getString("address")?.let {
                     java.net.URLDecoder.decode(it, "UTF-8")

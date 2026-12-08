@@ -128,11 +128,71 @@ impl Security {
 
         let upper = name.to_uppercase();
         let stem = upper.split('.').next().unwrap_or("");
-        if reserved.contains(&stem) {
-            return false;
+        !reserved.contains(&stem)
+    }
+
+    /// Resolves a virtual path across configured, enabled shared folders.
+    /// Strictly verifies canonical path components and ACL mode.
+    pub fn resolve_safe_path(
+        db: &crate::db::Database,
+        requested: &str,
+        require_write: bool,
+    ) -> Result<PathBuf, String> {
+        let folders = db
+            .get_shared_folders()
+            .map_err(|e| format!("Database error: {e}"))?;
+        let enabled_folders: Vec<_> = folders.into_iter().filter(|f| f.enabled).collect();
+        if enabled_folders.is_empty() {
+            return Err("No active shared folders configured".to_string());
         }
 
-        true
+        let cleaned = requested.trim_matches(|c| c == '/' || c == '\\');
+        if cleaned.is_empty() {
+            return Err("Empty path rejected".to_string());
+        }
+
+        let (top_segment, sub_path) = match cleaned.find(['/', '\\']) {
+            Some(idx) => (&cleaned[..idx], &cleaned[idx + 1..]),
+            None => (cleaned, ""),
+        };
+
+        // 1. Try matching top_segment with folder.label
+        for folder in &enabled_folders {
+            if folder.label.eq_ignore_ascii_case(top_segment) {
+                if require_write && folder.acl != "READWRITE" {
+                    return Err(format!("Shared folder '{}' is read-only", folder.label));
+                }
+                let base = Path::new(&folder.path);
+                let target = if sub_path.is_empty() {
+                    base.canonicalize()
+                        .map_err(|e| format!("Invalid base directory: {e}"))?
+                } else {
+                    Self::sanitize_path(base, sub_path)?
+                };
+                return Ok(target);
+            }
+        }
+
+        // 2. Direct relative match against each folder
+        for folder in &enabled_folders {
+            if require_write && folder.acl != "READWRITE" {
+                continue;
+            }
+            let base = Path::new(&folder.path);
+            if let Ok(safe) = Self::sanitize_path(base, cleaned) {
+                return Ok(safe);
+            }
+        }
+
+        // 3. Fallback for write: single file without folder prefix writes to first READWRITE folder
+        if require_write && !cleaned.contains(['/', '\\']) {
+            if let Some(folder) = enabled_folders.iter().find(|f| f.acl == "READWRITE") {
+                let base = Path::new(&folder.path);
+                return Self::sanitize_path(base, cleaned);
+            }
+        }
+
+        Err("Access denied: path is outside configured shared folders".to_string())
     }
 }
 

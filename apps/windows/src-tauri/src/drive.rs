@@ -75,7 +75,9 @@ pub fn local_ip() -> Option<String> {
     let socket = std::net::UdpSocket::bind("0.0.0.0:0").ok()?;
     socket.connect("8.8.8.8:80").ok()?;
     match socket.local_addr().ok()?.ip() {
-        std::net::IpAddr::V4(ip) if !ip.is_loopback() && !ip.is_link_local() => Some(ip.to_string()),
+        std::net::IpAddr::V4(ip) if !ip.is_loopback() && !ip.is_link_local() => {
+            Some(ip.to_string())
+        }
         _ => None,
     }
 }
@@ -177,8 +179,7 @@ fn set_label(mapping: &DriveMapping) {
         .url
         .replace("http://", "")
         .replace("https://", "")
-        .replace('\\', "#")
-        .replace('/', "#")
+        .replace(['\\', '/'], "#")
         .trim_end_matches('#')
         .to_string();
     let mount_key = format!(
@@ -242,7 +243,9 @@ pub fn map_drive(mapping: &DriveMapping) -> Result<String, String> {
     }
 
     set_label(mapping);
-    let _ = Command::new("explorer.exe").arg(format!("{}:\\", mapping.drive_letter)).spawn();
+    let _ = Command::new("explorer.exe")
+        .arg(format!("{}:\\", mapping.drive_letter))
+        .spawn();
     Ok(letter)
 }
 
@@ -277,9 +280,15 @@ pub async fn fetch_credentials(
         .map_err(|e| e.to_string())?;
 
     if !response.status().is_success() {
-        return Err(format!("Device refused drive access (HTTP {})", response.status()));
+        return Err(format!(
+            "Device refused drive access (HTTP {})",
+            response.status()
+        ));
     }
-    response.json::<DriveCredentials>().await.map_err(|e| e.to_string())
+    response
+        .json::<DriveCredentials>()
+        .await
+        .map_err(|e| e.to_string())
 }
 
 pub async fn map_device(
@@ -288,10 +297,7 @@ pub async fn map_device(
     device_name: &str,
     identity: &DeviceIdentity,
 ) -> Result<DriveMapping, String> {
-    crate::log_line(&format!(
-        "Mapping drive for {} at {}",
-        device_name, address
-    ));
+    crate::log_line(&format!("Mapping drive for {} at {}", device_name, address));
     let credentials = fetch_credentials(address, identity).await?;
 
     map_device_with_password(
@@ -317,7 +323,8 @@ pub async fn map_device_with_password(
     display_name: &str,
 ) -> Result<DriveMapping, String> {
     let url = dav_url(address);
-    let letter = next_free_letter().ok_or_else(|| "No free drive letter from D to Z".to_string())?;
+    let letter =
+        next_free_letter().ok_or_else(|| "No free drive letter from D to Z".to_string())?;
     let mapping = DriveMapping {
         device_id: device_id.to_string(),
         device_name: device_name.to_string(),

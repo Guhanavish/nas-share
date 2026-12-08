@@ -144,6 +144,54 @@ object WebRtcTransferManager {
         }
     }
 
+    /** Pool stat over the authenticated DataChannel. Bytes never touch Cloudflare. */
+    suspend fun statFile(deviceId: String, path: String): Long? = withContext(Dispatchers.IO) {
+        val session = getOrConnectPeer(deviceId)
+        val dc = ensureDataChannelReady(session)
+        val reqId = UUID.randomUUID().toString()
+        val deferred = CompletableDeferred<String>()
+        session.pending[reqId] = deferred
+        sendOverDataChannel(
+            dc,
+            buildJsonObject {
+                put("type", "fileproto_req")
+                put("id", reqId)
+                put("op", "stat")
+                put("path", path)
+            }.toString()
+        )
+        val root = json.parseToJsonElement(withTimeout(15_000L) { deferred.await() }).jsonObject
+        val result = root["result"]?.jsonObject ?: root
+        if (result["ok"]?.jsonPrimitive?.content?.toBoolean() != true) return@withContext null
+        result["size"]?.jsonPrimitive?.longOrNull
+    }
+
+    /** Bounded Pool read over the authenticated DataChannel. */
+    suspend fun readChunk(deviceId: String, path: String, offset: Long, len: Int): ByteArray = withContext(Dispatchers.IO) {
+        val session = getOrConnectPeer(deviceId)
+        val dc = ensureDataChannelReady(session)
+        val reqId = UUID.randomUUID().toString()
+        val deferred = CompletableDeferred<String>()
+        session.pending[reqId] = deferred
+        sendOverDataChannel(
+            dc,
+            buildJsonObject {
+                put("type", "fileproto_req")
+                put("id", reqId)
+                put("op", "read")
+                put("path", path)
+                put("offset", offset)
+                put("len", minOf(len, MAX_CHUNK_SIZE))
+            }.toString()
+        )
+        val root = json.parseToJsonElement(withTimeout(15_000L) { deferred.await() }).jsonObject
+        val result = root["result"]?.jsonObject ?: root
+        if (result["ok"]?.jsonPrimitive?.content?.toBoolean() != true) {
+            throw IllegalStateException(result["error"]?.jsonPrimitive?.content ?: "Remote read failed")
+        }
+        Base64.getDecoder().decode(result["data_b64"]?.jsonPrimitive?.content.orEmpty())
+    }
+
     suspend fun downloadFile(
         deviceId: String,
         remotePath: String,

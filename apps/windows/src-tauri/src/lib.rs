@@ -3,6 +3,7 @@ pub mod discovery;
 pub mod drive;
 pub mod identity;
 pub mod pairing;
+pub mod pool_client;
 pub mod protocol;
 pub mod relay;
 pub mod security;
@@ -431,6 +432,41 @@ async fn map_device_drive_manual(
     .await
 }
 
+// Phone-hosted Pool: browse the host's virtual namespace through one
+// authenticated connection. File bytes travel host <-> node directly.
+#[tauri::command]
+async fn get_pool_nodes(
+    state: State<'_, AppState>,
+    host_address: String,
+) -> Result<Vec<crate::pool_client::PoolNode>, String> {
+    crate::pool_client::get_nodes(&host_address, &state.identity).await
+}
+
+#[tauri::command]
+async fn list_pool_files(
+    state: State<'_, AppState>,
+    host_address: String,
+    path: String,
+) -> Result<Vec<crate::pool_client::PoolEntry>, String> {
+    crate::pool_client::list(&host_address, &path, &state.identity).await
+}
+
+#[tauri::command]
+async fn download_pool_file(
+    state: State<'_, AppState>,
+    host_address: String,
+    path: String,
+    destination: String,
+) -> Result<(), String> {
+    crate::pool_client::download(
+        &host_address,
+        &path,
+        &std::path::PathBuf::from(destination),
+        &state.identity,
+    )
+    .await
+}
+
 #[tauri::command]
 async fn remove_device_drive(state: State<'_, AppState>, device_id: String) -> Result<(), String> {
     let _ = &state;
@@ -655,6 +691,9 @@ pub fn run() {
             revoke_device,
             get_settings,
             update_settings,
+            get_pool_nodes,
+            list_pool_files,
+            download_pool_file,
             get_remote_online,
             list_files_remote,
             download_file_remote,

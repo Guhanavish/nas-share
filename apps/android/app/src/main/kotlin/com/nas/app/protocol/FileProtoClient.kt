@@ -142,6 +142,42 @@ class FileProtoClient {
         }
     }
 
+    /** Bounded read used by the Pool host proxy. Never buffers more than len bytes. */
+    suspend fun readChunk(
+        peerAddress: String,
+        path: String,
+        offset: Long,
+        len: Int,
+    ): ByteArray = withContext(Dispatchers.IO) {
+        val bounded = len.coerceIn(1, 64 * 1024)
+        val encoded = java.net.URLEncoder.encode(path, "UTF-8")
+        val url = "http://$peerAddress/api/read?path=$encoded&offset=$offset&len=$bounded"
+        var token = getSessionToken(peerAddress)
+        var request = Request.Builder()
+            .url(url)
+            .addHeader("Authorization", "Bearer $token")
+            .addHeader("Range", "bytes=$offset-${offset + bounded - 1}")
+            .build()
+        var response = client.newCall(request).execute()
+        if (response.code == 401) {
+            response.close()
+            invalidateSession(peerAddress)
+            token = getSessionToken(peerAddress)
+            request = Request.Builder()
+                .url(url)
+                .addHeader("Authorization", "Bearer $token")
+                .addHeader("Range", "bytes=$offset-${offset + bounded - 1}")
+                .build()
+            response = client.newCall(request).execute()
+        }
+        response.use { resp ->
+            if (!resp.isSuccessful) throw Exception("Pool read failed: HTTP ${resp.code}")
+            val bytes = resp.body?.byteStream()?.readBytes() ?: throw Exception("Empty Pool read")
+            if (bytes.size > bounded) throw Exception("Pool read exceeded bound")
+            bytes
+        }
+    }
+
     suspend fun downloadFile(
         peerAddress: String,
         remotePath: String,

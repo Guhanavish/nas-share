@@ -5,6 +5,9 @@ import com.nas.app.data.SharedFolderEntity
 import com.nas.app.data.TrustedDeviceEntity
 import com.nas.app.pairing.DeviceIdentity
 import com.nas.app.pairing.PairingManager
+import com.nas.app.pool.PoolHost
+import com.nas.app.pool.PoolMembership
+import com.nas.app.pool.PoolResult
 import com.nas.app.security.PathSecurity
 import com.nas.app.thumbnail.ThumbnailManager
 import com.nas.app.transfer.TransferException
@@ -47,6 +50,50 @@ data class DriveCredentialsResponse(
     val password: String,
     val url: String,
     val device_name: String
+)
+
+@Serializable
+data class PoolNodeDto(
+    val device_id: String,
+    val display_name: String,
+    val status: String,
+)
+
+@Serializable
+data class PoolNodesResponse(
+    val ok: Boolean = true,
+    val nodes: List<PoolNodeDto>,
+)
+
+@Serializable
+data class PoolEntryDto(
+    val name: String,
+    val entry_type: String,
+    val size: Long,
+    val mtime: Long,
+    val source_device_id: String,
+    val source_path: String,
+    val transport: String,
+)
+
+@Serializable
+data class PoolListResponse(
+    val ok: Boolean = true,
+    val entries: List<PoolEntryDto> = emptyList(),
+    val error_code: String? = null,
+    val error_message: String? = null,
+)
+
+@Serializable
+data class PoolStatResponse(
+    val ok: Boolean = true,
+    val entry_type: String = "file",
+    val size: Long = 0L,
+    val mtime: Long = 0L,
+    val source_device_id: String = "",
+    val source_path: String = "",
+    val error_code: String? = null,
+    val error_message: String? = null,
 )
 
 @Serializable
@@ -416,6 +463,84 @@ class EmbeddedServer(private val port: Int = 8743) {
                         device_name = DeviceIdentity.getOrCreate(context).deviceName
                     )
                 )
+            }
+
+            // Pool host: authenticated virtual namespace over all trusted nodes.
+            get("/api/pool/nodes") {
+                if (call.authenticateDevice() == null) return@get
+                val context = NasApplication.instance
+                val nodes = PoolMembership.list(PoolHost.membershipStore(context)).map { node ->
+                    PoolNodeDto(node.deviceId, node.displayName, node.status)
+                }
+                call.respond(PoolNodesResponse(nodes = nodes))
+            }
+
+            get("/api/pool/list") {
+                if (call.authenticateDevice() == null) return@get
+                val path = call.request.queryParameters["path"] ?: ""
+                when (val result = PoolHost.router(NasApplication.instance).list(path)) {
+                    is PoolResult.Success -> call.respond(
+                        PoolListResponse(
+                            entries = result.value.map { entry ->
+                                PoolEntryDto(
+                                    name = entry.name,
+                                    entry_type = entry.entryType,
+                                    size = entry.size,
+                                    mtime = entry.mtime,
+                                    source_device_id = entry.sourceDeviceId,
+                                    source_path = entry.sourcePath,
+                                    transport = entry.transport,
+                                )
+                            }
+                        )
+                    )
+                    is PoolResult.Failure -> call.respond(
+                        HttpStatusCode.BadRequest,
+                        PoolListResponse(ok = false, error_code = result.code, error_message = result.message)
+                    )
+                }
+            }
+
+            get("/api/pool/stat") {
+                if (call.authenticateDevice() == null) return@get
+                val path = call.request.queryParameters["path"] ?: ""
+                when (val result = PoolHost.router(NasApplication.instance).stat(path)) {
+                    is PoolResult.Success -> call.respond(
+                        PoolStatResponse(
+                            entry_type = result.value.entryType,
+                            size = result.value.size,
+                            mtime = result.value.mtime,
+                            source_device_id = result.value.sourceDeviceId,
+                            source_path = result.value.sourcePath,
+                        )
+                    )
+                    is PoolResult.Failure -> call.respond(
+                        HttpStatusCode.BadRequest,
+                        PoolStatResponse(ok = false, error_code = result.code, error_message = result.message)
+                    )
+                }
+            }
+
+            get("/api/pool/read") {
+                if (call.authenticateDevice() == null) return@get
+                val path = call.request.queryParameters["path"] ?: ""
+                val offset = call.request.queryParameters["offset"]?.toLongOrNull() ?: 0L
+                val len = (call.request.queryParameters["len"]?.toIntOrNull() ?: 64 * 1024)
+                    .coerceIn(1, 64 * 1024)
+                when (val result = PoolHost.router(NasApplication.instance).read(path, offset, len)) {
+                    is PoolResult.Success -> {
+                        call.response.header(HttpHeaders.AcceptRanges, "bytes")
+                        call.response.header(
+                            HttpHeaders.ContentRange,
+                            "bytes $offset-${offset + result.value.size - 1}/*"
+                        )
+                        call.respondBytes(result.value, ContentType.Application.OctetStream)
+                    }
+                    is PoolResult.Failure -> call.respond(
+                        HttpStatusCode.BadRequest,
+                        ErrorJson(code = result.code, message = result.message)
+                    )
+                }
             }
 
             // WebDAV: makes this device openable as a network drive in File Explorer.

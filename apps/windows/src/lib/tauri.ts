@@ -41,6 +41,38 @@ export async function toggleSharedFolder(id: string, enabled: boolean): Promise<
   return await invoke("toggle_shared_folder", { id, enabled });
 }
 
+export interface PoolNode {
+  device_id: string;
+  display_name: string;
+  status: string;
+}
+
+export interface PoolEntry {
+  name: string;
+  entry_type: string;
+  size: number;
+  mtime: number;
+  source_device_id: string;
+  source_path: string;
+  transport: string;
+}
+
+export async function getPoolNodes(hostAddress: string): Promise<PoolNode[]> {
+  return await invoke("get_pool_nodes", { hostAddress });
+}
+
+export async function listPoolFiles(hostAddress: string, path: string): Promise<PoolEntry[]> {
+  return await invoke("list_pool_files", { hostAddress, path });
+}
+
+export async function downloadPoolFile(
+  hostAddress: string,
+  path: string,
+  destination: string
+): Promise<void> {
+  return await invoke("download_pool_file", { hostAddress, path, destination });
+}
+
 export interface DriveMapping {
   device_id: string;
   device_name: string;
