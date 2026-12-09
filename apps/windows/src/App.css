@@ -52,3 +52,18 @@ body {
   outline-offset: 2px;
   transition: outline-offset 0.18s cubic-bezier(0.16, 1, 0.3, 1);
 }
+
+/* ReactBits-adapted motion primitives */
+.nasend-glare::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(115deg, transparent 30%, rgba(242,243,240,0.16) 50%, transparent 70%);
+  transform: translateX(-120%);
+  transition: transform 650ms cubic-bezier(0.16, 1, 0.3, 1);
+  pointer-events: none;
+}
+.nasend-glare:hover::after { transform: translateX(120%); }
+@media (prefers-reduced-motion: reduce) {
+  .nasend-glare::after { transition: none; }
+}

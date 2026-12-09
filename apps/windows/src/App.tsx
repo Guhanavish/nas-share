@@ -8,6 +8,7 @@ import { SyncPage } from "./pages/SyncPage";
 import { TransfersPage } from "./pages/TransfersPage";
 import { PairingDialog } from "./pages/PairingDialog";
 import { getDeviceInfo } from "./lib/tauri";
+import { LineSidebar, type LineSidebarItem } from "./components/ui/feedback";
 
 type Tab = "devices" | "pool" | "files" | "share" | "sync" | "transfers";
 
@@ -47,82 +48,19 @@ export default function App() {
             </div>
           </div>
 
-          {/* Navigation Links */}
-          <nav className="space-y-1.5">
-            <button
-              onClick={() => setActiveTab("devices")}
-              className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl font-medium text-sm transition ${
-                activeTab === "devices"
-                  ? "bg-[#252825] text-[#A3B899] border border-[#343934] shadow-sm"
-                  : "text-[#929690] hover:text-[#F2F3F0] hover:bg-[#252825]/50 border border-transparent"
-              }`}
-            >
-              <Laptop className="w-4 h-4" />
-              <span>Devices</span>
-            </button>
-
-            <button
-              onClick={() => setActiveTab("pool")}
-              className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl font-medium text-sm transition ${
-                activeTab === "pool"
-                  ? "bg-[#252825] text-[#A3B899] border border-[#343934] shadow-sm"
-                  : "text-[#929690] hover:text-[#F2F3F0] hover:bg-[#252825]/50 border border-transparent"
-              }`}
-            >
-              <Layers className="w-4 h-4" />
-              <span>Pool</span>
-            </button>
-
-            {selectedDevice && (
-              <button
-                onClick={() => setActiveTab("files")}
-                className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl font-medium text-sm transition ${
-                  activeTab === "files"
-                    ? "bg-[#252825] text-[#A3B899] border border-[#343934] shadow-sm"
-                    : "text-[#929690] hover:text-[#F2F3F0] hover:bg-[#252825]/50 border border-transparent"
-                }`}
-              >
-                <Folder className="w-4 h-4" />
-                <span className="truncate">Files ({selectedDevice.name})</span>
-              </button>
-            )}
-
-            <button
-              onClick={() => setActiveTab("share")}
-              className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl font-medium text-sm transition ${
-                activeTab === "share"
-                  ? "bg-[#252825] text-[#A3B899] border border-[#343934] shadow-sm"
-                  : "text-[#929690] hover:text-[#F2F3F0] hover:bg-[#252825]/50 border border-transparent"
-              }`}
-            >
-              <Share2 className="w-4 h-4" />
-              <span>Shared Folders</span>
-            </button>
-
-            <button
-              onClick={() => setActiveTab("sync")}
-              className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl font-medium text-sm transition ${
-                activeTab === "sync"
-                  ? "bg-[#252825] text-[#A3B899] border border-[#343934] shadow-sm"
-                  : "text-[#929690] hover:text-[#F2F3F0] hover:bg-[#252825]/50 border border-transparent"
-              }`}
-            >
-              <RefreshCw className="w-4 h-4" />
-              <span>Sync & Backup</span>
-            </button>
-
-            <button
-              onClick={() => setActiveTab("transfers")}
-              className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl font-medium text-sm transition ${
-                activeTab === "transfers"
-                  ? "bg-[#252825] text-[#A3B899] border border-[#343934] shadow-sm"
-                  : "text-[#929690] hover:text-[#F2F3F0] hover:bg-[#252825]/50 border border-transparent"
-              }`}
-            >
-              <ArrowDownUp className="w-4 h-4" />
-              <span>Transfers</span>
-            </button>
-          </nav>
+          {/* Navigation Links: cursor-proximity sidebar */}
+          <LineSidebar
+            items={[
+              { key: "devices", label: "Devices", icon: <Laptop className="w-4 h-4" />, active: activeTab === "devices", onClick: () => setActiveTab("devices") },
+              { key: "pool", label: "Pool", icon: <Layers className="w-4 h-4" />, active: activeTab === "pool", onClick: () => setActiveTab("pool") },
+              ...(selectedDevice
+                ? [{ key: "files", label: `Files (${selectedDevice.name})`, icon: <Folder className="w-4 h-4" />, active: activeTab === "files", onClick: () => setActiveTab("files") } as LineSidebarItem]
+                : []),
+              { key: "share", label: "Shared Folders", icon: <Share2 className="w-4 h-4" />, active: activeTab === "share", onClick: () => setActiveTab("share") },
+              { key: "sync", label: "Sync & Backup", icon: <RefreshCw className="w-4 h-4" />, active: activeTab === "sync", onClick: () => setActiveTab("sync") },
+              { key: "transfers", label: "Transfers", icon: <ArrowDownUp className="w-4 h-4" />, active: activeTab === "transfers", onClick: () => setActiveTab("transfers") },
+            ]}
+          />
         </div>
 
         {/* Local device status footer */}

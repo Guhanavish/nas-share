@@ -26,6 +26,8 @@ import {
   PoolNode,
   PoolEntry,
 } from "../lib/tauri";
+import { SpotlightCard } from "../components/ui/surfaces";
+import { LatticeLoader, StatusMark } from "../components/ui/feedback";
 
 function iconFor(name: string, isDir: boolean) {
   if (isDir) return <Folder className="w-5 h-5 text-[#A3B899]" />;
@@ -185,12 +187,16 @@ export const PoolPage: React.FC = () => {
             nodes.map((node) => (
               <span
                 key={node.device_id}
-                className={`px-3 py-1 text-xs rounded-full border ${
+                className={`inline-flex items-center gap-1.5 px-3 py-1 text-xs rounded-full border ${
                   node.status.startsWith("online")
                     ? "bg-[#A3B899]/15 text-[#A3B899] border-[#A3B899]/30"
                     : "bg-[#EF4444]/10 text-[#EF4444] border-[#EF4444]/30"
                 }`}
               >
+                <StatusMark
+                  size={12}
+                  status={node.status.startsWith("online") ? "done" : node.status === "revoked" ? "error" : "idle"}
+                />
                 {node.display_name}: {node.status.replace("online-", "")}
               </span>
             ))
@@ -230,8 +236,8 @@ export const PoolPage: React.FC = () => {
       )}
 
       {loading ? (
-        <div className="flex items-center justify-center py-16 text-[#929690]">
-          <Loader2 className="w-5 h-5 animate-spin mr-2" /> Loading Pool...
+        <div className="flex items-center justify-center py-16">
+          <LatticeLoader label="Loading Pool" />
         </div>
       ) : entries.length === 0 ? (
         <div className="text-center py-16 text-[#929690] border border-dashed border-[#343934] rounded-2xl">
@@ -241,8 +247,13 @@ export const PoolPage: React.FC = () => {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           {entries.map((entry) => (
-            <button
+            <SpotlightCard
               key={`${entry.source_device_id}/${entry.source_path}`}
+              className={`rounded-xl border border-[#343934] bg-[#1B1D1B] transition ${
+                entry.transport === "offline" ? "opacity-40" : "hover:bg-[#252825]"
+              }`}
+            >
+            <button
               onClick={() => {
                 if (entry.entry_type === "dir") {
                   setQuery("");
@@ -253,7 +264,7 @@ export const PoolPage: React.FC = () => {
                 }
               }}
               disabled={entry.transport === "offline"}
-              className="flex items-center gap-3 bg-[#1B1D1B] hover:bg-[#252825] border border-[#343934] rounded-xl p-4 text-left transition disabled:opacity-40"
+              className="w-full flex items-center gap-3 p-4 text-left disabled:cursor-not-allowed"
             >
               {iconFor(entry.name, entry.entry_type === "dir")}
               <div className="flex-1 min-w-0">
@@ -269,6 +280,7 @@ export const PoolPage: React.FC = () => {
               ) : null}
               {transferring === entry.name && <Loader2 className="w-4 h-4 animate-spin" />}
             </button>
+            </SpotlightCard>
           ))}
         </div>
       )}

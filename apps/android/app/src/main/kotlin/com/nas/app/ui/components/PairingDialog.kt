@@ -219,14 +219,15 @@ fun PairingDialog(
 
                         Spacer(modifier = Modifier.height(14.dp))
 
-                        Text(
+                        DecryptedText(
                             text = codeToShow,
-                            style = MaterialTheme.typography.headlineMedium,
-                            fontWeight = FontWeight.ExtraBold,
-                            fontFamily = FontFamily.Monospace,
-                            letterSpacing = 4.sp,
-                            fontSize = if (isTv) 36.sp else 26.sp,
-                            textAlign = TextAlign.Center
+                            style = MaterialTheme.typography.headlineMedium.copy(
+                                fontWeight = FontWeight.ExtraBold,
+                                fontFamily = FontFamily.Monospace,
+                                letterSpacing = 4.sp,
+                                fontSize = if (isTv) 36.sp else 26.sp,
+                                textAlign = TextAlign.Center
+                            )
                         )
 
                         Spacer(modifier = Modifier.height(6.dp))

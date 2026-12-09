@@ -26,6 +26,8 @@ import com.nas.app.pool.PoolFileEntry
 import com.nas.app.pool.PoolHost
 import com.nas.app.pool.PoolNamespace
 import com.nas.app.pool.PoolResult
+import com.nas.app.ui.components.MarkStatus
+import com.nas.app.ui.components.StatusMark
 import com.nas.app.ui.adaptive.rememberUniversalPosture
 import com.nas.app.ui.adaptive.titleSp
 import com.nas.app.ui.adaptive.universalFocusable
@@ -230,10 +232,21 @@ fun PoolScreen(onManageNodes: () -> Unit) {
                                     Spacer(Modifier.width(12.dp))
                                     Column(Modifier.weight(1f)) {
                                         Text(entry.name, fontWeight = FontWeight.SemiBold)
-                                        Text(
-                                            listOf(entry.sourceDeviceId, entry.transport).joinToString(" • "),
-                                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
-                                        )
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            StatusMark(
+                                                status = when (entry.transport) {
+                                                    "offline" -> MarkStatus.Error
+                                                    "relay" -> MarkStatus.Running
+                                                    else -> MarkStatus.Done
+                                                },
+                                                size = 12,
+                                            )
+                                            Spacer(Modifier.width(5.dp))
+                                            Text(
+                                                listOf(entry.sourceDeviceId, entry.transport).joinToString(" • "),
+                                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                                            )
+                                        }
                                     }
                                     if (entry.transport == "offline") {
                                         Text("Offline", color = MaterialTheme.colorScheme.error)

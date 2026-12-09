@@ -8,6 +8,7 @@ import { TransferProgress } from "./TransferProgress";
 import { TransferComplete } from "./TransferComplete";
 import { TOKENS } from "../../tokens";
 import { generateCode, formatCode, isValidCode, normalizeCode } from "../../lib/pairing";
+import { DecryptedText } from "../reactbits/text";
 
 interface TransferAppProps {
   initialMode?: "send" | "receive";
@@ -458,7 +459,7 @@ export function TransferApp({ initialMode = "send", className = "" }: TransferAp
 
                 <div className="flex items-center gap-2">
                   <div className="px-3.5 py-1.5 rounded-lg bg-[#0C0D0C] border border-[#343934] font-mono text-sm font-semibold tracking-wider text-[#A3B899]">
-                    {code}
+                    <DecryptedText key={code} text={code} duration={700} />
                   </div>
                   <button
                     type="button"

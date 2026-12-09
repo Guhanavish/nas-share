@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { X, Copy, Check, Loader2, RefreshCw } from "lucide-react";
 import { generatePairingCode, joinPairing, startInitiatorPairing } from "../lib/tauri";
+import { CodeSlots } from "../components/ui/feedback";
 
 interface PairingDialogProps {
   initialCode?: string | null;
@@ -173,14 +174,12 @@ export const PairingDialog: React.FC<PairingDialogProps> = ({
             <label className="text-xs font-semibold text-[#929690] mb-2 uppercase tracking-wider font-mono">
               Enter 8-Character Pairing Code
             </label>
-            <input
-              type="text"
-              value={inputCode}
-              onChange={handleInputChange}
-              placeholder="K7M2-Q9XD"
-              maxLength={9}
-              className="bg-[#0C0D0C] border border-[#343934] rounded-xl px-4 py-3 font-mono text-2xl text-center font-bold tracking-widest text-[#A3B899] placeholder-[#929690]/40 focus:outline-none focus:border-[#A3B899] mb-4 transition"
-            />
+            <div className="mb-4 flex justify-center">
+              <CodeSlots
+                value={inputCode}
+                onChange={(raw) => handleInputChange({ target: { value: raw } } as React.ChangeEvent<HTMLInputElement>)}
+              />
+            </div>
             <button
               onClick={handleJoin}
               disabled={loading || inputCode.replace("-", "").length !== 8}

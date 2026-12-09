@@ -9,6 +9,8 @@ import { TOKENS } from "../../tokens";
 import { getLenis } from "../../lib/lenis";
 import { usePrefersReducedMotion } from "../../lib/usePrefersReducedMotion";
 import { hasIntroPlayed } from "../../lib/intro";
+import { BlurText, ShinyText } from "../reactbits/text";
+import { GlareHover } from "../reactbits/surfaces";
 
 interface HeroSectionProps {
   onSelectSend?: () => void;
@@ -162,7 +164,7 @@ export function HeroSection({ onSelectSend, onSelectReceive }: HeroSectionProps)
             {/* Pill Eyebrow (kept only on hero per section 4.3) */}
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-[#343934] bg-[#1B1D1B] text-[11px] font-mono text-[#929690] uppercase tracking-wider">
               <span className="w-1.5 h-1.5 rounded-full bg-[#A3B899]" />
-              <span>Direct Device-to-Device Transfer</span>
+              <ShinyText text="Direct Device-to-Device Transfer" />
             </div>
 
             {/* Item 2: Oversized Headline with word-mask reveal and 2px sage underline */}
@@ -242,31 +244,38 @@ export function HeroSection({ onSelectSend, onSelectReceive }: HeroSectionProps)
 
             {/* Supporting Copy (honest plain words per section 4.4) */}
             <p className="text-base sm:text-lg text-[#929690] leading-relaxed max-w-xl font-sans">
-              Move files directly between your devices without intermediate storage.
-              Streams peer-to-peer over local LAN or encrypted WebRTC without central cloud storage.
+              <BlurText
+                text="Move files directly between your devices without intermediate storage. Streams peer-to-peer over local LAN or encrypted WebRTC without central cloud storage."
+                delay={0.35}
+                stagger={0.02}
+              />
             </p>
 
             {/* Primary Action Buttons */}
             <div className="pt-2 flex flex-wrap items-center gap-3">
-              <button
-                ref={sendBtnRef}
-                type="button"
-                onClick={handleSendClick}
-                className="px-5 py-3 rounded-xl bg-[#A3B899] text-[#0C0D0C] font-mono font-medium text-xs hover:bg-[#B5C8AC] active:translate-y-[1px] transition cursor-pointer flex items-center gap-2"
-              >
-                <Send className="w-3.5 h-3.5" />
-                <span>Send Files</span>
-              </button>
+              <GlareHover className="rounded-xl">
+                <button
+                  ref={sendBtnRef}
+                  type="button"
+                  onClick={handleSendClick}
+                  className="px-5 py-3 rounded-xl bg-[#A3B899] text-[#0C0D0C] font-mono font-medium text-xs hover:bg-[#B5C8AC] active:translate-y-[1px] transition cursor-pointer flex items-center gap-2"
+                >
+                  <Send className="w-3.5 h-3.5" />
+                  <span>Send Files</span>
+                </button>
+              </GlareHover>
 
-              <button
-                ref={receiveBtnRef}
-                type="button"
-                onClick={handleReceiveClick}
-                className="px-5 py-3 rounded-xl bg-[#1B1D1B] text-[#F2F3F0] border border-[#343934] font-mono font-medium text-xs hover:bg-[#252825] hover:border-[#414741] active:translate-y-[1px] transition cursor-pointer flex items-center gap-2"
-              >
-                <Download className="w-3.5 h-3.5 text-[#A3B899]" />
-                <span>Receive Files</span>
-              </button>
+              <GlareHover className="rounded-xl">
+                <button
+                  ref={receiveBtnRef}
+                  type="button"
+                  onClick={handleReceiveClick}
+                  className="px-5 py-3 rounded-xl bg-[#1B1D1B] text-[#F2F3F0] border border-[#343934] font-mono font-medium text-xs hover:bg-[#252825] hover:border-[#414741] active:translate-y-[1px] transition cursor-pointer flex items-center gap-2"
+                >
+                  <Download className="w-3.5 h-3.5 text-[#A3B899]" />
+                  <span>Receive Files</span>
+                </button>
+              </GlareHover>
 
               {/* Item 3: Flipping Pairing Code Chip with 5m expiry ring */}
               <FlippingPairingCode />

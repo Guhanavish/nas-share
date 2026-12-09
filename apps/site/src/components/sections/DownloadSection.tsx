@@ -12,6 +12,7 @@ import {
   type ReleaseAsset,
 } from "../../lib/site";
 import { SectionHeader } from "../motion/SectionHeader";
+import { SpotlightCard } from "../reactbits/surfaces";
 import { Rule } from "../motion/Rule";
 import { useToast } from "../toast/useToast";
 import { usePrefersReducedMotion } from "../../lib/usePrefersReducedMotion";
@@ -252,12 +253,13 @@ export function DownloadSection({ release, releaseStatus = "ok" }: DownloadSecti
               const isExpanded = expandedChecksums[bin.id];
 
               return (
-                <div
+                <SpotlightCard
                   key={bin.id}
-                  className={`p-6 rounded-xl border bg-[#1B1D1B] flex flex-col justify-between space-y-6 transition-colors ${
+                  className={`rounded-xl border bg-[#1B1D1B] transition-colors ${
                     isMatch ? "border-[#A3B899]" : "border-[#343934] hover:border-[#414741]"
                   }`}
                 >
+                <div className="p-6 flex flex-col justify-between space-y-6 h-full">
                   <div className="space-y-4">
                     <div className="flex items-center justify-between">
                       <span className="font-mono text-xs font-semibold text-[#A3B899] bg-[#252825] px-2 py-0.5 rounded border border-[#343934]">
@@ -381,6 +383,7 @@ export function DownloadSection({ release, releaseStatus = "ok" }: DownloadSecti
                     </div>
                   </div>
                 </div>
+                </SpotlightCard>
               );
             })}
           </div>

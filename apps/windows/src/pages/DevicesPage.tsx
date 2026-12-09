@@ -24,6 +24,7 @@ import {
   MonitorUp,
 } from "lucide-react";
 import { DiscoveredDevice, TrustedDevice, DeviceInfo } from "../lib/types";
+import { GlareHover } from "../components/ui/surfaces";
 import {
   getDiscoveredDevices,
   getTrustedDevices,
@@ -532,21 +533,23 @@ export const DevicesPage: React.FC<DevicesPageProps> = ({
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleOpenAsDrive({
-                        device_id: d.device_id,
-                        device_name: d.device_name,
-                        address: d.address,
-                      });
-                    }}
-                    disabled={driveBusy === d.device_id}
-                    className="flex items-center gap-1.5 px-3 py-2 bg-[#A3B899] hover:bg-[#B5C8AC] text-[#0C0D0C] font-semibold text-xs rounded-lg transition disabled:opacity-50"
-                  >
-                    <HardDrive className="w-3.5 h-3.5" />
-                    {driveBusy === d.device_id ? "Mapping..." : "Open as drive"}
-                  </button>
+                  <GlareHover className="rounded-lg">
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleOpenAsDrive({
+                          device_id: d.device_id,
+                          device_name: d.device_name,
+                          address: d.address,
+                        });
+                      }}
+                      disabled={driveBusy === d.device_id}
+                      className="flex items-center gap-1.5 px-3 py-2 bg-[#A3B899] hover:bg-[#B5C8AC] text-[#0C0D0C] font-semibold text-xs rounded-lg transition disabled:opacity-50"
+                    >
+                      <HardDrive className="w-3.5 h-3.5" />
+                      {driveBusy === d.device_id ? "Mapping..." : "Open as drive"}
+                    </button>
+                  </GlareHover>
                   <span className="px-2.5 py-1 text-xs font-semibold rounded-full bg-[#A3B899]/15 text-[#A3B899] border border-[#A3B899]/30 font-mono">
                     LAN Direct
                   </span>

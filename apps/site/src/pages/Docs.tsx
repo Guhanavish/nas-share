@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { Breadcrumbs } from "../components/Breadcrumbs";
 import { useMeta } from "../lib/meta";
+import { Stepper } from "../components/reactbits/flows";
 import { GITHUB_REPO } from "../lib/site";
 
 const guides = [
@@ -152,18 +153,21 @@ export function Docs() {
         </ul>
       </div>
 
-      {/* Step by step guides */}
-      <div className="space-y-8 border-t border-[#343934] pt-8">
-        {guides.map((g) => (
-          <div key={g.title} className="space-y-3">
-            <h2 className="font-display text-lg font-semibold text-[#F2F3F0]">{g.title}</h2>
-            <ol className="list-decimal pl-5 space-y-1.5 text-xs text-[#929690] leading-relaxed font-sans">
-              {g.steps.map((st, i) => (
-                <li key={i}>{st}</li>
-              ))}
-            </ol>
-          </div>
-        ))}
+      {/* Step by step guides: one flow, gliding indicator, keyboard friendly */}
+      <div className="space-y-4 border-t border-[#343934] pt-8">
+        <h2 className="font-display text-lg font-semibold text-[#F2F3F0]">Setup guides</h2>
+        <Stepper
+          steps={guides.map((guide) => ({
+            title: guide.title,
+            content: (
+              <ol className="list-decimal space-y-1.5 pl-5 text-xs leading-relaxed text-[#929690]">
+                {guide.steps.map((step, index) => (
+                  <li key={index}>{step}</li>
+                ))}
+              </ol>
+            ),
+          }))}
+        />
       </div>
 
       <div className="border-t border-[#343934] pt-6 flex items-center justify-between text-xs font-mono">
