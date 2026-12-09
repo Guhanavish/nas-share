@@ -5,19 +5,19 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
-private val MidnightHanColorScheme = lightColorScheme(
+private val GraphiteSageColorScheme = lightColorScheme(
     primary = Primary,
-    onPrimary = Color.White,
-    primaryContainer = Color(0xFFE6DEFF),
-    onPrimaryContainer = Color(0xFF2A1470),
+    onPrimary = GraphitePrimary,
+    primaryContainer = GraphiteElevated,
+    onPrimaryContainer = SageAccent,
     secondary = Secondary,
-    onSecondary = Color.White,
-    secondaryContainer = Color(0xFFE6DEFF),
-    onSecondaryContainer = Color(0xFF2A1470),
+    onSecondary = GraphitePrimary,
+    secondaryContainer = GraphiteElevated,
+    onSecondaryContainer = SageHover,
     tertiary = SageHover,
-    onTertiary = Color.White,
-    tertiaryContainer = Color(0xFFE6DEFF),
-    onTertiaryContainer = Color(0xFF2A1470),
+    onTertiary = GraphitePrimary,
+    tertiaryContainer = GraphiteElevated,
+    onTertiaryContainer = SageAccent,
     background = DarkBackground,
     onBackground = TextPrimary,
     surface = DarkSurface,
@@ -34,10 +34,10 @@ private val MidnightHanColorScheme = lightColorScheme(
 
 @Composable
 fun NasAppTheme(isTv: Boolean = false, content: @Composable () -> Unit) {
-    // Midnight Han everywhere; per-screen type uses bodySp(isTv)/titleSp(isTv)
+    // Graphite & Sage everywhere; per-screen type uses bodySp(isTv)/titleSp(isTv)
     // for 10-foot legibility + 5% overscan padding handled in posture.
     MaterialTheme(
-        colorScheme = MidnightHanColorScheme,
+        colorScheme = GraphiteSageColorScheme,
         content = content
     )
 }

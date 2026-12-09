@@ -15,7 +15,7 @@ export function Stepper({
       {steps.map((step, index) => {
         const open = index === active;
         return (
-          <div key={step.title} className="rounded-xl border border-[#2E2450] bg-[#171226] overflow-hidden">
+          <div key={step.title} className="rounded-xl border border-[#343934] bg-[#1B1D1B] overflow-hidden">
             <button
               type="button"
               onClick={() => setActive(open ? -1 : index)}
@@ -25,20 +25,20 @@ export function Stepper({
               {open && (
                 <motion.span
                   layoutId="nasend-stepper-glow"
-                  className="absolute inset-0 bg-[#6E3BFF]/8"
+                  className="absolute inset-0 bg-[#A3B899]/8"
                   transition={{ type: "spring", stiffness: 320, damping: 32 }}
                 />
               )}
               <span
                 className={`relative z-10 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border font-mono text-[11px] ${
                   open
-                    ? "border-[#6E3BFF] bg-[#6E3BFF] text-[#F1EDFF]"
-                    : "border-[#453873] text-[#9D94C7]"
+                    ? "border-[#A3B899] bg-[#A3B899] text-[#0C0D0C]"
+                    : "border-[#414741] text-[#929690]"
                 }`}
               >
                 {index + 1}
               </span>
-              <span className="relative z-10 text-sm font-medium text-[#F1EDFF]">{step.title}</span>
+              <span className="relative z-10 text-sm font-medium text-[#F2F3F0]">{step.title}</span>
             </button>
             <AnimatePresence initial={false}>
               {open && (
@@ -49,7 +49,7 @@ export function Stepper({
                   transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
                   className="overflow-hidden"
                 >
-                  <div className="px-4 pb-4 pl-13 text-sm text-[#9D94C7]">{step.content}</div>
+                  <div className="px-4 pb-4 pl-13 text-sm text-[#929690]">{step.content}</div>
                 </motion.div>
               )}
             </AnimatePresence>
@@ -117,10 +117,10 @@ export function CodeSlots({
               transition={{ type: "spring", stiffness: 500, damping: 24 }}
               className={`flex h-11 w-8 items-center justify-center rounded-lg border font-mono text-sm font-semibold ${
                 char
-                  ? "border-[#6E3BFF]/60 bg-[#6E3BFF]/10 text-[#F1EDFF]"
+                  ? "border-[#A3B899]/60 bg-[#A3B899]/10 text-[#F2F3F0]"
                   : activeSlot
-                    ? "border-[#6E3BFF] text-[#9D94C7]"
-                    : "border-[#2E2450] text-[#453873]"
+                    ? "border-[#A3B899] text-[#929690]"
+                    : "border-[#343934] text-[#414741]"
               }`}
             >
               {char || "•"}
@@ -160,7 +160,7 @@ export function StatusMark({
         cy={size / 2}
         r={radius}
         fill="none"
-        stroke={status === "error" ? "#EF4444" : status === "done" ? "#6E3BFF" : "#453873"}
+        stroke={status === "error" ? "#EF4444" : status === "done" ? "#A3B899" : "#414741"}
         strokeWidth={stroke}
         opacity={status === "idle" ? 0.6 : 0.35}
       />
@@ -170,7 +170,7 @@ export function StatusMark({
           cy={size / 2}
           r={radius}
           fill="none"
-          stroke="#6E3BFF"
+          stroke="#A3B899"
           strokeWidth={stroke}
           strokeLinecap="round"
           strokeDasharray={`${radius * 2.2} ${radius * 4}`}
@@ -183,7 +183,7 @@ export function StatusMark({
         <motion.path
           d={`M ${size * 0.28} ${size * 0.52} L ${size * 0.44} ${size * 0.68} L ${size * 0.74} ${size * 0.34}`}
           fill="none"
-          stroke="#6E3BFF"
+          stroke="#A3B899"
           strokeWidth={stroke}
           strokeLinecap="round"
           strokeLinejoin="round"
@@ -222,12 +222,12 @@ export function LatticeLoader({
   }, []);
 
   return (
-    <div className={`flex items-center gap-3 text-xs font-mono text-[#9D94C7] ${className}`} role="status">
+    <div className={`flex items-center gap-3 text-xs font-mono text-[#929690] ${className}`} role="status">
       <div className="grid grid-cols-5 gap-[3px]">
         {Array.from({ length: 15 }).map((_, index) => (
           <motion.span
             key={index}
-            className="h-1.5 w-1.5 rounded-[1px] bg-[#6E3BFF]"
+            className="h-1.5 w-1.5 rounded-[1px] bg-[#A3B899]"
             animate={reduced ? { opacity: 0.5 } : { opacity: [0.15, 0.9, 0.15] }}
             transition={{
               duration: 1.3,
@@ -238,7 +238,7 @@ export function LatticeLoader({
         ))}
       </div>
       <span>{label}</span>
-      <span className="tabular-nums text-[#F1EDFF]">{(elapsed / 1000).toFixed(1)}s</span>
+      <span className="tabular-nums text-[#F2F3F0]">{(elapsed / 1000).toFixed(1)}s</span>
     </div>
   );
 }
@@ -288,13 +288,13 @@ export function AnimatedList<T>({
             onSelect?.(item);
           }}
           className={`relative cursor-pointer rounded-lg px-3 py-2 ${
-            index === selected ? "text-[#F1EDFF]" : "text-[#9D94C7]"
+            index === selected ? "text-[#F2F3F0]" : "text-[#929690]"
           }`}
         >
           {index === selected && (
             <motion.span
               layoutId="nasend-list-selection"
-              className="absolute inset-0 rounded-lg border border-[#6E3BFF]/30 bg-[#6E3BFF]/8"
+              className="absolute inset-0 rounded-lg border border-[#A3B899]/30 bg-[#A3B899]/8"
               transition={{ type: "spring", stiffness: 380, damping: 32 }}
             />
           )}
@@ -309,7 +309,7 @@ export function AnimatedList<T>({
 export function ClickSpark({
   children,
   className = "",
-  color = "#8A63FF",
+  color = "#B5C8AC",
 }: {
   children: ReactNode;
   className?: string;

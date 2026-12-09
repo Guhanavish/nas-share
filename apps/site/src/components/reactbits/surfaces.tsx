@@ -27,7 +27,7 @@ export function SpotlightCard({
         aria-hidden
         className="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100"
         style={{
-          background: `radial-gradient(${radius}px circle at var(--mx, 50%) var(--my, 50%), rgba(110, 59, 255,0.14), transparent 60%)`,
+          background: `radial-gradient(${radius}px circle at var(--mx, 50%) var(--my, 50%), rgba(163, 184, 153,0.14), transparent 60%)`,
         }}
       />
       <div className="relative">{children}</div>
@@ -93,7 +93,7 @@ export function DotGrid({
     >
       <defs>
         <pattern id="nasend-dot-grid" width={spacing} height={spacing} patternUnits="userSpaceOnUse">
-          <circle cx="1" cy="1" r="1" fill="#2E2450" />
+          <circle cx="1" cy="1" r="1" fill="#343934" />
         </pattern>
       </defs>
       <rect width="100%" height="100%" fill="url(#nasend-dot-grid)" />
@@ -119,14 +119,14 @@ export function NoiseOverlay({ className = "" }: { className?: string }) {
 export function RadarSweep({ className = "" }: { className?: string }) {
   return (
     <div aria-hidden className={`pointer-events-none absolute ${className}`}>
-      <div className="absolute inset-0 rounded-full border border-[#2E2450]" />
-      <div className="absolute inset-[18%] rounded-full border border-[#2E2450]" />
-      <div className="absolute inset-[36%] rounded-full border border-[#2E2450]" />
+      <div className="absolute inset-0 rounded-full border border-[#343934]" />
+      <div className="absolute inset-[18%] rounded-full border border-[#343934]" />
+      <div className="absolute inset-[36%] rounded-full border border-[#343934]" />
       <div
         className="nasend-radar absolute inset-0 rounded-full"
         style={{
           background:
-            "conic-gradient(from 0deg, rgba(110,59,255,0.22), rgba(110,59,255,0.05) 70deg, transparent 90deg)",
+            "conic-gradient(from 0deg, rgba(163, 184, 153,0.22), rgba(163, 184, 153,0.05) 70deg, transparent 90deg)",
         }}
       />
     </div>

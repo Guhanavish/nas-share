@@ -26,7 +26,9 @@ import com.nas.app.pool.PoolFileEntry
 import com.nas.app.pool.PoolHost
 import com.nas.app.pool.PoolNamespace
 import com.nas.app.pool.PoolResult
+import com.nas.app.ui.components.LatticeLoader
 import com.nas.app.ui.components.MarkStatus
+import com.nas.app.ui.components.ShinyText
 import com.nas.app.ui.components.StatusMark
 import com.nas.app.ui.adaptive.rememberUniversalPosture
 import com.nas.app.ui.adaptive.titleSp
@@ -133,7 +135,7 @@ fun PoolScreen(onManageNodes: () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Pool", fontSize = titleSp(posture.isTv).sp) },
+                title = { ShinyText(text = "Pool", style = MaterialTheme.typography.titleLarge.copy(fontSize = titleSp(posture.isTv).sp, fontWeight = FontWeight.Bold)) },
                 navigationIcon = {
                     if (path.isNotEmpty()) {
                         IconButton(
@@ -190,7 +192,7 @@ fun PoolScreen(onManageNodes: () -> Unit) {
 
             if (loading) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator()
+                    LatticeLoader(label = "Loading Pool")
                 }
             } else {
                 val shown: List<Pair<PoolFileEntry, String>> = if (query.isNotBlank()) {

@@ -11,6 +11,7 @@ import {
   RefreshCw,
   Loader2,
 } from "lucide-react";
+import { LatticeLoader } from "../components/ui/feedback";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { FileEntry } from "../lib/types";
 import { listFiles, downloadFile, uploadFile } from "../lib/tauri";
@@ -87,19 +88,19 @@ export const FilesPage: React.FC<FilesPageProps> = ({ device, onBack }) => {
 
   const getFileIcon = (entry: FileEntry) => {
     if (entry.entry_type === "dir") {
-      return <Folder className="w-5 h-5 text-[#6E3BFF]" />;
+      return <Folder className="w-5 h-5 text-[#A3B899]" />;
     }
     const ext = entry.name.split(".").pop()?.toLowerCase();
     if (["mp4", "mkv", "mov", "avi"].includes(ext || "")) {
-      return <FileVideo className="w-5 h-5 text-[#6E3BFF]" />;
+      return <FileVideo className="w-5 h-5 text-[#A3B899]" />;
     }
     if (["mp3", "flac", "wav"].includes(ext || "")) {
-      return <FileAudio className="w-5 h-5 text-[#6E3BFF]" />;
+      return <FileAudio className="w-5 h-5 text-[#A3B899]" />;
     }
     if (["jpg", "jpeg", "png", "webp", "gif"].includes(ext || "")) {
-      return <FileImage className="w-5 h-5 text-[#6E3BFF]" />;
+      return <FileImage className="w-5 h-5 text-[#A3B899]" />;
     }
-    return <File className="w-5 h-5 text-[#9D94C7]" />;
+    return <File className="w-5 h-5 text-[#929690]" />;
   };
 
   const formatSize = (bytes: number): string => {
@@ -110,34 +111,34 @@ export const FilesPage: React.FC<FilesPageProps> = ({ device, onBack }) => {
   };
 
   return (
-    <div className="p-8 max-w-5xl mx-auto space-y-6 text-[#F1EDFF]">
+    <div className="p-8 max-w-5xl mx-auto space-y-6 text-[#F2F3F0]">
       {/* Header */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-4">
           <button
             onClick={onBack}
-            className="p-2 bg-[#171226] hover:bg-[#241B42] border border-[#2E2450] rounded-xl text-[#F1EDFF] transition"
+            className="p-2 bg-[#1B1D1B] hover:bg-[#252825] border border-[#343934] rounded-xl text-[#F2F3F0] transition"
             title="Back to devices"
           >
             <ArrowLeft className="w-4 h-4" />
           </button>
           <div>
-            <h1 className="text-xl font-display font-bold tracking-tight text-[#F1EDFF]">{device.name}</h1>
-            <p className="text-xs font-mono text-[#9D94C7] mt-0.5">{currentPath}</p>
+            <h1 className="text-xl font-display font-bold tracking-tight text-[#F2F3F0]">{device.name}</h1>
+            <p className="text-xs font-mono text-[#929690] mt-0.5">{currentPath}</p>
           </div>
         </div>
 
         <div className="flex items-center gap-3">
           <button
             onClick={() => loadDirectory(currentPath)}
-            className="p-2.5 bg-[#171226] hover:bg-[#241B42] border border-[#2E2450] rounded-xl text-[#F1EDFF] transition"
+            className="p-2.5 bg-[#1B1D1B] hover:bg-[#252825] border border-[#343934] rounded-xl text-[#F2F3F0] transition"
             title="Refresh"
           >
             <RefreshCw className="w-4 h-4" />
           </button>
           <button
             onClick={handleUpload}
-            className="flex items-center gap-2 px-4 py-2.5 bg-[#6E3BFF] hover:bg-[#8A63FF] active:bg-[#4A1FD6] text-[#F1EDFF] text-sm font-semibold rounded-xl transition shadow-sm"
+            className="flex items-center gap-2 px-4 py-2.5 bg-[#A3B899] hover:bg-[#B5C8AC] active:bg-[#8DA283] text-[#F2F3F0] text-sm font-semibold rounded-xl transition shadow-sm"
           >
             <Upload className="w-4 h-4" />
             Upload File
@@ -146,31 +147,30 @@ export const FilesPage: React.FC<FilesPageProps> = ({ device, onBack }) => {
       </div>
 
       {transferring && (
-        <div className="bg-[#6E3BFF]/10 border border-[#6E3BFF]/25 text-[#6E3BFF] rounded-xl px-4 py-3 flex items-center gap-3 text-sm font-medium animate-pulse font-mono">
+        <div className="bg-[#A3B899]/10 border border-[#A3B899]/25 text-[#A3B899] rounded-xl px-4 py-3 flex items-center gap-3 text-sm font-medium animate-pulse font-mono">
           <Loader2 className="w-4 h-4 animate-spin" />
           {transferring}
         </div>
       )}
 
       {/* Directory items table */}
-      <div className="bg-[#171226] border border-[#2E2450] rounded-2xl overflow-hidden shadow-sm">
-        <div className="grid grid-cols-12 px-5 py-3 border-b border-[#2E2450] text-xs font-semibold uppercase tracking-wider text-[#9D94C7] font-mono">
+      <div className="bg-[#1B1D1B] border border-[#343934] rounded-2xl overflow-hidden shadow-sm">
+        <div className="grid grid-cols-12 px-5 py-3 border-b border-[#343934] text-xs font-semibold uppercase tracking-wider text-[#929690] font-mono">
           <span className="col-span-8">Name</span>
           <span className="col-span-2 text-right">Size</span>
           <span className="col-span-2 text-right">Action</span>
         </div>
 
         {loading ? (
-          <div className="p-12 text-center text-[#9D94C7] flex items-center justify-center gap-3">
-            <Loader2 className="w-5 h-5 animate-spin text-[#6E3BFF]" />
-            Loading files...
+          <div className="p-12 flex items-center justify-center">
+            <LatticeLoader label="Loading files" />
           </div>
         ) : entries.length === 0 ? (
-          <div className="p-12 text-center text-[#9D94C7] text-sm">
+          <div className="p-12 text-center text-[#929690] text-sm">
             This directory is empty.
           </div>
         ) : (
-          <div className="divide-y divide-[#2E2450]">
+          <div className="divide-y divide-[#343934]">
             {/* Go Up directory row */}
             {currentPath !== "/" && (
               <div
@@ -178,10 +178,10 @@ export const FilesPage: React.FC<FilesPageProps> = ({ device, onBack }) => {
                   const parent = currentPath.substring(0, currentPath.lastIndexOf("/")) || "/";
                   loadDirectory(parent);
                 }}
-                className="grid grid-cols-12 px-5 py-3.5 hover:bg-[#241B42] cursor-pointer transition items-center text-sm font-medium text-[#9D94C7] hover:text-[#F1EDFF]"
+                className="grid grid-cols-12 px-5 py-3.5 hover:bg-[#252825] cursor-pointer transition items-center text-sm font-medium text-[#929690] hover:text-[#F2F3F0]"
               >
                 <div className="col-span-12 flex items-center gap-3">
-                  <Folder className="w-5 h-5 text-[#9D94C7]" />
+                  <Folder className="w-5 h-5 text-[#929690]" />
                   <span>.. (Parent Directory)</span>
                 </div>
               </div>
@@ -197,16 +197,16 @@ export const FilesPage: React.FC<FilesPageProps> = ({ device, onBack }) => {
                     loadDirectory(next);
                   }
                 }}
-                className={`grid grid-cols-12 px-5 py-3.5 hover:bg-[#241B42] transition items-center text-sm ${
+                className={`grid grid-cols-12 px-5 py-3.5 hover:bg-[#252825] transition items-center text-sm ${
                   entry.entry_type === "dir" ? "cursor-pointer" : ""
                 }`}
               >
                 <div className="col-span-8 flex items-center gap-3 truncate">
                   {getFileIcon(entry)}
-                  <span className="font-medium text-[#F1EDFF] truncate">{entry.name}</span>
+                  <span className="font-medium text-[#F2F3F0] truncate">{entry.name}</span>
                 </div>
 
-                <div className="col-span-2 text-right font-mono text-xs text-[#9D94C7]">
+                <div className="col-span-2 text-right font-mono text-xs text-[#929690]">
                   {formatSize(entry.size)}
                 </div>
 
@@ -217,7 +217,7 @@ export const FilesPage: React.FC<FilesPageProps> = ({ device, onBack }) => {
                         e.stopPropagation();
                         handleDownload(entry);
                       }}
-                      className="p-1.5 hover:bg-[#241B42] rounded-lg text-[#9D94C7] hover:text-[#6E3BFF] transition"
+                      className="p-1.5 hover:bg-[#252825] rounded-lg text-[#929690] hover:text-[#A3B899] transition"
                       title="Download"
                     >
                       <Download className="w-4 h-4" />

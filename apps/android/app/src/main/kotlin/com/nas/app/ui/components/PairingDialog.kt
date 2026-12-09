@@ -306,10 +306,20 @@ fun PairingDialog(
                 // Status message
                 Spacer(modifier = Modifier.height(12.dp))
                 when (pairingState) {
-                    is PairingState.Connecting -> Text("Connecting to peer...", color = MaterialTheme.colorScheme.primary, fontSize = bodySp(isTv).sp)
-                    is PairingState.Connected -> Text("Connected! Exchanging cryptographic keys...", color = MaterialTheme.colorScheme.secondary, fontSize = bodySp(isTv).sp)
-                    is PairingState.Success -> Text("Successfully paired with ${(pairingState as PairingState.Success).deviceName}!", color = MaterialTheme.colorScheme.secondary, fontSize = bodySp(isTv).sp)
-                    is PairingState.Error -> Text("Failed: ${(pairingState as PairingState.Error).reason}", color = MaterialTheme.colorScheme.error, fontSize = bodySp(isTv).sp)
+                    is PairingState.Connecting ->
+                        LatticeLoader(label = "Connecting to peer")
+                    is PairingState.Connected ->
+                        LatticeLoader(label = "Exchanging cryptographic keys")
+                    is PairingState.Success -> Row(verticalAlignment = Alignment.CenterVertically) {
+                        StatusMark(status = MarkStatus.Done, size = 16)
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Successfully paired with ${(pairingState as PairingState.Success).deviceName}!", color = MaterialTheme.colorScheme.secondary, fontSize = bodySp(isTv).sp)
+                    }
+                    is PairingState.Error -> Row(verticalAlignment = Alignment.CenterVertically) {
+                        StatusMark(status = MarkStatus.Error, size = 16)
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Failed: ${(pairingState as PairingState.Error).reason}", color = MaterialTheme.colorScheme.error, fontSize = bodySp(isTv).sp)
+                    }
                     else -> {}
                 }
             }

@@ -48,6 +48,9 @@ import com.nas.app.server.LocalIp
 import com.nas.app.ui.adaptive.bodySp
 import com.nas.app.ui.adaptive.titleSp
 import com.nas.app.ui.adaptive.universalFocusable
+import com.nas.app.ui.components.MarkStatus
+import com.nas.app.ui.components.ShinyText
+import com.nas.app.ui.components.StatusMark
 import com.nas.app.ui.components.generateQrBitmap
 import kotlinx.coroutines.delay
 
@@ -94,11 +97,12 @@ fun StorageServerCard() {
             .padding(vertical = 10.dp)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
-            Text(
-                "Storage Server",
-                fontWeight = FontWeight.Bold,
-                fontSize = titleSp(false).sp,
-                color = MaterialTheme.colorScheme.onSurface
+            ShinyText(
+                text = "Storage Server",
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontWeight = FontWeight.Bold,
+                    fontSize = titleSp(false).sp
+                )
             )
             Text(
                 "Open this device in Windows File Explorer on the same Wi-Fi.",
@@ -120,7 +124,14 @@ fun StorageServerCard() {
                 }
 
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Explorer address", fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        StatusMark(
+                            status = if (ip != null) MarkStatus.Done else MarkStatus.Error,
+                            size = 12
+                        )
+                        Spacer(modifier = Modifier.width(5.dp))
+                        Text("Explorer address", fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
+                    }
                     Text(
                         url,
                         fontSize = 15.sp,

@@ -23,7 +23,7 @@ export const SpotlightCard: React.FC<{
         aria-hidden
         className="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100"
         style={{
-          background: `radial-gradient(${radius}px circle at var(--mx, 50%) var(--my, 50%), rgba(110, 59, 255,0.14), transparent 60%)`,
+          background: `radial-gradient(${radius}px circle at var(--mx, 50%) var(--my, 50%), rgba(163, 184, 153,0.14), transparent 60%)`,
         }}
       />
       <div className="relative h-full">{children}</div>
@@ -51,7 +51,7 @@ export const WarmTooltip: React.FC<{
     {children}
     <span
       role="tooltip"
-      className={`pointer-events-none absolute left-1/2 z-50 -translate-x-1/2 whitespace-nowrap rounded-lg border border-[#2E2450] bg-[#0D0B16] px-2 py-1 text-[11px] text-[#F1EDFF] opacity-0 shadow-lg transition-opacity duration-150 delay-300 group-hover/tip:opacity-100 group-focus-within/tip:opacity-100 ${
+      className={`pointer-events-none absolute left-1/2 z-50 -translate-x-1/2 whitespace-nowrap rounded-lg border border-[#343934] bg-[#0C0D0C] px-2 py-1 text-[11px] text-[#F2F3F0] opacity-0 shadow-lg transition-opacity duration-150 delay-300 group-hover/tip:opacity-100 group-focus-within/tip:opacity-100 ${
         side === "top" ? "bottom-full mb-2" : "top-full mt-2"
       }`}
     >
@@ -75,12 +75,12 @@ export const SquishSwitch: React.FC<{
     disabled={disabled}
     onClick={() => onChange(!checked)}
     className={`relative h-7 w-12 shrink-0 rounded-full border transition-colors disabled:opacity-50 ${
-      checked ? "border-[#6E3BFF] bg-[#6E3BFF]/25" : "border-[#2E2450] bg-[#241B42]"
+      checked ? "border-[#A3B899] bg-[#A3B899]/25" : "border-[#343934] bg-[#252825]"
     }`}
   >
     <span
       className={`absolute top-1/2 h-5 w-5 -translate-y-1/2 rounded-full transition-all duration-200 active:w-6 ${
-        checked ? "left-6 bg-[#6E3BFF]" : "left-1 bg-[#9D94C7]"
+        checked ? "left-6 bg-[#A3B899]" : "left-1 bg-[#929690]"
       }`}
     />
   </button>

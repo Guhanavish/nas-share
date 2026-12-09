@@ -36,6 +36,10 @@ import com.nas.app.remote.RemoteMesh
 import com.nas.app.remote.WebRtcTransferManager
 import com.nas.app.ui.adaptive.bodySp
 import com.nas.app.ui.adaptive.rememberUniversalPosture
+import com.nas.app.ui.components.LatticeLoader
+import com.nas.app.ui.components.MarkStatus
+import com.nas.app.ui.components.ShinyText
+import com.nas.app.ui.components.StatusMark
 import com.nas.app.ui.adaptive.titleSp
 import com.nas.app.ui.adaptive.universalFocusable
 import com.nas.app.ui.theme.Secondary
@@ -221,7 +225,15 @@ fun DevicesScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Devices & Security", fontWeight = FontWeight.Bold, fontSize = titleSp(posture.isTv).sp) },
+                title = {
+                    ShinyText(
+                        text = "Devices & Security",
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            fontWeight = FontWeight.Bold,
+                            fontSize = titleSp(posture.isTv).sp
+                        )
+                    )
+                },
                 actions = {
                     IconButton(onClick = onOpenPairing, modifier = Modifier.universalFocusable()) {
                         Icon(Icons.Default.QrCode, contentDescription = "Pair Device")
@@ -256,7 +268,7 @@ fun DevicesScreen(
                                 Text("This Device Identity", fontWeight = FontWeight.Bold, fontSize = 15.sp)
                             }
                             Badge(containerColor = Secondary) {
-                                Text("Keystore", color = Color(0xFFF1EDFF), fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                                Text("Keystore", color = Color(0xFF0C0D0C), fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                             }
                         }
 
@@ -320,11 +332,7 @@ fun DevicesScreen(
 
             if (discoveredDevices.isEmpty()) {
                 item {
-                    Text(
-                        text = "Searching for nearby devices on WiFi via mDNS...",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
-                    )
+                    LatticeLoader(label = "Scanning local network")
                 }
             } else {
                 itemsIndexed(discoveredDevices) { index, device ->
@@ -755,11 +763,15 @@ fun DiscoveredDeviceItem(
             )
             Spacer(modifier = Modifier.width(16.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Text(device.deviceName, fontWeight = FontWeight.Bold, fontSize = titleSp(isTv).sp)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    StatusMark(status = MarkStatus.Done, size = 14)
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(device.deviceName, fontWeight = FontWeight.Bold, fontSize = titleSp(isTv).sp)
+                }
                 Text(device.address, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f), fontSize = bodySp(isTv).sp)
             }
             Badge(containerColor = Secondary) {
-                Text("LAN Direct", color = Color(0xFFF1EDFF), modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
+                Text("LAN Direct", color = Color(0xFF0C0D0C), modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
             }
         }
     }

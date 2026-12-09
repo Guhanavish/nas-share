@@ -11,7 +11,7 @@ export function Rule({ className = "absolute bottom-0 inset-x-0", delay = 0 }: R
   const { duration, ease } = TOKENS.motion;
 
   if (shouldReduce) {
-    return <div className={`h-[1px] bg-[#2E2450] ${className}`} />;
+    return <div className={`h-[1px] bg-[#343934] ${className}`} />;
   }
 
   return (
@@ -20,7 +20,7 @@ export function Rule({ className = "absolute bottom-0 inset-x-0", delay = 0 }: R
       whileInView={{ scaleX: 1 }}
       viewport={{ once: true }}
       transition={{ duration: duration.reveal, delay, ease: ease.standard }}
-      className={`h-[1px] bg-[#2E2450] origin-left ${className}`}
+      className={`h-[1px] bg-[#343934] origin-left ${className}`}
     />
   );
 }

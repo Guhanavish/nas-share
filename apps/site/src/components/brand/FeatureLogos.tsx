@@ -17,10 +17,10 @@ export function RunePairingGlyph({ className = "", size = 28 }: FeatureGlyphProp
       <circle cx="18" cy="18" r="14" stroke="#fbbf24" strokeWidth="1.8" strokeDasharray="3 3" />
       <polygon points="18,7 27,18 18,29 9,18" stroke="#fbbf24" strokeWidth="1.8" fill="rgba(251, 191, 36, 0.1)" />
       <circle cx="18" cy="18" r="3" fill="#fbbf24" />
-      <circle cx="18" cy="11" r="1.5" fill="#171226" />
-      <circle cx="25" cy="18" r="1.5" fill="#171226" />
-      <circle cx="18" cy="25" r="1.5" fill="#171226" />
-      <circle cx="11" cy="18" r="1.5" fill="#171226" />
+      <circle cx="18" cy="11" r="1.5" fill="#1B1D1B" />
+      <circle cx="25" cy="18" r="1.5" fill="#1B1D1B" />
+      <circle cx="18" cy="25" r="1.5" fill="#1B1D1B" />
+      <circle cx="11" cy="18" r="1.5" fill="#1B1D1B" />
     </svg>
   );
 }

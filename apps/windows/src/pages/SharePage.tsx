@@ -53,26 +53,26 @@ export const SharePage: React.FC<SharePageProps> = ({ onOpenPairing }) => {
   };
 
   return (
-    <div className="p-8 max-w-5xl mx-auto space-y-8 text-[#F1EDFF]">
+    <div className="p-8 max-w-5xl mx-auto space-y-8 text-[#F2F3F0]">
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-display font-bold tracking-tight text-[#F1EDFF]">Shared Folders</h1>
-          <p className="text-sm text-[#9D94C7] mt-0.5">
+          <h1 className="text-2xl font-display font-bold tracking-tight text-[#F2F3F0]">Shared Folders</h1>
+          <p className="text-sm text-[#929690] mt-0.5">
             Select local directories to expose to your trusted devices
           </p>
         </div>
         <div className="flex items-center gap-3">
           <button
             onClick={onOpenPairing}
-            className="flex items-center gap-2 px-4 py-2.5 bg-[#171226] hover:bg-[#241B42] border border-[#2E2450] text-[#F1EDFF] font-medium rounded-xl transition text-sm"
+            className="flex items-center gap-2 px-4 py-2.5 bg-[#1B1D1B] hover:bg-[#252825] border border-[#343934] text-[#F2F3F0] font-medium rounded-xl transition text-sm"
           >
-            <QrCode className="w-4 h-4 text-[#6E3BFF]" />
+            <QrCode className="w-4 h-4 text-[#A3B899]" />
             Show Pairing Code
           </button>
           <button
             onClick={handleAddFolder}
-            className="flex items-center gap-2 px-4 py-2.5 bg-[#6E3BFF] hover:bg-[#8A63FF] active:bg-[#4A1FD6] text-[#F1EDFF] font-semibold rounded-xl transition shadow-sm text-sm"
+            className="flex items-center gap-2 px-4 py-2.5 bg-[#A3B899] hover:bg-[#B5C8AC] active:bg-[#8DA283] text-[#F2F3F0] font-semibold rounded-xl transition shadow-sm text-sm"
           >
             <Plus className="w-4 h-4" />
             Add Folder
@@ -81,20 +81,20 @@ export const SharePage: React.FC<SharePageProps> = ({ onOpenPairing }) => {
       </div>
 
       {folders.length === 0 ? (
-        <div className="bg-[#171226] border border-[#2E2450] rounded-2xl p-12 text-center space-y-4">
-          <div className="w-16 h-16 rounded-2xl bg-[#6E3BFF]/10 text-[#6E3BFF] border border-[#6E3BFF]/20 flex items-center justify-center mx-auto">
+        <div className="bg-[#1B1D1B] border border-[#343934] rounded-2xl p-12 text-center space-y-4">
+          <div className="w-16 h-16 rounded-2xl bg-[#A3B899]/10 text-[#A3B899] border border-[#A3B899]/20 flex items-center justify-center mx-auto">
             <Folder className="w-8 h-8" />
           </div>
           <div>
-            <h3 className="text-lg font-display font-semibold text-[#F1EDFF]">No Folders Shared Yet</h3>
-            <p className="text-sm text-[#9D94C7] max-w-md mx-auto mt-1">
+            <h3 className="text-lg font-display font-semibold text-[#F2F3F0]">No Folders Shared Yet</h3>
+            <p className="text-sm text-[#929690] max-w-md mx-auto mt-1">
               Add a folder from your PC to allow other phones or PCs on your network to
               browse, download, and stream media.
             </p>
           </div>
           <button
             onClick={handleAddFolder}
-            className="px-6 py-2.5 bg-[#6E3BFF] hover:bg-[#8A63FF] active:bg-[#4A1FD6] text-[#F1EDFF] font-semibold rounded-xl transition text-sm"
+            className="px-6 py-2.5 bg-[#A3B899] hover:bg-[#B5C8AC] active:bg-[#8DA283] text-[#F2F3F0] font-semibold rounded-xl transition text-sm"
           >
             Choose Folder to Share
           </button>
@@ -104,20 +104,20 @@ export const SharePage: React.FC<SharePageProps> = ({ onOpenPairing }) => {
           {folders.map((folder) => (
             <div
               key={folder.id}
-              className="bg-[#171226] border border-[#2E2450] rounded-2xl p-5 flex items-center justify-between"
+              className="bg-[#1B1D1B] border border-[#343934] rounded-2xl p-5 flex items-center justify-between"
             >
               <div className="flex items-center gap-4 truncate">
-                <div className="w-12 h-12 rounded-xl bg-[#6E3BFF]/10 text-[#6E3BFF] border border-[#6E3BFF]/20 flex items-center justify-center flex-shrink-0">
+                <div className="w-12 h-12 rounded-xl bg-[#A3B899]/10 text-[#A3B899] border border-[#A3B899]/20 flex items-center justify-center flex-shrink-0">
                   <Folder className="w-6 h-6" />
                 </div>
                 <div className="truncate">
                   <div className="flex items-center gap-2">
-                    <h3 className="font-semibold text-[#F1EDFF]">{folder.label}</h3>
-                    <span className="px-2 py-0.5 text-xs font-mono font-semibold rounded bg-[#0D0B16] text-[#6E3BFF] border border-[#2E2450]">
+                    <h3 className="font-semibold text-[#F2F3F0]">{folder.label}</h3>
+                    <span className="px-2 py-0.5 text-xs font-mono font-semibold rounded bg-[#0C0D0C] text-[#A3B899] border border-[#343934]">
                       {folder.acl}
                     </span>
                   </div>
-                  <p className="text-xs text-[#9D94C7] font-mono mt-1 truncate">
+                  <p className="text-xs text-[#929690] font-mono mt-1 truncate">
                     {folder.path}
                   </p>
                 </div>
@@ -132,7 +132,7 @@ export const SharePage: React.FC<SharePageProps> = ({ onOpenPairing }) => {
 
                 <button
                   onClick={() => handleRemove(folder.id)}
-                  className="p-2 text-[#9D94C7] hover:text-red-400 rounded-lg hover:bg-[#241B42] transition"
+                  className="p-2 text-[#929690] hover:text-red-400 rounded-lg hover:bg-[#252825] transition"
                   title="Stop sharing folder"
                 >
                   <Trash2 className="w-4 h-4" />

@@ -2,7 +2,7 @@ import React, { useState, useEffect } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { X, Copy, Check, Loader2, RefreshCw } from "lucide-react";
 import { generatePairingCode, joinPairing, startInitiatorPairing } from "../lib/tauri";
-import { CodeSlots } from "../components/ui/feedback";
+import { CodeSlots, DecryptedText, LatticeLoader, StatusMark } from "../components/ui/feedback";
 
 interface PairingDialogProps {
   initialCode?: string | null;
@@ -102,26 +102,26 @@ export const PairingDialog: React.FC<PairingDialogProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4">
-      <div className="w-full max-w-md bg-[#171226] border border-[#2E2450] rounded-2xl p-6 shadow-2xl relative text-[#F1EDFF]">
+      <div className="w-full max-w-md bg-[#1B1D1B] border border-[#343934] rounded-2xl p-6 shadow-2xl relative text-[#F2F3F0]">
         <button
           onClick={onClose}
-          className="absolute top-4 right-4 text-[#9D94C7] hover:text-[#F1EDFF] rounded-lg p-1 hover:bg-[#241B42] transition"
+          className="absolute top-4 right-4 text-[#929690] hover:text-[#F2F3F0] rounded-lg p-1 hover:bg-[#252825] transition"
         >
           <X className="w-5 h-5" />
         </button>
 
-        <h2 className="text-xl font-display font-bold mb-4 text-[#F1EDFF]">
+        <h2 className="text-xl font-display font-bold mb-4 text-[#F2F3F0]">
           {mode === "show" ? "Share This Device" : "Pair With Device"}
         </h2>
 
         {/* Tab switch */}
-        <div className="flex bg-[#0D0B16] border border-[#2E2450] p-1 rounded-xl mb-6">
+        <div className="flex bg-[#0C0D0C] border border-[#343934] p-1 rounded-xl mb-6">
           <button
             onClick={() => setMode("enter")}
             className={`flex-1 py-2 text-sm font-medium rounded-lg transition ${
               mode === "enter"
-                ? "bg-[#241B42] text-[#6E3BFF] border border-[#2E2450] shadow-sm font-semibold"
-                : "text-[#9D94C7] hover:text-[#F1EDFF]"
+                ? "bg-[#252825] text-[#A3B899] border border-[#343934] shadow-sm font-semibold"
+                : "text-[#929690] hover:text-[#F2F3F0]"
             }`}
           >
             Enter Code
@@ -130,8 +130,8 @@ export const PairingDialog: React.FC<PairingDialogProps> = ({
             onClick={() => initShowMode()}
             className={`flex-1 py-2 text-sm font-medium rounded-lg transition ${
               mode === "show"
-                ? "bg-[#241B42] text-[#6E3BFF] border border-[#2E2450] shadow-sm font-semibold"
-                : "text-[#9D94C7] hover:text-[#F1EDFF]"
+                ? "bg-[#252825] text-[#A3B899] border border-[#343934] shadow-sm font-semibold"
+                : "text-[#929690] hover:text-[#F2F3F0]"
             }`}
           >
             Show Code / QR
@@ -140,38 +140,38 @@ export const PairingDialog: React.FC<PairingDialogProps> = ({
 
         {mode === "show" ? (
           <div className="flex flex-col items-center">
-            <div className="bg-white p-3.5 rounded-xl mb-4 shadow-sm border border-[#2E2450]">
-              <QRCodeSVG value={qrValue} size={180} fgColor="#060410" />
+            <div className="bg-white p-3.5 rounded-xl mb-4 shadow-sm border border-[#343934]">
+              <QRCodeSVG value={qrValue} size={180} fgColor="#080A08" />
             </div>
 
-            <div className="flex items-center gap-3 bg-[#0D0B16] px-5 py-2.5 rounded-xl mb-2 border border-[#2E2450]">
-              <span className="font-mono text-2xl font-bold tracking-widest text-[#6E3BFF]">
-                {code || "••••-••••"}
+            <div className="flex items-center gap-3 bg-[#0C0D0C] px-5 py-2.5 rounded-xl mb-2 border border-[#343934]">
+              <span className="font-mono text-2xl font-bold tracking-widest text-[#A3B899]">
+                <DecryptedText text={code || "••••-••••"} />
               </span>
               <button
                 onClick={handleCopy}
-                className="text-[#9D94C7] hover:text-[#F1EDFF] transition p-1 hover:bg-[#241B42] rounded-lg"
+                className="text-[#929690] hover:text-[#F2F3F0] transition p-1 hover:bg-[#252825] rounded-lg"
                 title="Copy code"
               >
-                {copied ? <Check className="w-4 h-4 text-[#6E3BFF]" /> : <Copy className="w-4 h-4" />}
+                {copied ? <Check className="w-4 h-4 text-[#A3B899]" /> : <Copy className="w-4 h-4" />}
               </button>
               <button
                 onClick={initShowMode}
-                className="text-[#9D94C7] hover:text-[#F1EDFF] transition p-1 hover:bg-[#241B42] rounded-lg"
+                className="text-[#929690] hover:text-[#F2F3F0] transition p-1 hover:bg-[#252825] rounded-lg"
                 title="Generate new unique code"
               >
                 <RefreshCw className="w-4 h-4" />
               </button>
             </div>
 
-            <p className="text-xs text-[#9D94C7] font-mono mt-1">
+            <p className="text-xs text-[#929690] font-mono mt-1">
               Expires in {Math.floor(timeLeft / 60)}:
               {String(timeLeft % 60).padStart(2, "0")}
             </p>
           </div>
         ) : (
           <div className="flex flex-col">
-            <label className="text-xs font-semibold text-[#9D94C7] mb-2 uppercase tracking-wider font-mono">
+            <label className="text-xs font-semibold text-[#929690] mb-2 uppercase tracking-wider font-mono">
               Enter 8-Character Pairing Code
             </label>
             <div className="mb-4 flex justify-center">
@@ -183,7 +183,7 @@ export const PairingDialog: React.FC<PairingDialogProps> = ({
             <button
               onClick={handleJoin}
               disabled={loading || inputCode.replace("-", "").length !== 8}
-              className="w-full py-3 bg-[#6E3BFF] hover:bg-[#8A63FF] active:bg-[#4A1FD6] disabled:opacity-40 text-[#F1EDFF] font-semibold rounded-xl flex items-center justify-center gap-2 transition text-sm shadow-sm"
+              className="w-full py-3 bg-[#A3B899] hover:bg-[#B5C8AC] active:bg-[#8DA283] disabled:opacity-40 text-[#F2F3F0] font-semibold rounded-xl flex items-center justify-center gap-2 transition text-sm shadow-sm"
             >
               {loading && <Loader2 className="w-4 h-4 animate-spin" />}
               Connect & Verify
@@ -192,15 +192,23 @@ export const PairingDialog: React.FC<PairingDialogProps> = ({
         )}
 
         {statusMessage && (
-          <p className="mt-4 text-center text-sm font-medium text-[#6E3BFF] font-mono">
-            {statusMessage}
-          </p>
+          <div className="mt-4 flex items-center justify-center gap-2 text-sm font-medium text-[#A3B899] font-mono">
+            {loading ? (
+              <LatticeLoader label={statusMessage} />
+            ) : (
+              <>
+                <StatusMark status="done" size={14} />
+                <span>{statusMessage}</span>
+              </>
+            )}
+          </div>
         )}
 
         {error && (
-          <p className="mt-4 text-center text-sm font-medium text-red-400 font-mono">
-            {error}
-          </p>
+          <div className="mt-4 flex items-center justify-center gap-2 text-sm font-medium text-red-400 font-mono">
+            <StatusMark status="error" size={14} />
+            <span>{error}</span>
+          </div>
         )}
       </div>
     </div>

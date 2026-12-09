@@ -49,7 +49,7 @@ export function ShinyText({
       className={`nasend-shiny inline-block bg-clip-text text-transparent ${className}`}
       style={{
         backgroundImage:
-          "linear-gradient(110deg, #9D94C7 35%, #F1EDFF 50%, #9D94C7 65%)",
+          "linear-gradient(110deg, #929690 35%, #F2F3F0 50%, #929690 65%)",
         backgroundSize: "200% 100%",
         animationDuration: `${speed}s`,
       }}

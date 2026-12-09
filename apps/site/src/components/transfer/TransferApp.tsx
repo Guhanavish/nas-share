@@ -333,36 +333,36 @@ export function TransferApp({ initialMode = "send", className = "" }: TransferAp
       {/* Window Header */}
       <div className="window-header">
         <div className="flex items-center gap-2">
-          <span className="w-2.5 h-2.5 rounded-full bg-[#2E2450]" />
-          <span className="w-2.5 h-2.5 rounded-full bg-[#2E2450]" />
-          <span className="w-2.5 h-2.5 rounded-full bg-[#2E2450]" />
-          <span className="ml-2 font-mono text-xs text-[#F1EDFF]">
+          <span className="w-2.5 h-2.5 rounded-full bg-[#343934]" />
+          <span className="w-2.5 h-2.5 rounded-full bg-[#343934]" />
+          <span className="w-2.5 h-2.5 rounded-full bg-[#343934]" />
+          <span className="ml-2 font-mono text-xs text-[#F2F3F0]">
             nasend://transfer-workspace
           </span>
         </div>
-        <div className="flex items-center gap-2 text-[11px] font-mono text-[#9D94C7]">
-          <Shield className="w-3.5 h-3.5 text-[#6E3BFF]" />
+        <div className="flex items-center gap-2 text-[11px] font-mono text-[#929690]">
+          <Shield className="w-3.5 h-3.5 text-[#A3B899]" />
           <span>Interactive demo</span>
         </div>
       </div>
 
-      <div className="p-6 sm:p-8 bg-[#0D0B16] space-y-6">
+      <div className="p-6 sm:p-8 bg-[#0C0D0C] space-y-6">
         {/* Mode Switcher Tabs (Send Files vs Receive Files) */}
         {!isBusy && connectionState !== "completed" && (
-          <div className="flex items-center p-1 rounded-lg bg-[#171226] border border-[#2E2450]">
+          <div className="flex items-center p-1 rounded-lg bg-[#1B1D1B] border border-[#343934]">
             <button
               type="button"
               onClick={() => {
                 setMode("send");
                 setErrorMessage(null);
               }}
-              className={`flex-1 py-2 rounded-md text-xs font-mono font-medium transition cursor-pointer flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6E3BFF] ${
+              className={`flex-1 py-2 rounded-md text-xs font-mono font-medium transition cursor-pointer flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A3B899] ${
                 mode === "send"
-                  ? "bg-[#241B42] text-[#F1EDFF] border border-[#453873]"
-                  : "text-[#9D94C7] hover:text-[#F1EDFF]"
+                  ? "bg-[#252825] text-[#F2F3F0] border border-[#414741]"
+                  : "text-[#929690] hover:text-[#F2F3F0]"
               }`}
             >
-              <Send className="w-3.5 h-3.5 text-[#6E3BFF]" />
+              <Send className="w-3.5 h-3.5 text-[#A3B899]" />
               <span>Send Files</span>
             </button>
             <button
@@ -371,13 +371,13 @@ export function TransferApp({ initialMode = "send", className = "" }: TransferAp
                 setMode("receive");
                 setErrorMessage(null);
               }}
-              className={`flex-1 py-2 rounded-md text-xs font-mono font-medium transition cursor-pointer flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6E3BFF] ${
+              className={`flex-1 py-2 rounded-md text-xs font-mono font-medium transition cursor-pointer flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A3B899] ${
                 mode === "receive"
-                  ? "bg-[#241B42] text-[#F1EDFF] border border-[#453873]"
-                  : "text-[#9D94C7] hover:text-[#F1EDFF]"
+                  ? "bg-[#252825] text-[#F2F3F0] border border-[#414741]"
+                  : "text-[#929690] hover:text-[#F2F3F0]"
               }`}
             >
-              <Download className="w-3.5 h-3.5 text-[#6E3BFF]" />
+              <Download className="w-3.5 h-3.5 text-[#A3B899]" />
               <span>Receive Files</span>
             </button>
           </div>
@@ -447,33 +447,33 @@ export function TransferApp({ initialMode = "send", className = "" }: TransferAp
               />
 
               {/* Pairing Code Card */}
-              <div className="p-4 rounded-xl border border-[#2E2450] bg-[#171226] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="p-4 rounded-xl border border-[#343934] bg-[#1B1D1B] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
-                    <span className="font-mono text-[11px] uppercase tracking-wider text-[#6E3BFF]">
+                    <span className="font-mono text-[11px] uppercase tracking-wider text-[#A3B899]">
                       Single-Use Pairing Code
                     </span>
-                    <span className="text-[11px] font-mono text-[#9D94C7] bg-[#241B42] px-1.5 py-0.5 rounded border border-[#2E2450]">
+                    <span className="text-[11px] font-mono text-[#929690] bg-[#252825] px-1.5 py-0.5 rounded border border-[#343934]">
                       TTL: 5m
                     </span>
                   </div>
-                  <p className="text-xs text-[#9D94C7]">
+                  <p className="text-xs text-[#929690]">
                     Receiver enters this code to establish the direct connection.
                   </p>
                 </div>
 
                 <div className="flex items-center gap-2">
-                  <div className="px-3.5 py-1.5 rounded-lg bg-[#0D0B16] border border-[#2E2450] font-mono text-sm font-semibold tracking-wider text-[#6E3BFF]">
+                  <div className="px-3.5 py-1.5 rounded-lg bg-[#0C0D0C] border border-[#343934] font-mono text-sm font-semibold tracking-wider text-[#A3B899]">
                     <DecryptedText key={code} text={code} duration={700} />
                   </div>
                   <button
                     type="button"
                     onClick={handleRegenerateCode}
-                    className="p-2 rounded-lg bg-[#241B42] border border-[#2E2450] text-[#9D94C7] hover:text-[#F1EDFF] transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6E3BFF]"
+                    className="p-2 rounded-lg bg-[#252825] border border-[#343934] text-[#929690] hover:text-[#F2F3F0] transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A3B899]"
                     title="Generate new pairing code"
                     aria-label="Generate new pairing code"
                   >
-                    <RefreshCw className="w-3.5 h-3.5 text-[#6E3BFF]" />
+                    <RefreshCw className="w-3.5 h-3.5 text-[#A3B899]" />
                   </button>
                 </div>
               </div>
@@ -495,7 +495,7 @@ export function TransferApp({ initialMode = "send", className = "" }: TransferAp
                 type="button"
                 onClick={handleStartSend}
                 aria-describedby={errorMessage ? "send-error" : undefined}
-                className="w-full py-3.5 rounded-xl bg-[#6E3BFF] text-[#F1EDFF] font-mono font-medium text-xs hover:bg-[#8A63FF] active:translate-y-px transition cursor-pointer flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6E3BFF] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0D0B16]"
+                className="w-full py-3.5 rounded-xl bg-[#A3B899] text-[#0C0D0C] font-mono font-medium text-xs hover:bg-[#B5C8AC] active:translate-y-px transition cursor-pointer flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A3B899] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0C0D0C]"
               >
                 <span>Connect &amp; Send Files (Demo)</span>
                 <ArrowRight className="w-4 h-4" />
@@ -511,15 +511,15 @@ export function TransferApp({ initialMode = "send", className = "" }: TransferAp
               transition={{ duration: duration.normal, ease: ease.standard }}
               className="space-y-6"
             >
-              <div className="p-8 rounded-xl border border-[#2E2450] bg-[#171226] text-center space-y-4">
-                <div className="w-12 h-12 rounded-full border border-[#2E2450] bg-[#241B42] text-[#6E3BFF] flex items-center justify-center mx-auto">
+              <div className="p-8 rounded-xl border border-[#343934] bg-[#1B1D1B] text-center space-y-4">
+                <div className="w-12 h-12 rounded-full border border-[#343934] bg-[#252825] text-[#A3B899] flex items-center justify-center mx-auto">
                   <Download className="w-5 h-5" />
                 </div>
                 <div className="space-y-1">
-                  <h3 className="font-display font-medium text-base text-[#F1EDFF]">
+                  <h3 className="font-display font-medium text-base text-[#F2F3F0]">
                     Ready to Receive
                   </h3>
-                  <p id="pairing-code-help" className="text-xs text-[#9D94C7] max-w-sm mx-auto">
+                  <p id="pairing-code-help" className="text-xs text-[#929690] max-w-sm mx-auto">
                     Enter the 8-character code shown on the sending device to start file reception.
                   </p>
                 </div>
@@ -536,7 +536,7 @@ export function TransferApp({ initialMode = "send", className = "" }: TransferAp
                     />
                   </div>
                   {normalizeCode(inputCode).length > 0 && !isReceiveValid && (
-                    <p className="text-[11px] font-mono text-[#9D94C7]">
+                    <p className="text-[11px] font-mono text-[#929690]">
                       Format: 8 runes (A-Z, 2-9, excluding I, L, O, U)
                     </p>
                   )}
@@ -560,10 +560,10 @@ export function TransferApp({ initialMode = "send", className = "" }: TransferAp
                 type="button"
                 onClick={handleStartReceive}
                 disabled={!isReceiveValid}
-                className={`w-full py-3.5 rounded-xl font-mono font-medium text-xs transition flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6E3BFF] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0D0B16] ${
+                className={`w-full py-3.5 rounded-xl font-mono font-medium text-xs transition flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A3B899] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0C0D0C] ${
                   isReceiveValid
-                    ? "bg-[#6E3BFF] text-[#F1EDFF] hover:bg-[#8A63FF] active:translate-y-px cursor-pointer"
-                    : "bg-[#241B42] text-[#9D94C7] border border-[#2E2450] cursor-not-allowed opacity-60"
+                    ? "bg-[#A3B899] text-[#0C0D0C] hover:bg-[#B5C8AC] active:translate-y-px cursor-pointer"
+                    : "bg-[#252825] text-[#929690] border border-[#343934] cursor-not-allowed opacity-60"
                 }`}
               >
                 <span>Connect &amp; Receive (Demo)</span>

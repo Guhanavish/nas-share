@@ -1,22 +1,22 @@
 @import "tailwindcss";
 
 @theme {
-  --color-bg-primary: #0D0B16;
-  --color-bg-secondary: #171226;
-  --color-bg-elevated: #241B42;
-  --color-bg-deep: #060410;
+  --color-bg-primary: #0C0D0C;
+  --color-bg-secondary: #1B1D1B;
+  --color-bg-elevated: #252825;
+  --color-bg-deep: #080A08;
 
-  --color-border-subtle: #2E2450;
-  --color-border-strong: #453873;
+  --color-border-subtle: #343934;
+  --color-border-strong: #414741;
 
-  --color-text-primary: #F1EDFF;
-  --color-text-secondary: #9D94C7;
+  --color-text-primary: #F2F3F0;
+  --color-text-secondary: #929690;
 
-  --color-sage: #6E3BFF;
-  --color-sage-hover: #8A63FF;
-  --color-sage-active: #4A1FD6;
-  --color-sage-subtle: rgba(110, 59, 255, 0.12);
-  --color-sage-border: rgba(110, 59, 255, 0.35);
+  --color-sage: #A3B899;
+  --color-sage-hover: #B5C8AC;
+  --color-sage-active: #8DA283;
+  --color-sage-subtle: rgba(163, 184, 153, 0.12);
+  --color-sage-border: rgba(163, 184, 153, 0.35);
 
   --font-sans: "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-display: "Space Grotesk", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -25,20 +25,20 @@
 
 :root {
   color-scheme: dark;
-  --bg-primary: #0D0B16;
-  --bg-secondary: #171226;
-  --bg-elevated: #241B42;
-  --bg-deep: #060410;
-  --border-subtle: #2E2450;
-  --border-strong: #453873;
-  --text-primary: #F1EDFF;
-  --text-secondary: #9D94C7;
-  --sage-accent: #6E3BFF;
+  --bg-primary: #0C0D0C;
+  --bg-secondary: #1B1D1B;
+  --bg-elevated: #252825;
+  --bg-deep: #080A08;
+  --border-subtle: #343934;
+  --border-strong: #414741;
+  --text-primary: #F2F3F0;
+  --text-secondary: #929690;
+  --sage-accent: #A3B899;
 }
 
 html {
-  background-color: #0D0B16;
-  color: #F1EDFF;
+  background-color: #0C0D0C;
+  color: #F2F3F0;
   font-family: var(--font-sans);
   scroll-behavior: auto;
   margin: 0;
@@ -49,8 +49,8 @@ html {
 }
 
 body {
-  background-color: #0D0B16;
-  color: #F1EDFF;
+  background-color: #0C0D0C;
+  color: #F2F3F0;
   font-family: var(--font-sans);
   margin: 0;
   padding: 0;
@@ -79,7 +79,7 @@ body {
 /* Restrained window frame for transfer and device views */
 .window-frame {
   border: 1px solid var(--border-subtle);
-  background-color: #171226;
+  background-color: #1B1D1B;
   border-radius: 12px;
   overflow: hidden;
   box-shadow: none !important;
@@ -91,7 +91,7 @@ body {
   justify-content: space-between;
   padding: 10px 16px;
   border-bottom: 1px solid var(--border-subtle);
-  background-color: #241B42;
+  background-color: #252825;
   font-family: var(--font-mono);
   font-size: 11px;
   color: var(--text-secondary);
@@ -101,11 +101,11 @@ body {
 .code-inline {
   font-family: var(--font-mono);
   font-size: 0.875em;
-  background-color: #241B42;
+  background-color: #252825;
   padding: 2px 6px;
   border-radius: 4px;
   border: 1px solid var(--border-subtle);
-  color: #6E3BFF;
+  color: #A3B899;
 }
 
 /* Custom subtle scrollbars */
@@ -114,25 +114,25 @@ body {
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #0D0B16;
+  background: #0C0D0C;
 }
 ::-webkit-scrollbar-thumb {
-  background: #2E2450;
+  background: #343934;
   border-radius: 3px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #453873;
+  background: #414741;
 }
 
 /* Selection */
 ::selection {
-  background-color: rgba(110, 59, 255, 0.25);
-  color: #F1EDFF;
+  background-color: rgba(163, 184, 153, 0.25);
+  color: #F2F3F0;
 }
 
 /* Item 38: Shared Focus, Link, and Button States */
 :focus-visible {
-  outline: 2px solid #6E3BFF;
+  outline: 2px solid #A3B899;
   outline-offset: 2px;
   transition: outline-offset 0.18s cubic-bezier(0.16, 1, 0.3, 1);
 }
@@ -149,7 +149,7 @@ body {
   left: 0;
   width: 100%;
   height: 1px;
-  background-color: #6E3BFF;
+  background-color: #A3B899;
   transform: scaleX(0);
   transform-origin: right;
   transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
@@ -196,7 +196,7 @@ body {
 .nasend-glare:hover::after { transform: translateX(120%); }
 
 @keyframes nasend-star-spin { to { transform: rotate(360deg); } }
-.nasend-star { background: #6E3BFF; color: #0D0B16; }
+.nasend-star { background: #A3B899; color: #0C0D0C; }
 .nasend-star-beam {
   background: conic-gradient(from 0deg, transparent 0 300deg, rgba(255,255,255,0.9) 330deg, transparent 360deg);
   animation: nasend-star-spin 5s linear infinite;

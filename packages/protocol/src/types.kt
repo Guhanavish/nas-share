@@ -460,21 +460,21 @@ data class DiscoveredDevice(
 // Design System Tokens — Graphite & Sage
 // ---------------------------------------------------------------------------
 object NasTokens {
-    const val BG_PRIMARY = 0xFF0D0B16
-    const val BG_SECONDARY = 0xFF171226
-    const val BG_ELEVATED = 0xFF241B42
-    const val BG_DEEP = 0xFF060410
+    const val BG_PRIMARY = 0xFF0C0D0C
+    const val BG_SECONDARY = 0xFF1B1D1B
+    const val BG_ELEVATED = 0xFF252825
+    const val BG_DEEP = 0xFF080A08
 
-    const val BORDER_SUBTLE = 0xFF2E2450
-    const val BORDER_STRONG = 0xFF453873
+    const val BORDER_SUBTLE = 0xFF343934
+    const val BORDER_STRONG = 0xFF414741
 
-    const val TEXT_PRIMARY = 0xFFF1EDFF
-    const val TEXT_SECONDARY = 0xFF9D94C7
+    const val TEXT_PRIMARY = 0xFFF2F3F0
+    const val TEXT_SECONDARY = 0xFF929690
 
-    const val SAGE_ACCENT = 0xFF6E3BFF
-    const val SAGE_HOVER = 0xFF8A63FF
-    const val SAGE_ACTIVE = 0xFF4A1FD6
-    const val SAGE_SUBTLE = 0x1F6E3BFF
-    const val SAGE_BORDER = 0x596E3BFF
+    const val SAGE_ACCENT = 0xFFA3B899
+    const val SAGE_HOVER = 0xFFB5C8AC
+    const val SAGE_ACTIVE = 0xFF8DA283
+    const val SAGE_SUBTLE = 0x1FA3B899
+    const val SAGE_BORDER = 0x59A3B899
 }
 

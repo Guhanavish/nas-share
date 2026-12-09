@@ -153,7 +153,7 @@ export function HeroSection({ onSelectSend, onSelectReceive }: HeroSectionProps)
             opacity: 0,
           }}
           transition={{ duration: 0.45, ease: ease.standard }}
-          className="fixed z-[9999] pointer-events-none -translate-x-1/2 -translate-y-1/2 p-2 rounded-lg bg-[#241B42] border border-[#6E3BFF] text-[#6E3BFF]"
+          className="fixed z-[9999] pointer-events-none -translate-x-1/2 -translate-y-1/2 p-2 rounded-lg bg-[#252825] border border-[#A3B899] text-[#A3B899]"
         >
           <FileText className="w-5 h-5" />
         </motion.div>
@@ -164,13 +164,13 @@ export function HeroSection({ onSelectSend, onSelectReceive }: HeroSectionProps)
           {/* Left Column: Editorial Space Grotesk Typography */}
           <div className="lg:col-span-7 space-y-6 text-left">
             {/* Pill Eyebrow (kept only on hero per section 4.3) */}
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-[#2E2450] bg-[#171226] text-[11px] font-mono text-[#9D94C7] uppercase tracking-wider">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#6E3BFF]" />
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-[#343934] bg-[#1B1D1B] text-[11px] font-mono text-[#929690] uppercase tracking-wider">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#A3B899]" />
               <ShinyText text="Direct Device-to-Device Transfer" />
             </div>
 
             {/* Item 2: Oversized Headline with word-mask reveal and 2px sage underline */}
-            <h1 className="font-display text-4xl sm:text-6xl md:text-7xl font-semibold tracking-tight text-[#F1EDFF] leading-[1.08]">
+            <h1 className="font-display text-4xl sm:text-6xl md:text-7xl font-semibold tracking-tight text-[#F2F3F0] leading-[1.08]">
               {/* Line 1: "Your files." */}
               <span className="block overflow-hidden pb-[0.12em] -mb-[0.12em]">
                 {line1Words.map((word, i) => (
@@ -192,7 +192,7 @@ export function HeroSection({ onSelectSend, onSelectReceive }: HeroSectionProps)
               </span>
 
               {/* Line 2: "A direct connection." with drawing underline */}
-              <span className="block overflow-hidden pb-[0.12em] -mb-[0.12em] text-[#6E3BFF]">
+              <span className="block overflow-hidden pb-[0.12em] -mb-[0.12em] text-[#A3B899]">
                 {line2Words.map((word, i) => {
                   const isDirectConn = word === "direct" || word === "connection.";
                   return (
@@ -229,7 +229,7 @@ export function HeroSection({ onSelectSend, onSelectReceive }: HeroSectionProps)
                       y1="1"
                       x2="280"
                       y2="1"
-                      stroke="#6E3BFF"
+                      stroke="#A3B899"
                       strokeWidth="2"
                       initial={reduced || introPlayed ? false : { pathLength: 0 }}
                       animate={{ pathLength: 1 }}
@@ -245,7 +245,7 @@ export function HeroSection({ onSelectSend, onSelectReceive }: HeroSectionProps)
             </h1>
 
             {/* Supporting Copy (honest plain words per section 4.4) */}
-            <p className="text-base sm:text-lg text-[#9D94C7] leading-relaxed max-w-xl font-sans">
+            <p className="text-base sm:text-lg text-[#929690] leading-relaxed max-w-xl font-sans">
               <BlurText
                 text="Move files directly between your devices without intermediate storage. Streams peer-to-peer over local LAN or encrypted WebRTC without central cloud storage."
                 delay={0.35}
@@ -253,11 +253,11 @@ export function HeroSection({ onSelectSend, onSelectReceive }: HeroSectionProps)
               />
             </p>
 
-            <p className="flex items-center gap-2 font-mono text-xs text-[#9D94C7]">
+            <p className="flex items-center gap-2 font-mono text-xs text-[#929690]">
               <span>Direct path:</span>
               <RotatingText
                 items={["Phone → Windows PC", "Windows PC → Android TV", "Phone → Phone", "PC → Phone Pool"]}
-                className="font-semibold text-[#8A63FF]"
+                className="font-semibold text-[#B5C8AC]"
               />
             </p>
 
@@ -269,7 +269,7 @@ export function HeroSection({ onSelectSend, onSelectReceive }: HeroSectionProps)
                     ref={sendBtnRef}
                     type="button"
                     onClick={handleSendClick}
-                    className="px-5 py-3 rounded-full bg-[#6E3BFF] text-[#F1EDFF] font-mono font-medium text-xs hover:bg-[#8A63FF] active:translate-y-[1px] transition cursor-pointer flex items-center gap-2"
+                    className="px-5 py-3 rounded-full bg-[#A3B899] text-[#0C0D0C] font-mono font-medium text-xs hover:bg-[#B5C8AC] active:translate-y-[1px] transition cursor-pointer flex items-center gap-2"
                   >
                     <Send className="w-3.5 h-3.5" />
                     <span>Send Files</span>
@@ -283,9 +283,9 @@ export function HeroSection({ onSelectSend, onSelectReceive }: HeroSectionProps)
                     ref={receiveBtnRef}
                     type="button"
                     onClick={handleReceiveClick}
-                    className="px-5 py-3 rounded-full bg-[#171226] text-[#F1EDFF] border border-[#2E2450] font-mono font-medium text-xs hover:bg-[#241B42] hover:border-[#453873] active:translate-y-[1px] transition cursor-pointer flex items-center gap-2"
+                    className="px-5 py-3 rounded-full bg-[#1B1D1B] text-[#F2F3F0] border border-[#343934] font-mono font-medium text-xs hover:bg-[#252825] hover:border-[#414741] active:translate-y-[1px] transition cursor-pointer flex items-center gap-2"
                   >
-                    <Download className="w-3.5 h-3.5 text-[#6E3BFF]" />
+                    <Download className="w-3.5 h-3.5 text-[#A3B899]" />
                     <span>Receive Files</span>
                   </button>
                 </GlareHover>
@@ -296,9 +296,9 @@ export function HeroSection({ onSelectSend, onSelectReceive }: HeroSectionProps)
             </ClickSpark>
 
             {/* Trust pill */}
-            <div className="pt-2 flex items-center gap-4 text-xs font-mono text-[#9D94C7]">
+            <div className="pt-2 flex items-center gap-4 text-xs font-mono text-[#929690]">
               <span className="flex items-center gap-1.5">
-                <ShieldCheck className="w-3.5 h-3.5 text-[#6E3BFF]" />
+                <ShieldCheck className="w-3.5 h-3.5 text-[#A3B899]" />
                 <span>DTLS &amp; Ed25519 Pinning</span>
               </span>
               <span>•</span>
@@ -319,8 +319,8 @@ export function HeroSection({ onSelectSend, onSelectReceive }: HeroSectionProps)
 
         {/* Item 10: Scroll Cue (Bottom-left, 1px x 32px line with 5px sage dot travelling down) */}
         {showScrollCue && (
-          <div className="hidden sm:flex items-center gap-3 pt-6 text-[10px] font-mono text-[#9D94C7] select-none">
-            <div className="relative w-[1px] h-8 bg-[#2E2450] overflow-hidden">
+          <div className="hidden sm:flex items-center gap-3 pt-6 text-[10px] font-mono text-[#929690] select-none">
+            <div className="relative w-[1px] h-8 bg-[#343934] overflow-hidden">
               {!reduced && (
                 <motion.div
                   initial={{ y: 0, opacity: 0 }}
@@ -330,7 +330,7 @@ export function HeroSection({ onSelectSend, onSelectReceive }: HeroSectionProps)
                     repeat: Infinity,
                     ease: "easeInOut",
                   }}
-                  className="w-1.5 h-1.5 rounded-full bg-[#6E3BFF] -left-[2px] absolute"
+                  className="w-1.5 h-1.5 rounded-full bg-[#A3B899] -left-[2px] absolute"
                 />
               )}
             </div>

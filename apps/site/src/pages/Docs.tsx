@@ -81,24 +81,24 @@ export function Docs() {
   });
 
   return (
-    <div className="mx-auto max-w-4xl px-6 py-16 space-y-12 bg-[#0D0B16] text-[#F1EDFF]">
+    <div className="mx-auto max-w-4xl px-6 py-16 space-y-12 bg-[#0C0D0C] text-[#F2F3F0]">
       <Breadcrumbs trail={[{ label: "Docs" }]} />
 
       <div className="space-y-4">
-        <div className="font-mono text-[11px] uppercase tracking-wider text-[#9D94C7]">
+        <div className="font-mono text-[11px] uppercase tracking-wider text-[#929690]">
           Documentation &amp; Guides
         </div>
-        <h1 className="font-display text-3xl sm:text-4xl font-semibold tracking-tight text-[#F1EDFF]">
+        <h1 className="font-display text-3xl sm:text-4xl font-semibold tracking-tight text-[#F2F3F0]">
           NASend Documentation
         </h1>
-        <p className="text-base text-[#9D94C7] leading-relaxed max-w-2xl font-sans">
+        <p className="text-base text-[#929690] leading-relaxed max-w-2xl font-sans">
           Instructions for setting up, pairing, and configuring sovereign peer-to-peer storage across Windows, Android, Android TV, and web browsers.
         </p>
       </div>
 
       {/* Repository documentation references */}
-      <div className="p-5 rounded-xl border border-[#2E2450] bg-[#171226] space-y-2.5 text-xs font-mono">
-        <span className="text-[#F1EDFF] font-medium block">
+      <div className="p-5 rounded-xl border border-[#343934] bg-[#1B1D1B] space-y-2.5 text-xs font-mono">
+        <span className="text-[#F2F3F0] font-medium block">
           Repository Specifications &amp; Docs:
         </span>
         <AnimatedList
@@ -110,8 +110,8 @@ export function Docs() {
           ]}
           keyOf={(item) => item.label}
           render={(item) => (
-            <span className="text-[#9D94C7]">
-              <a href={item.href} target="_blank" rel="noopener noreferrer" className="text-[#8A63FF] hover:underline">
+            <span className="text-[#929690]">
+              <a href={item.href} target="_blank" rel="noopener noreferrer" className="text-[#B5C8AC] hover:underline">
                 {item.label}
               </a>{" "}
               — {item.desc}
@@ -121,13 +121,13 @@ export function Docs() {
       </div>
 
       {/* Step by step guides: one flow, gliding indicator, keyboard friendly */}
-      <div className="space-y-4 border-t border-[#2E2450] pt-8">
-        <h2 className="font-display text-lg font-semibold text-[#F1EDFF]">Setup guides</h2>
+      <div className="space-y-4 border-t border-[#343934] pt-8">
+        <h2 className="font-display text-lg font-semibold text-[#F2F3F0]">Setup guides</h2>
         <Stepper
           steps={guides.map((guide) => ({
             title: guide.title,
             content: (
-              <ol className="list-decimal space-y-1.5 pl-5 text-xs leading-relaxed text-[#9D94C7]">
+              <ol className="list-decimal space-y-1.5 pl-5 text-xs leading-relaxed text-[#929690]">
                 {guide.steps.map((step, index) => (
                   <li key={index}>{step}</li>
                 ))}
@@ -137,11 +137,11 @@ export function Docs() {
         />
       </div>
 
-      <div className="border-t border-[#2E2450] pt-6 flex items-center justify-between text-xs font-mono">
-        <Link to="/" className="text-[#6E3BFF] hover:underline">
+      <div className="border-t border-[#343934] pt-6 flex items-center justify-between text-xs font-mono">
+        <Link to="/" className="text-[#A3B899] hover:underline">
           ← Return to Home
         </Link>
-        <Link to="/security" className="text-[#6E3BFF] hover:underline">
+        <Link to="/security" className="text-[#A3B899] hover:underline">
           Review security model →
         </Link>
       </div>

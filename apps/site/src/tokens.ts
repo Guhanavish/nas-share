@@ -1,16 +1,16 @@
 /**
- * NASend Brand & Motion Tokens — MIDNIGHT HAN
+ * NASend Brand & Motion Tokens — GRAPHITE & SAGE
  *
  * Palette:
- * Primary background:   #0D0B16 (Han night)
- * Secondary surface:    #171226
- * Elevated surface:     #241B42
- * Deep contrast:        #060410 (ink, dark bands only)
- * Subtle borders:       #2E2450
- * Strong borders:       #453873
- * Primary text:         #F1EDFF
- * Secondary text:       #9D94C7
- * Signature Han Purple: #6E3BFF
+ * Primary background:   #0C0D0C (Han night)
+ * Secondary surface:    #1B1D1B
+ * Elevated surface:     #252825
+ * Deep contrast:        #080A08 (ink, dark bands only)
+ * Subtle borders:       #343934
+ * Strong borders:       #414741
+ * Primary text:         #F2F3F0
+ * Secondary text:       #929690
+ * Signature Han Purple: #A3B899
  *
  * Typography:
  * Primary UI:           Geist
@@ -27,27 +27,27 @@ export const TOKENS = {
   },
   colors: {
     bg: {
-      primary: "#0D0B16",
-      secondary: "#171226",
-      elevated: "#241B42",
-      deep: "#060410",
+      primary: "#0C0D0C",
+      secondary: "#1B1D1B",
+      elevated: "#252825",
+      deep: "#080A08",
     },
     border: {
-      subtle: "#2E2450",
-      strong: "#453873",
+      subtle: "#343934",
+      strong: "#414741",
     },
     text: {
-      primary: "#F1EDFF",
-      secondary: "#9D94C7",
+      primary: "#F2F3F0",
+      secondary: "#929690",
     },
-    // Signature Han Purple Accent (approx 10% visual distribution)
+    // Signature Sage Accent (approx 10% visual distribution)
     accent: {
-      primary: "#6E3BFF",
-      hover: "#8A63FF",
-      active: "#4A1FD6",
-      subtle: "rgba(110, 59, 255, 0.12)",
-      border: "rgba(110, 59, 255, 0.35)",
-      glow: "rgba(110, 59, 255, 0.2)",
+      primary: "#A3B899",
+      hover: "#B5C8AC",
+      active: "#8DA283",
+      subtle: "rgba(163, 184, 153, 0.12)",
+      border: "rgba(163, 184, 153, 0.35)",
+      glow: "rgba(163, 184, 153, 0.2)",
     },
   },
   typography: {

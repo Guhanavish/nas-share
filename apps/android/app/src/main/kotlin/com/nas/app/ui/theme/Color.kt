@@ -3,7 +3,7 @@ package com.nas.app.ui.theme
 import androidx.compose.ui.graphics.Color
 import com.nas.protocol.NasTokens
 
-// Midnight Han Design System — Source of Truth: apps/site
+// Graphite & Sage Design System — Source of Truth: apps/site
 val GraphiteDeep = Color(NasTokens.BG_DEEP)
 val GraphitePrimary = Color(NasTokens.BG_PRIMARY)
 val GraphiteSecondary = Color(NasTokens.BG_SECONDARY)
@@ -21,7 +21,7 @@ val SageActive = Color(NasTokens.SAGE_ACTIVE)
 val SageSubtle = Color(NasTokens.SAGE_SUBTLE)
 val SageBorder = Color(NasTokens.SAGE_BORDER)
 
-// Semantic tokens bound to Midnight Han
+// Semantic tokens bound to Graphite & Sage
 val DarkBackground = GraphitePrimary
 val DarkSurface = GraphiteSecondary
 val DarkSurfaceVariant = GraphiteElevated

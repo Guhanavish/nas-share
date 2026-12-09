@@ -122,13 +122,13 @@ export function SectionRail() {
             type="button"
             onClick={() => handleScrollTo(sec.id)}
             aria-current={isActive ? "true" : undefined}
-            className="group flex items-center gap-2.5 py-1 text-left cursor-pointer outline-none focus-visible:ring-1 focus-visible:ring-[#6E3BFF] rounded"
+            className="group flex items-center gap-2.5 py-1 text-left cursor-pointer outline-none focus-visible:ring-1 focus-visible:ring-[#A3B899] rounded"
           >
             {/* Tick line */}
             <motion.span
               animate={{
                 width: isActive ? 24 : 10,
-                backgroundColor: isActive ? "#6E3BFF" : "#2E2450",
+                backgroundColor: isActive ? "#A3B899" : "#343934",
               }}
               transition={{ duration: duration.fast, ease: ease.standard }}
               className="h-[1.5px] block rounded-full"
@@ -137,7 +137,7 @@ export function SectionRail() {
             {/* Number + Label */}
             <span
               className={`transition-colors duration-200 ${
-                isActive ? "text-[#F1EDFF] font-semibold" : "text-[#9D94C7] group-hover:text-[#F1EDFF]"
+                isActive ? "text-[#F2F3F0] font-semibold" : "text-[#929690] group-hover:text-[#F2F3F0]"
               }`}
             >
               {sec.num}
@@ -151,7 +151,7 @@ export function SectionRail() {
                   animate={{ opacity: 1, x: 0 }}
                   exit={{ opacity: 0, x: -4 }}
                   transition={{ duration: duration.fast, ease: ease.standard }}
-                  className="text-[#6E3BFF] font-medium tracking-wider whitespace-nowrap"
+                  className="text-[#A3B899] font-medium tracking-wider whitespace-nowrap"
                 >
                   {sec.label}
                 </motion.span>
