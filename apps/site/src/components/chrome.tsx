@@ -81,12 +81,12 @@ export function Navbar() {
         y: hidden ? "-100%" : 0,
       }}
       transition={{ duration: 0.28, ease: ease.standard }}
-      className="sticky top-0 z-50 w-full bg-[#0C0D0C]"
+      className="sticky top-0 z-50 w-full bg-[#F4F1EA]"
     >
       {/* Dynamic bottom border fading in on scroll (Item 13) */}
       <motion.div
         style={{ opacity: borderOpacity }}
-        className="absolute bottom-0 inset-x-0 h-[1px] bg-[#343934] pointer-events-none"
+        className="absolute bottom-0 inset-x-0 h-[1px] bg-[#DDD6C6] pointer-events-none"
       />
 
       <div className="mx-auto flex h-16 max-w-5xl items-center justify-between px-6">
@@ -107,7 +107,7 @@ export function Navbar() {
                   key={link.label}
                   type="button"
                   onClick={() => scrollTo(link.href)}
-                  className="relative py-1 text-[#929690] hover:text-[#F2F3F0] transition cursor-pointer link-underline"
+                  className="relative py-1 text-[#6A7078] hover:text-[#161A22] transition cursor-pointer link-underline"
                 >
                   {link.label}
                 </button>
@@ -115,7 +115,7 @@ export function Navbar() {
                 <Link
                   key={link.label}
                   to={`/#${link.href}`}
-                  className="relative py-1 text-[#929690] hover:text-[#F2F3F0] transition link-underline"
+                  className="relative py-1 text-[#6A7078] hover:text-[#161A22] transition link-underline"
                 >
                   {link.label}
                 </Link>
@@ -127,14 +127,14 @@ export function Navbar() {
                 key={link.label}
                 to={link.href}
                 className={`relative py-1 transition ${
-                  isActive ? "text-[#F2F3F0] font-semibold" : "text-[#929690] hover:text-[#F2F3F0] link-underline"
+                  isActive ? "text-[#161A22] font-semibold" : "text-[#6A7078] hover:text-[#161A22] link-underline"
                 }`}
               >
                 {link.label}
                 {isActive && (
                   <motion.div
                     layoutId="nav-indicator"
-                    className="absolute -bottom-[2px] left-0 right-0 h-[1.5px] bg-[#A3B899]"
+                    className="absolute -bottom-[2px] left-0 right-0 h-[1.5px] bg-[#1E4FD8]"
                     transition={TOKENS.motion.ease.spring}
                   />
                 )}
@@ -146,7 +146,7 @@ export function Navbar() {
             href={`https://github.com/${GITHUB_REPO}`}
             target="_blank"
             rel="noopener noreferrer"
-            className="py-1 text-[#929690] hover:text-[#F2F3F0] transition link-underline"
+            className="py-1 text-[#6A7078] hover:text-[#161A22] transition link-underline"
           >
             GitHub
           </a>
@@ -156,14 +156,14 @@ export function Navbar() {
             <button
               type="button"
               onClick={() => scrollTo("transfer")}
-              className="px-4 py-2 rounded-xl text-xs font-mono font-medium text-[#0C0D0C] bg-[#A3B899] hover:bg-[#B5C8AC] active:translate-y-px transition cursor-pointer"
+              className="px-4 py-2 rounded-xl text-xs font-mono font-medium text-[#F4F1EA] bg-[#1E4FD8] hover:bg-[#2B5CFF] active:translate-y-px transition cursor-pointer"
             >
               Transfer Files
             </button>
           ) : (
             <Link
               to="/#transfer"
-              className="px-4 py-2 rounded-xl text-xs font-mono font-medium text-[#0C0D0C] bg-[#A3B899] hover:bg-[#B5C8AC] active:translate-y-px transition"
+              className="px-4 py-2 rounded-xl text-xs font-mono font-medium text-[#F4F1EA] bg-[#1E4FD8] hover:bg-[#2B5CFF] active:translate-y-px transition"
             >
               Transfer Files
             </Link>
@@ -177,7 +177,7 @@ export function Navbar() {
             onClick={() => setOpen(!open)}
             aria-expanded={open}
             aria-controls="mobile-menu"
-            className="p-2 text-[#929690] hover:text-[#F2F3F0] active:translate-y-px cursor-pointer"
+            className="p-2 text-[#6A7078] hover:text-[#161A22] active:translate-y-px cursor-pointer"
             aria-label="Toggle menu"
           >
             {open ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
@@ -194,32 +194,32 @@ export function Navbar() {
             animate={{ opacity: 1, height: "auto" }}
             exit={{ opacity: 0, height: 0 }}
             transition={{ duration: duration.fast, ease: ease.standard }}
-            className="overflow-hidden md:hidden border-b border-[#343934] bg-[#1B1D1B] px-6 py-4 flex flex-col gap-3 text-xs font-mono"
+            className="overflow-hidden md:hidden border-b border-[#DDD6C6] bg-[#FFFFFF] px-6 py-4 flex flex-col gap-3 text-xs font-mono"
           >
-            <Link to="/#transfer" onClick={() => setOpen(false)} className="text-[#929690] hover:text-[#F2F3F0] py-1">
+            <Link to="/#transfer" onClick={() => setOpen(false)} className="text-[#6A7078] hover:text-[#161A22] py-1">
               Transfer Workspace
             </Link>
-            <Link to="/#how-it-works" onClick={() => setOpen(false)} className="text-[#929690] hover:text-[#F2F3F0] py-1">
+            <Link to="/#how-it-works" onClick={() => setOpen(false)} className="text-[#6A7078] hover:text-[#161A22] py-1">
               How it works
             </Link>
             <Link
               to="/security"
               onClick={() => setOpen(false)}
-              className={loc.pathname === "/security" ? "text-[#A3B899] font-medium py-1" : "text-[#929690] hover:text-[#F2F3F0] py-1"}
+              className={loc.pathname === "/security" ? "text-[#1E4FD8] font-medium py-1" : "text-[#6A7078] hover:text-[#161A22] py-1"}
             >
               Security Architecture
             </Link>
             <Link
               to="/docs"
               onClick={() => setOpen(false)}
-              className={loc.pathname === "/docs" ? "text-[#A3B899] font-medium py-1" : "text-[#929690] hover:text-[#F2F3F0] py-1"}
+              className={loc.pathname === "/docs" ? "text-[#1E4FD8] font-medium py-1" : "text-[#6A7078] hover:text-[#161A22] py-1"}
             >
               Documentation
             </Link>
             <Link
               to="/brand"
               onClick={() => setOpen(false)}
-              className={loc.pathname === "/brand" ? "text-[#A3B899] font-medium py-1" : "text-[#929690] hover:text-[#F2F3F0] py-1"}
+              className={loc.pathname === "/brand" ? "text-[#1E4FD8] font-medium py-1" : "text-[#6A7078] hover:text-[#161A22] py-1"}
             >
               Brand Assets
             </Link>
@@ -227,14 +227,14 @@ export function Navbar() {
               href={`https://github.com/${GITHUB_REPO}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-[#929690] hover:text-[#F2F3F0] py-1"
+              className="text-[#6A7078] hover:text-[#161A22] py-1"
             >
               GitHub ↗
             </a>
             <Link
               to="/#transfer"
               onClick={() => setOpen(false)}
-              className="mt-2 text-center py-2.5 rounded-xl font-medium text-[#0C0D0C] bg-[#A3B899] active:translate-y-px"
+              className="mt-2 text-center py-2.5 rounded-xl font-medium text-[#F4F1EA] bg-[#1E4FD8] active:translate-y-px"
             >
               Launch Transfer
             </Link>
@@ -250,20 +250,20 @@ export function Footer({ release }: { release?: ReleaseInfo | null }) {
   const { ease } = TOKENS.motion;
 
   return (
-    <footer className="border-t border-[#343934] bg-[#0C0D0C] py-16 text-xs text-[#929690]">
+    <footer className="border-t border-[#DDD6C6] bg-[#F4F1EA] py-16 text-xs text-[#6A7078]">
       <div className="mx-auto max-w-5xl px-6 space-y-12">
         {/* Item 35: Pairing Code signature brand element in footer with FlippingPairingCode */}
-        <div className="p-6 rounded-xl border border-[#343934] bg-[#1B1D1B] flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+        <div className="p-6 rounded-xl border border-[#DDD6C6] bg-[#FFFFFF] flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
           <div className="space-y-1">
             <div className="flex items-center gap-2">
-              <span className="font-mono text-[10px] uppercase tracking-wider text-[#A3B899]">
+              <span className="font-mono text-[10px] uppercase tracking-wider text-[#1E4FD8]">
                 Ephemeral Pairing Anchor
               </span>
-              <span className="text-[10px] font-mono text-[#929690] bg-[#252825] px-2 py-0.5 rounded border border-[#343934]">
+              <span className="text-[10px] font-mono text-[#6A7078] bg-[#E9E4D8] px-2 py-0.5 rounded border border-[#DDD6C6]">
                 TTL: 5m
               </span>
             </div>
-            <p className="font-display text-sm font-medium text-[#F2F3F0]">
+            <p className="font-display text-sm font-medium text-[#161A22]">
               Pair any phone, PC, or TV instantly with a single code.
             </p>
           </div>
@@ -272,18 +272,18 @@ export function Footer({ release }: { release?: ReleaseInfo | null }) {
         </div>
 
         {/* Item 35: Minimal 3-node line schematic scaled down, drawing on view */}
-        <div className="py-6 flex flex-col items-center justify-center border-y border-[#343934]/60">
-          <div className="font-mono text-[10px] uppercase tracking-wider text-[#929690] mb-4">
+        <div className="py-6 flex flex-col items-center justify-center border-y border-[#DDD6C6]/60">
+          <div className="font-mono text-[10px] uppercase tracking-wider text-[#6A7078] mb-4">
             Unified Device Cloud • Direct Topology
           </div>
           <svg
             viewBox="0 0 360 80"
-            className="w-full max-w-sm h-16 stroke-current text-[#929690]"
+            className="w-full max-w-sm h-16 stroke-current text-[#6A7078]"
             fill="none"
           >
             {/* Phone outline on left */}
             <rect x="20" y="15" width="28" height="50" rx="4" strokeWidth="1.5" />
-            <circle cx="34" cy="58" r="2" fill="#A3B899" />
+            <circle cx="34" cy="58" r="2" fill="#1E4FD8" />
 
             {/* PC outline in center */}
             <rect x="156" y="15" width="48" height="34" rx="2" strokeWidth="1.5" />
@@ -297,7 +297,7 @@ export function Footer({ release }: { release?: ReleaseInfo | null }) {
             {/* Connecting paths stroking in on view (Item 35: 0.8s pathLength, staggered 150ms) */}
             <motion.path
               d="M 48 40 L 156 32"
-              stroke="#A3B899"
+              stroke="#1E4FD8"
               strokeWidth="1.5"
               strokeDasharray="4 4"
               initial={reduced ? false : { pathLength: 0, opacity: 0 }}
@@ -307,7 +307,7 @@ export function Footer({ release }: { release?: ReleaseInfo | null }) {
             />
             <motion.path
               d="M 204 32 L 292 34"
-              stroke="#A3B899"
+              stroke="#1E4FD8"
               strokeWidth="1.5"
               strokeDasharray="4 4"
               initial={reduced ? false : { pathLength: 0, opacity: 0 }}
@@ -322,37 +322,37 @@ export function Footer({ release }: { release?: ReleaseInfo | null }) {
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <NasendLogo size={18} animateOnMount={false} />
-            <span className="font-mono text-[11px] text-[#929690]">
+            <span className="font-mono text-[11px] text-[#6A7078]">
               {release?.tag ? `${release.tag} • ` : ""}MIT License
             </span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-6 font-mono text-[11px] text-[#929690]">
-            <Link to="/security" className="hover:text-[#F2F3F0] transition link-underline">
+          <div className="flex flex-wrap items-center gap-6 font-mono text-[11px] text-[#6A7078]">
+            <Link to="/security" className="hover:text-[#161A22] transition link-underline">
               Security
             </Link>
-            <Link to="/docs" className="hover:text-[#F2F3F0] transition link-underline">
+            <Link to="/docs" className="hover:text-[#161A22] transition link-underline">
               Documentation
             </Link>
-            <Link to="/brand" className="hover:text-[#F2F3F0] transition link-underline">
+            <Link to="/brand" className="hover:text-[#161A22] transition link-underline">
               Brand Assets
             </Link>
             <a
               href={`https://github.com/${GITHUB_REPO}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="hover:text-[#F2F3F0] transition link-underline"
+              className="hover:text-[#161A22] transition link-underline"
             >
               GitHub ↗
             </a>
           </div>
         </div>
 
-        <div className="border-t border-[#343934]/60 pt-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-[11px] font-mono">
+        <div className="border-t border-[#DDD6C6]/60 pt-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-[11px] font-mono">
           <p>
             No user accounts. Zero external file storage. Signaling coordinated via Cloudflare Workers.
           </p>
-          <p className="text-[#A3B899]">Port 8743 • DTLS • Local-First</p>
+          <p className="text-[#1E4FD8]">Port 8743 • DTLS • Local-First</p>
         </div>
       </div>
     </footer>

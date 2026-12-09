@@ -1,17 +1,17 @@
 /**
- * NASend Brand & Motion Tokens — GRAPHITE & SAGE
- * 
+ * NASend Brand & Motion Tokens — PORCELAIN & COBALT
+ *
  * Palette:
- * Primary background:   #0C0D0C
- * Secondary surface:    #1B1D1B
- * Elevated surface:     #252825
- * Deep contrast:        #080A08
- * Subtle borders:       #343934
- * Strong borders:       #414741
- * Primary text:         #F2F3F0
- * Secondary text:       #929690
- * Signature sage:       #A3B899
- * 
+ * Primary background:   #F4F1EA (warm porcelain)
+ * Secondary surface:    #FFFFFF
+ * Elevated surface:     #E9E4D8
+ * Deep contrast:        #14181F (ink, dark bands only)
+ * Subtle borders:       #DDD6C6
+ * Strong borders:       #C4BBA6
+ * Primary text:         #161A22
+ * Secondary text:       #6A7078
+ * Signature cobalt:     #1E4FD8
+ *
  * Typography:
  * Primary UI:           Geist
  * Display:              Space Grotesk
@@ -27,27 +27,27 @@ export const TOKENS = {
   },
   colors: {
     bg: {
-      primary: "#0C0D0C",
-      secondary: "#1B1D1B",
-      elevated: "#252825",
-      deep: "#080A08",
+      primary: "#F4F1EA",
+      secondary: "#FFFFFF",
+      elevated: "#E9E4D8",
+      deep: "#14181F",
     },
     border: {
-      subtle: "#343934",
-      strong: "#414741",
+      subtle: "#DDD6C6",
+      strong: "#C4BBA6",
     },
     text: {
-      primary: "#F2F3F0",
-      secondary: "#929690",
+      primary: "#161A22",
+      secondary: "#6A7078",
     },
-    // Signature Sage Accent (approx 10% visual distribution)
+    // Signature Cobalt Accent (approx 10% visual distribution)
     accent: {
-      primary: "#A3B899",
-      hover: "#B5C8AC",
-      active: "#8DA283",
-      subtle: "rgba(163, 184, 153, 0.12)",
-      border: "rgba(163, 184, 153, 0.35)",
-      glow: "rgba(163, 184, 153, 0.2)",
+      primary: "#1E4FD8",
+      hover: "#2B5CFF",
+      active: "#1638A8",
+      subtle: "rgba(30, 79, 216, 0.12)",
+      border: "rgba(30, 79, 216, 0.35)",
+      glow: "rgba(30, 79, 216, 0.2)",
     },
   },
   typography: {

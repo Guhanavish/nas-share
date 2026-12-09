@@ -33,18 +33,18 @@ export default function App() {
   };
 
   return (
-    <div className="flex h-screen bg-[#0C0D0C] text-[#F2F3F0] font-sans antialiased">
+    <div className="flex h-screen bg-[#F4F1EA] text-[#161A22] font-sans antialiased">
       {/* Sidebar navigation */}
-      <aside className="w-64 bg-[#1B1D1B] border-r border-[#343934] flex flex-col justify-between p-4 flex-shrink-0 select-none">
+      <aside className="w-72 bg-[#FFFFFF] border-r border-[#DDD6C6] flex flex-col justify-between p-4 flex-shrink-0 select-none shadow-[1px_0_0_0_rgba(20,24,31,0.04)]">
         <div className="space-y-6">
           {/* Logo / Brand Header */}
           <div className="flex items-center gap-3 px-2 py-2">
-            <div className="w-9 h-9 rounded-xl bg-[#0C0D0C] border border-[#343934] flex items-center justify-center shadow-sm overflow-hidden p-1">
+            <div className="w-9 h-9 rounded-xl bg-[#F4F1EA] border border-[#DDD6C6] flex items-center justify-center shadow-sm overflow-hidden p-1">
               <img src="/logo.png" alt="Nasend Emblem" className="w-full h-full object-contain" />
             </div>
             <div>
-              <h1 className="font-display font-bold text-base leading-tight text-[#F2F3F0] tracking-tight">Nasend</h1>
-              <p className="text-xs text-[#A3B899] font-mono">v0.1.0 • P2P NAS</p>
+              <h1 className="font-display font-bold text-base leading-tight text-[#161A22] tracking-tight">Nasend</h1>
+              <p className="text-xs text-[#1E4FD8] font-mono">v0.1.0 • P2P NAS</p>
             </div>
           </div>
 
@@ -64,20 +64,20 @@ export default function App() {
         </div>
 
         {/* Local device status footer */}
-        <div className="bg-[#0C0D0C] border border-[#343934] rounded-xl p-3 flex items-center justify-between">
+        <div className="bg-[#F4F1EA] border border-[#DDD6C6] rounded-xl p-3 flex items-center justify-between">
           <div className="truncate mr-2">
-            <p className="text-xs text-[#929690]">This Device</p>
-            <p className="text-sm font-semibold text-[#F2F3F0] truncate">{localDeviceName}</p>
+            <p className="text-xs text-[#6A7078]">This Device</p>
+            <p className="text-sm font-semibold text-[#161A22] truncate">{localDeviceName}</p>
           </div>
           <span
-            className="w-2.5 h-2.5 rounded-full bg-[#A3B899] shadow-[0_0_8px_rgba(163,184,153,0.5)] animate-pulse flex-shrink-0"
+            className="w-2.5 h-2.5 rounded-full bg-[#1E4FD8] shadow-[0_0_8px_rgba(30, 79, 216,0.5)] animate-pulse flex-shrink-0"
             title="P2P Service Active"
           />
         </div>
       </aside>
 
       {/* Main Content Area */}
-      <main className="flex-1 overflow-y-auto bg-[#0C0D0C]">
+      <main className="flex-1 overflow-y-auto bg-[#F4F1EA]">
         {activeTab === "devices" && (
           <DevicesPage
             onSelectDevice={handleSelectDevice}

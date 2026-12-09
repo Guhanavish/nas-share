@@ -27,7 +27,7 @@ export function SpotlightCard({
         aria-hidden
         className="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100"
         style={{
-          background: `radial-gradient(${radius}px circle at var(--mx, 50%) var(--my, 50%), rgba(163,184,153,0.14), transparent 60%)`,
+          background: `radial-gradient(${radius}px circle at var(--mx, 50%) var(--my, 50%), rgba(30, 79, 216,0.14), transparent 60%)`,
         }}
       />
       <div className="relative">{children}</div>
@@ -93,7 +93,7 @@ export function DotGrid({
     >
       <defs>
         <pattern id="nasend-dot-grid" width={spacing} height={spacing} patternUnits="userSpaceOnUse">
-          <circle cx="1" cy="1" r="1" fill="#343934" />
+          <circle cx="1" cy="1" r="1" fill="#DDD6C6" />
         </pattern>
       </defs>
       <rect width="100%" height="100%" fill="url(#nasend-dot-grid)" />

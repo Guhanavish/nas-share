@@ -48,19 +48,19 @@ export function ConnectionVisualizer({
   ];
 
   return (
-    <div className="w-full p-4 rounded-xl border border-[#343934] bg-[#1B1D1B] space-y-4">
+    <div className="w-full p-4 rounded-xl border border-[#DDD6C6] bg-[#FFFFFF] space-y-4">
       {/* Topology Header */}
-      <div className="flex items-center justify-between text-xs font-mono text-[#929690] pb-2 border-b border-[#343934]">
+      <div className="flex items-center justify-between text-xs font-mono text-[#6A7078] pb-2 border-b border-[#DDD6C6]">
         <span className="flex items-center gap-1.5">
           <span
             className={`w-2 h-2 rounded-full transition-colors ${
               isConnected
-                ? "bg-[#A3B899]"
+                ? "bg-[#1E4FD8]"
                 : state === "connecting" || state === "waiting"
-                ? "bg-[#A3B899]/60 motion-safe:animate-pulse"
+                ? "bg-[#1E4FD8]/60 motion-safe:animate-pulse"
                 : isFailed
                 ? "bg-rose-400"
-                : "bg-[#414741]"
+                : "bg-[#C4BBA6]"
             }`}
           />
           <span className="uppercase tracking-wider">
@@ -81,7 +81,7 @@ export function ConnectionVisualizer({
         </span>
 
         {code && (
-          <span className="text-[#A3B899] font-medium tracking-wider">
+          <span className="text-[#1E4FD8] font-medium tracking-wider">
             Room: {code}
           </span>
         )}
@@ -94,26 +94,26 @@ export function ConnectionVisualizer({
           <div
             className={`w-11 h-11 rounded-lg border flex items-center justify-center transition-colors ${
               isConnected
-                ? "border-[#A3B899] bg-[#252825] text-[#A3B899]"
-                : "border-[#343934] bg-[#252825] text-[#F2F3F0]"
+                ? "border-[#1E4FD8] bg-[#E9E4D8] text-[#1E4FD8]"
+                : "border-[#DDD6C6] bg-[#E9E4D8] text-[#161A22]"
             }`}
           >
             <PcIcon size={20} />
           </div>
-          <span className="text-[11px] font-mono text-[#929690]">{senderLabel}</span>
+          <span className="text-[11px] font-mono text-[#6A7078]">{senderLabel}</span>
         </div>
 
         {/* Center Connecting Path */}
         <div className="relative flex-1 mx-4 sm:mx-8 h-8 flex items-center">
           {/* Base hairline connection wire */}
-          <div className="w-full h-[1.5px] bg-[#343934]" />
+          <div className="w-full h-[1.5px] bg-[#DDD6C6]" />
 
           {/* Active Sage Connection Line */}
           <motion.div
             initial={{ scaleX: 0 }}
             animate={{ scaleX: isConnected ? 1 : state === "connecting" ? 0.5 : 0 }}
             transition={{ duration: duration.normal, ease: ease.standard }}
-            className="absolute inset-x-0 h-[1.5px] bg-[#A3B899] origin-left"
+            className="absolute inset-x-0 h-[1.5px] bg-[#1E4FD8] origin-left"
           />
 
           {/* Transfer particles moving between devices */}
@@ -127,7 +127,7 @@ export function ConnectionVisualizer({
                   duration: 1.2,
                   ease: "linear",
                 }}
-                className="w-2 h-2 rounded-full bg-[#A3B899]"
+                className="w-2 h-2 rounded-full bg-[#1E4FD8]"
               />
               <motion.div
                 initial={{ x: "-30%" }}
@@ -138,13 +138,13 @@ export function ConnectionVisualizer({
                   delay: 0.4,
                   ease: "linear",
                 }}
-                className="w-1.5 h-1.5 rounded-full bg-[#A3B899]/70"
+                className="w-1.5 h-1.5 rounded-full bg-[#1E4FD8]/70"
               />
             </div>
           )}
 
           {/* Protocol pill badge in center (honest label: Demo) */}
-          <div className="absolute left-1/2 -translate-x-1/2 px-2.5 py-0.5 rounded-full bg-[#0C0D0C] border border-[#343934] text-[11px] font-mono text-[#929690] select-none">
+          <div className="absolute left-1/2 -translate-x-1/2 px-2.5 py-0.5 rounded-full bg-[#F4F1EA] border border-[#DDD6C6] text-[11px] font-mono text-[#6A7078] select-none">
             Demo
           </div>
         </div>
@@ -154,19 +154,19 @@ export function ConnectionVisualizer({
           <div
             className={`w-11 h-11 rounded-lg border flex items-center justify-center transition-colors ${
               isConnected
-                ? "border-[#A3B899] bg-[#252825] text-[#A3B899]"
-                : "border-[#343934] bg-[#252825] text-[#929690]"
+                ? "border-[#1E4FD8] bg-[#E9E4D8] text-[#1E4FD8]"
+                : "border-[#DDD6C6] bg-[#E9E4D8] text-[#6A7078]"
             }`}
           >
             <PhoneIcon size={20} />
           </div>
-          <span className="text-[11px] font-mono text-[#929690]">{receiverLabel}</span>
+          <span className="text-[11px] font-mono text-[#6A7078]">{receiverLabel}</span>
         </div>
       </div>
 
       {/* Handshake Stepper */}
       {currentStepIdx >= 0 && (
-        <div className="pt-2 border-t border-[#343934]/60">
+        <div className="pt-2 border-t border-[#DDD6C6]/60">
           <div className="grid grid-cols-4 gap-2">
             {stepperSteps.map((step, idx) => {
               const isPast = currentStepIdx > idx;
@@ -177,9 +177,9 @@ export function ConnectionVisualizer({
                   <div className="flex items-center w-full justify-center relative">
                     {/* Connector line between stepper dots */}
                     {idx > 0 && (
-                      <div className="absolute right-1/2 left-[-50%] top-1/2 -translate-y-1/2 h-[1px] bg-[#343934] -z-0">
+                      <div className="absolute right-1/2 left-[-50%] top-1/2 -translate-y-1/2 h-[1px] bg-[#DDD6C6] -z-0">
                         <div
-                          className="h-full bg-[#A3B899] origin-left transition-all duration-300"
+                          className="h-full bg-[#1E4FD8] origin-left transition-all duration-300"
                           style={{
                             transform: `scaleX(${isPast || isCurrent ? 1 : 0})`,
                           }}
@@ -191,23 +191,23 @@ export function ConnectionVisualizer({
                     <div
                       className={`relative z-10 w-4 h-4 rounded-full flex items-center justify-center border transition-colors ${
                         isPast
-                          ? "bg-[#A3B899] border-[#A3B899] text-[#0C0D0C]"
+                          ? "bg-[#1E4FD8] border-[#1E4FD8] text-[#F4F1EA]"
                           : isCurrent
-                          ? "bg-[#252825] border-[#A3B899] text-[#A3B899]"
-                          : "bg-[#0C0D0C] border-[#343934] text-transparent"
+                          ? "bg-[#E9E4D8] border-[#1E4FD8] text-[#1E4FD8]"
+                          : "bg-[#F4F1EA] border-[#DDD6C6] text-transparent"
                       }`}
                     >
                       {isPast ? (
                         <Check className="w-2.5 h-2.5 stroke-[3]" />
                       ) : isCurrent ? (
                         <>
-                          <div className="w-1.5 h-1.5 rounded-full bg-[#A3B899]" />
+                          <div className="w-1.5 h-1.5 rounded-full bg-[#1E4FD8]" />
                           {!reduced && (
                             <motion.span
                               initial={{ scale: 1, opacity: 0.8 }}
                               animate={{ scale: 2.2, opacity: 0 }}
                               transition={{ duration: 1.2, repeat: Infinity, ease: "easeOut" }}
-                              className="absolute inset-0 rounded-full border border-[#A3B899]"
+                              className="absolute inset-0 rounded-full border border-[#1E4FD8]"
                             />
                           )}
                         </>
@@ -218,10 +218,10 @@ export function ConnectionVisualizer({
                   <span
                     className={`font-mono text-[10px] tracking-tight ${
                       isCurrent
-                        ? "text-[#A3B899] font-medium"
+                        ? "text-[#1E4FD8] font-medium"
                         : isPast
-                        ? "text-[#F2F3F0]"
-                        : "text-[#929690]"
+                        ? "text-[#161A22]"
+                        : "text-[#6A7078]"
                     }`}
                   >
                     {step.label}

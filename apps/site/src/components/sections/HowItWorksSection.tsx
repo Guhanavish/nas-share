@@ -107,7 +107,7 @@ export function HowItWorksSection() {
     <section
       id="how-it-works"
       ref={sectionRef}
-      className="relative bg-[#0C0D0C] overflow-hidden"
+      className="relative bg-[#F4F1EA] overflow-hidden"
     >
       <div
         ref={pinnedContentRef}
@@ -123,9 +123,9 @@ export function HowItWorksSection() {
         {/* 3 Connected Steps Grid with Item 17 connector line */}
         <div className="relative">
           {/* Connector Line behind cards (Item 17) */}
-          <div className="hidden md:block absolute top-1/2 left-10 right-10 -translate-y-1/2 h-[1px] bg-[#343934] z-0">
+          <div className="hidden md:block absolute top-1/2 left-10 right-10 -translate-y-1/2 h-[1px] bg-[#DDD6C6] z-0">
             <motion.div
-              className="h-full bg-[#A3B899] origin-left"
+              className="h-full bg-[#1E4FD8] origin-left"
               style={{
                 scaleX: scrollProgress > 0 ? scrollProgress : (activeStep + 0.5) / 3,
               }}
@@ -144,20 +144,20 @@ export function HowItWorksSection() {
                   onClick={() => handleStepClick(idx)}
                   className={`relative p-6 sm:p-7 rounded-xl border transition-all cursor-pointer select-none space-y-5 ${
                     isActive
-                      ? "border-[#A3B899] bg-[#1B1D1B]"
-                      : "border-[#343934] bg-[#1B1D1B] hover:border-[#414741] hover:bg-[#252825]"
+                      ? "border-[#1E4FD8] bg-[#FFFFFF]"
+                      : "border-[#DDD6C6] bg-[#FFFFFF] hover:border-[#C4BBA6] hover:bg-[#E9E4D8]"
                   }`}
                 >
                   {/* Step Header with Num & Icon */}
                   <div className="flex items-center justify-between">
-                    <span className="font-mono text-xs font-semibold text-[#A3B899] bg-[#252825] px-2 py-0.5 rounded border border-[#343934]">
+                    <span className="font-mono text-xs font-semibold text-[#1E4FD8] bg-[#E9E4D8] px-2 py-0.5 rounded border border-[#DDD6C6]">
                       Step {step.num}
                     </span>
                     <div
                       className={`p-2.5 rounded-lg border transition-colors ${
                         isActive
-                          ? "border-[#A3B899] bg-[#252825] text-[#A3B899]"
-                          : "border-[#343934] bg-[#0C0D0C] text-[#929690]"
+                          ? "border-[#1E4FD8] bg-[#E9E4D8] text-[#1E4FD8]"
+                          : "border-[#DDD6C6] bg-[#F4F1EA] text-[#6A7078]"
                       }`}
                     >
                       <Icon className="w-5 h-5" />
@@ -165,17 +165,17 @@ export function HowItWorksSection() {
                   </div>
 
                   <div className="space-y-2">
-                    <h3 className="font-display text-lg font-semibold text-[#F2F3F0] tracking-tight">
+                    <h3 className="font-display text-lg font-semibold text-[#161A22] tracking-tight">
                       {step.title}
                     </h3>
-                    <p className="text-xs sm:text-sm text-[#929690] leading-relaxed">
+                    <p className="text-xs sm:text-sm text-[#6A7078] leading-relaxed">
                       {step.desc}
                     </p>
                   </div>
 
-                  <div className="pt-2 border-t border-[#343934]/60 flex items-center justify-between text-[11px] font-mono text-[#929690]">
+                  <div className="pt-2 border-t border-[#DDD6C6]/60 flex items-center justify-between text-[11px] font-mono text-[#6A7078]">
                     <span>{step.badge}</span>
-                    {isActive && <Check className="w-3.5 h-3.5 text-[#A3B899]" />}
+                    {isActive && <Check className="w-3.5 h-3.5 text-[#1E4FD8]" />}
                   </div>
                 </div>
               );
@@ -184,9 +184,9 @@ export function HowItWorksSection() {
         </div>
 
         {/* Item 18: Live Step Verification Box with AnimatePresence & CountUpNumber */}
-        <div className="p-6 rounded-xl border border-[#343934] bg-[#1B1D1B] flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+        <div className="p-6 rounded-xl border border-[#DDD6C6] bg-[#FFFFFF] flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
           <div className="flex items-center gap-4">
-            <div className="w-10 h-10 rounded-lg border border-[#343934] bg-[#252825] flex items-center justify-center text-[#A3B899] shrink-0">
+            <div className="w-10 h-10 rounded-lg border border-[#DDD6C6] bg-[#E9E4D8] flex items-center justify-center text-[#1E4FD8] shrink-0">
               <ArrowRight className="w-5 h-5" />
             </div>
 
@@ -199,7 +199,7 @@ export function HowItWorksSection() {
                 transition={{ duration: 0.22, ease: ease.standard }}
                 className="space-y-0.5"
               >
-                <div className="font-display font-medium text-sm text-[#F2F3F0]">
+                <div className="font-display font-medium text-sm text-[#161A22]">
                   {activeStep === 0 && (
                     <span>Staging binary payload into 64 KB memory chunks</span>
                   )}
@@ -213,13 +213,13 @@ export function HowItWorksSection() {
                         end={1024}
                         duration={1200}
                         suffix=" chunks (simulated)"
-                        className="text-[#A3B899] font-bold"
+                        className="text-[#1E4FD8] font-bold"
                       />
                     </span>
                   )}
                 </div>
 
-                <p className="font-mono text-[11px] text-[#929690]">
+                <p className="font-mono text-[11px] text-[#6A7078]">
                   {activeStep === 0 && "HTTP :8743 • In-memory sliding buffer"}
                   {activeStep === 1 && "Ed25519 identity exchange • DTLS channel"}
                   {activeStep === 2 && "Direct P2P DataChannel • Zero central storage"}
@@ -229,8 +229,8 @@ export function HowItWorksSection() {
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            <span className="w-2 h-2 rounded-full bg-[#A3B899] motion-safe:animate-pulse" />
-            <span className="font-mono text-xs text-[#A3B899]">
+            <span className="w-2 h-2 rounded-full bg-[#1E4FD8] motion-safe:animate-pulse" />
+            <span className="font-mono text-xs text-[#1E4FD8]">
               Files are never stored on a server
             </span>
           </div>

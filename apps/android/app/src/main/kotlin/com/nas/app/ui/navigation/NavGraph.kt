@@ -45,7 +45,7 @@ sealed class Screen(val route: String, val title: String, val icon: androidx.com
     object Pool : Screen("pool", "Pool", Icons.Default.Layers)
     object Share : Screen("share", "Share", Icons.Default.Share)
     object Sync : Screen("sync", "Sync", Icons.Default.Sync)
-    object Transfers : Screen("transfers", "Transfers", Icons.Default.SwapVert)
+    object Transfers : Screen("transfers", "Transfer", Icons.Default.SwapVert)
     object PoolManage : Screen("pool/manage", "Pool Nodes", Icons.Default.Settings)
     object Files : Screen("files/{address}/{deviceName}", "Files", Icons.Default.Folder) {
         fun createRoute(address: String, deviceName: String) =
@@ -234,11 +234,11 @@ fun MainAppNavigation() {
             },
             bottomBar = {
                 if (!posture.useTopTabs && isPrimaryTab) {
-                    NavigationBar {
+                    NavigationBar(containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp) {
                         TABS.forEach { screen ->
                             NavigationBarItem(
                                 icon = { Icon(screen.icon, contentDescription = screen.title) },
-                                label = { Text(screen.title) },
+                                label = { Text(screen.title, maxLines = 1, softWrap = false) },
                                 selected = selectedRoute == screen.route,
                                 onClick = { navigateTab(screen.route) }
                             )

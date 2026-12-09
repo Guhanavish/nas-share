@@ -55,7 +55,8 @@ data class TrustedDevice(
     val pubkey: String,
     @SerialName("pinned_at") val pinnedAt: Long,
     @SerialName("last_seen") val lastSeen: Long? = null,
-    @SerialName("is_revoked") val isRevoked: Boolean = false
+    @SerialName("is_revoked") val isRevoked: Boolean = false,
+    @SerialName("auth_grant") val authGrant: String? = null
 )
 
 // ---------------------------------------------------------------------------
@@ -362,9 +363,23 @@ data class PairingHello(
 )
 
 @Serializable
+data class AuthorizationGrant(
+    @SerialName("target_device_id") val targetDeviceId: String,
+    @SerialName("caller_device_id") val callerDeviceId: String,
+    @SerialName("target_pubkey") val targetPubkey: String,
+    @SerialName("expires_at") val expiresAt: Long,
+    val signature: String
+) {
+    fun canonicalBytes(callerPubkey: String): ByteArray {
+        return "nasend-auth-grant-v1:$targetDeviceId:$callerDeviceId:${callerPubkey.lowercase()}:$expiresAt".toByteArray(Charsets.UTF_8)
+    }
+}
+
+@Serializable
 data class PairingSign(
     val type: String = "pairing_sign",
-    val signature: String
+    val signature: String,
+    val grant: AuthorizationGrant? = null
 )
 
 @Serializable
@@ -373,6 +388,37 @@ data class PairingComplete(
     val ok: Boolean,
     val message: String? = null
 )
+
+// ---------------------------------------------------------------------------
+// WebRTC DataChannel Mutual Authentication
+// ---------------------------------------------------------------------------
+@Serializable
+data class DataChannelAuthChallenge(
+    val type: String = "auth_challenge",
+    val nonce: String,
+    @SerialName("session_id") val sessionId: String,
+    val timestamp: Long
+)
+
+@Serializable
+data class DataChannelAuthResponse(
+    val type: String = "auth_response",
+    val pubkey: String,
+    val signature: String,
+    val nonce: String
+)
+
+object DataChannelAuth {
+    fun canonicalBytes(
+        sessionId: String,
+        challengerDeviceId: String,
+        responderDeviceId: String,
+        nonce: String,
+        timestamp: Long
+    ): ByteArray {
+        return "nasend-datachannel-auth-v2:$sessionId:$challengerDeviceId:$responderDeviceId:$nonce:$timestamp".toByteArray(Charsets.UTF_8)
+    }
+}
 
 // ---------------------------------------------------------------------------
 // ICE / TURN
@@ -414,21 +460,21 @@ data class DiscoveredDevice(
 // Design System Tokens — Graphite & Sage
 // ---------------------------------------------------------------------------
 object NasTokens {
-    const val BG_PRIMARY = 0xFF0C0D0C
-    const val BG_SECONDARY = 0xFF1B1D1B
-    const val BG_ELEVATED = 0xFF252825
-    const val BG_DEEP = 0xFF080A08
+    const val BG_PRIMARY = 0xFFF4F1EA
+    const val BG_SECONDARY = 0xFFFFFFFF
+    const val BG_ELEVATED = 0xFFE9E4D8
+    const val BG_DEEP = 0xFF14181F
 
-    const val BORDER_SUBTLE = 0xFF343934
-    const val BORDER_STRONG = 0xFF414741
+    const val BORDER_SUBTLE = 0xFFDDD6C6
+    const val BORDER_STRONG = 0xFFC4BBA6
 
-    const val TEXT_PRIMARY = 0xFFF2F3F0
-    const val TEXT_SECONDARY = 0xFF929690
+    const val TEXT_PRIMARY = 0xFF161A22
+    const val TEXT_SECONDARY = 0xFF6A7078
 
-    const val SAGE_ACCENT = 0xFFA3B899
-    const val SAGE_HOVER = 0xFFB5C8AC
-    const val SAGE_ACTIVE = 0xFF8DA283
-    const val SAGE_SUBTLE = 0x1FA3B899
-    const val SAGE_BORDER = 0x59A3B899
+    const val SAGE_ACCENT = 0xFF1E4FD8
+    const val SAGE_HOVER = 0xFF2B5CFF
+    const val SAGE_ACTIVE = 0xFF1638A8
+    const val SAGE_SUBTLE = 0x1F1E4FD8
+    const val SAGE_BORDER = 0x591E4FD8
 }
 

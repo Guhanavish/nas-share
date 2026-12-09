@@ -102,26 +102,26 @@ export const PairingDialog: React.FC<PairingDialogProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4">
-      <div className="w-full max-w-md bg-[#1B1D1B] border border-[#343934] rounded-2xl p-6 shadow-2xl relative text-[#F2F3F0]">
+      <div className="w-full max-w-md bg-[#FFFFFF] border border-[#DDD6C6] rounded-2xl p-6 shadow-2xl relative text-[#161A22]">
         <button
           onClick={onClose}
-          className="absolute top-4 right-4 text-[#929690] hover:text-[#F2F3F0] rounded-lg p-1 hover:bg-[#252825] transition"
+          className="absolute top-4 right-4 text-[#6A7078] hover:text-[#161A22] rounded-lg p-1 hover:bg-[#E9E4D8] transition"
         >
           <X className="w-5 h-5" />
         </button>
 
-        <h2 className="text-xl font-display font-bold mb-4 text-[#F2F3F0]">
+        <h2 className="text-xl font-display font-bold mb-4 text-[#161A22]">
           {mode === "show" ? "Share This Device" : "Pair With Device"}
         </h2>
 
         {/* Tab switch */}
-        <div className="flex bg-[#0C0D0C] border border-[#343934] p-1 rounded-xl mb-6">
+        <div className="flex bg-[#F4F1EA] border border-[#DDD6C6] p-1 rounded-xl mb-6">
           <button
             onClick={() => setMode("enter")}
             className={`flex-1 py-2 text-sm font-medium rounded-lg transition ${
               mode === "enter"
-                ? "bg-[#252825] text-[#A3B899] border border-[#343934] shadow-sm font-semibold"
-                : "text-[#929690] hover:text-[#F2F3F0]"
+                ? "bg-[#E9E4D8] text-[#1E4FD8] border border-[#DDD6C6] shadow-sm font-semibold"
+                : "text-[#6A7078] hover:text-[#161A22]"
             }`}
           >
             Enter Code
@@ -130,8 +130,8 @@ export const PairingDialog: React.FC<PairingDialogProps> = ({
             onClick={() => initShowMode()}
             className={`flex-1 py-2 text-sm font-medium rounded-lg transition ${
               mode === "show"
-                ? "bg-[#252825] text-[#A3B899] border border-[#343934] shadow-sm font-semibold"
-                : "text-[#929690] hover:text-[#F2F3F0]"
+                ? "bg-[#E9E4D8] text-[#1E4FD8] border border-[#DDD6C6] shadow-sm font-semibold"
+                : "text-[#6A7078] hover:text-[#161A22]"
             }`}
           >
             Show Code / QR
@@ -140,38 +140,38 @@ export const PairingDialog: React.FC<PairingDialogProps> = ({
 
         {mode === "show" ? (
           <div className="flex flex-col items-center">
-            <div className="bg-[#F2F3F0] p-3.5 rounded-xl mb-4 shadow-sm border border-[#343934]">
-              <QRCodeSVG value={qrValue} size={180} fgColor="#0C0D0C" />
+            <div className="bg-white p-3.5 rounded-xl mb-4 shadow-sm border border-[#DDD6C6]">
+              <QRCodeSVG value={qrValue} size={180} fgColor="#14181F" />
             </div>
 
-            <div className="flex items-center gap-3 bg-[#0C0D0C] px-5 py-2.5 rounded-xl mb-2 border border-[#343934]">
-              <span className="font-mono text-2xl font-bold tracking-widest text-[#A3B899]">
+            <div className="flex items-center gap-3 bg-[#F4F1EA] px-5 py-2.5 rounded-xl mb-2 border border-[#DDD6C6]">
+              <span className="font-mono text-2xl font-bold tracking-widest text-[#1E4FD8]">
                 {code || "••••-••••"}
               </span>
               <button
                 onClick={handleCopy}
-                className="text-[#929690] hover:text-[#F2F3F0] transition p-1 hover:bg-[#252825] rounded-lg"
+                className="text-[#6A7078] hover:text-[#161A22] transition p-1 hover:bg-[#E9E4D8] rounded-lg"
                 title="Copy code"
               >
-                {copied ? <Check className="w-4 h-4 text-[#A3B899]" /> : <Copy className="w-4 h-4" />}
+                {copied ? <Check className="w-4 h-4 text-[#1E4FD8]" /> : <Copy className="w-4 h-4" />}
               </button>
               <button
                 onClick={initShowMode}
-                className="text-[#929690] hover:text-[#F2F3F0] transition p-1 hover:bg-[#252825] rounded-lg"
+                className="text-[#6A7078] hover:text-[#161A22] transition p-1 hover:bg-[#E9E4D8] rounded-lg"
                 title="Generate new unique code"
               >
                 <RefreshCw className="w-4 h-4" />
               </button>
             </div>
 
-            <p className="text-xs text-[#929690] font-mono mt-1">
+            <p className="text-xs text-[#6A7078] font-mono mt-1">
               Expires in {Math.floor(timeLeft / 60)}:
               {String(timeLeft % 60).padStart(2, "0")}
             </p>
           </div>
         ) : (
           <div className="flex flex-col">
-            <label className="text-xs font-semibold text-[#929690] mb-2 uppercase tracking-wider font-mono">
+            <label className="text-xs font-semibold text-[#6A7078] mb-2 uppercase tracking-wider font-mono">
               Enter 8-Character Pairing Code
             </label>
             <div className="mb-4 flex justify-center">
@@ -183,7 +183,7 @@ export const PairingDialog: React.FC<PairingDialogProps> = ({
             <button
               onClick={handleJoin}
               disabled={loading || inputCode.replace("-", "").length !== 8}
-              className="w-full py-3 bg-[#A3B899] hover:bg-[#B5C8AC] active:bg-[#8DA283] disabled:opacity-40 text-[#0C0D0C] font-semibold rounded-xl flex items-center justify-center gap-2 transition text-sm shadow-sm"
+              className="w-full py-3 bg-[#1E4FD8] hover:bg-[#2B5CFF] active:bg-[#1638A8] disabled:opacity-40 text-[#F4F1EA] font-semibold rounded-xl flex items-center justify-center gap-2 transition text-sm shadow-sm"
             >
               {loading && <Loader2 className="w-4 h-4 animate-spin" />}
               Connect & Verify
@@ -192,7 +192,7 @@ export const PairingDialog: React.FC<PairingDialogProps> = ({
         )}
 
         {statusMessage && (
-          <p className="mt-4 text-center text-sm font-medium text-[#A3B899] font-mono">
+          <p className="mt-4 text-center text-sm font-medium text-[#1E4FD8] font-mono">
             {statusMessage}
           </p>
         )}

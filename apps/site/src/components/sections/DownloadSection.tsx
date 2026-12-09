@@ -155,7 +155,7 @@ export function DownloadSection({ release, releaseStatus = "ok" }: DownloadSecti
   }
 
   return (
-    <section id="download" className="relative py-24 bg-[#0C0D0C] overflow-hidden">
+    <section id="download" className="relative py-24 bg-[#F4F1EA] overflow-hidden">
       <div className="mx-auto max-w-5xl px-6 space-y-12">
         <SectionHeader
           eyebrow="Releases & Binaries"
@@ -164,20 +164,20 @@ export function DownloadSection({ release, releaseStatus = "ok" }: DownloadSecti
         />
 
         {/* Release Status & Detected Platform Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-4 p-4 rounded-xl border border-[#343934] bg-[#1B1D1B] text-xs font-mono">
+        <div className="flex flex-wrap items-center justify-between gap-4 p-4 rounded-xl border border-[#DDD6C6] bg-[#FFFFFF] text-xs font-mono">
           <div className="flex items-center gap-3">
             <div
               className={`w-2 h-2 rounded-full ${
-                release ? "bg-[#A3B899] motion-safe:animate-pulse" : "bg-[#414741]"
+                release ? "bg-[#1E4FD8] motion-safe:animate-pulse" : "bg-[#C4BBA6]"
               }`}
             />
-            <span className="text-[#F2F3F0] font-medium">
+            <span className="text-[#161A22] font-medium">
               {release ? `Release: ${release.tag}` : "Release: None published"}
             </span>
             {release?.publishedAt && (
               <>
-                <span className="text-[#929690] hidden sm:inline">•</span>
-                <span className="text-[#929690] hidden sm:inline">
+                <span className="text-[#6A7078] hidden sm:inline">•</span>
+                <span className="text-[#6A7078] hidden sm:inline">
                   Published: {new Date(release.publishedAt).toLocaleDateString()}
                 </span>
               </>
@@ -186,7 +186,7 @@ export function DownloadSection({ release, releaseStatus = "ok" }: DownloadSecti
 
           <div className="flex items-center gap-3">
             {detectedOs !== "Other" && (
-              <span className="text-[11px] font-mono text-[#A3B899] bg-[#252825] px-2.5 py-0.5 rounded border border-[#343934]">
+              <span className="text-[11px] font-mono text-[#1E4FD8] bg-[#E9E4D8] px-2.5 py-0.5 rounded border border-[#DDD6C6]">
                 Detected OS: {detectedOs}
               </span>
             )}
@@ -194,7 +194,7 @@ export function DownloadSection({ release, releaseStatus = "ok" }: DownloadSecti
               href={releasesPage}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-[#A3B899] hover:underline"
+              className="text-[#1E4FD8] hover:underline"
             >
               All GitHub Releases ↗
             </a>
@@ -203,10 +203,10 @@ export function DownloadSection({ release, releaseStatus = "ok" }: DownloadSecti
 
         {/* Honest platform compatibility notice (T18) */}
         {isUnsupportedPlatform && (
-          <div className="p-4 rounded-xl border border-[#343934] bg-[#1B1D1B] flex items-start gap-3 text-xs text-[#929690]">
-            <AlertCircle className="w-4 h-4 text-[#A3B899] shrink-0 mt-0.5" />
+          <div className="p-4 rounded-xl border border-[#DDD6C6] bg-[#FFFFFF] flex items-start gap-3 text-xs text-[#6A7078]">
+            <AlertCircle className="w-4 h-4 text-[#1E4FD8] shrink-0 mt-0.5" />
             <p>
-              NASend isn't available for <span className="text-[#F2F3F0] font-semibold">{detectedOs}</span> yet.
+              NASend isn't available for <span className="text-[#161A22] font-semibold">{detectedOs}</span> yet.
               Android and Windows (x86-64) builds are listed below.
             </p>
           </div>
@@ -216,20 +216,20 @@ export function DownloadSection({ release, releaseStatus = "ok" }: DownloadSecti
         {releaseStatus === "loading" ? (
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             {[1, 2, 3].map((i) => (
-              <div key={i} className="p-6 rounded-xl border border-[#343934] bg-[#1B1D1B] h-64 animate-pulse" />
+              <div key={i} className="p-6 rounded-xl border border-[#DDD6C6] bg-[#FFFFFF] h-64 animate-pulse" />
             ))}
           </div>
         ) : !release || releaseStatus === "none" || binaries.length === 0 ? (
           /* Honest Empty State when no release has been published yet */
-          <div className="p-10 rounded-xl border border-[#343934] bg-[#1B1D1B] text-center space-y-4 max-w-xl mx-auto">
-            <div className="w-12 h-12 rounded-full border border-[#343934] bg-[#252825] flex items-center justify-center mx-auto text-[#A3B899]">
+          <div className="p-10 rounded-xl border border-[#DDD6C6] bg-[#FFFFFF] text-center space-y-4 max-w-xl mx-auto">
+            <div className="w-12 h-12 rounded-full border border-[#DDD6C6] bg-[#E9E4D8] flex items-center justify-center mx-auto text-[#1E4FD8]">
               <AlertCircle className="w-5 h-5" />
             </div>
             <div className="space-y-1">
-              <h3 className="font-display text-lg font-semibold text-[#F2F3F0]">
+              <h3 className="font-display text-lg font-semibold text-[#161A22]">
                 No release published yet
               </h3>
-              <p className="text-xs sm:text-sm text-[#929690]">
+              <p className="text-xs sm:text-sm text-[#6A7078]">
                 Native binaries will appear here automatically once release v0.1.0 is published on GitHub.
               </p>
             </div>
@@ -238,7 +238,7 @@ export function DownloadSection({ release, releaseStatus = "ok" }: DownloadSecti
                 href={`https://github.com/${GITHUB_REPO}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#252825] border border-[#343934] text-xs font-mono text-[#A3B899] hover:bg-[#343934] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A3B899]"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#E9E4D8] border border-[#DDD6C6] text-xs font-mono text-[#1E4FD8] hover:bg-[#DDD6C6] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E4FD8]"
               >
                 <span>View Repository on GitHub</span>
                 <span>↗</span>
@@ -255,42 +255,42 @@ export function DownloadSection({ release, releaseStatus = "ok" }: DownloadSecti
               return (
                 <SpotlightCard
                   key={bin.id}
-                  className={`rounded-xl border bg-[#1B1D1B] transition-colors ${
-                    isMatch ? "border-[#A3B899]" : "border-[#343934] hover:border-[#414741]"
+                  className={`rounded-[24px] border bg-[#FFFFFF] transition-colors ${
+                    isMatch ? "border-[#1E4FD8]" : "border-[#DDD6C6] hover:border-[#C4BBA6]"
                   }`}
                 >
                 <div className="p-6 flex flex-col justify-between space-y-6 h-full">
                   <div className="space-y-4">
                     <div className="flex items-center justify-between">
-                      <span className="font-mono text-xs font-semibold text-[#A3B899] bg-[#252825] px-2 py-0.5 rounded border border-[#343934]">
+                      <span className="font-mono text-xs font-semibold text-[#1E4FD8] bg-[#E9E4D8] px-2 py-0.5 rounded border border-[#DDD6C6]">
                         {bin.os}
                       </span>
                       {isMatch && (
-                        <span className="font-mono text-[10px] text-[#A3B899] bg-[#252825] px-2 py-0.5 rounded border border-[#A3B899]">
+                        <span className="font-mono text-[10px] text-[#1E4FD8] bg-[#E9E4D8] px-2 py-0.5 rounded border border-[#1E4FD8]">
                           Detected
                         </span>
                       )}
                     </div>
 
                     <div className="space-y-1">
-                      <h3 className="font-display text-base font-semibold text-[#F2F3F0]">
+                      <h3 className="font-display text-base font-semibold text-[#161A22]">
                         {bin.asset.name}
                       </h3>
-                      <p className="text-xs text-[#929690]">{bin.type}</p>
-                      <p className="font-mono text-[11px] text-[#929690] pt-1">
+                      <p className="text-xs text-[#6A7078]">{bin.type}</p>
+                      <p className="font-mono text-[11px] text-[#6A7078] pt-1">
                         Arch: {bin.arch} • Size: {formatBytes(bin.asset.size)}
                       </p>
                     </div>
                   </div>
 
-                  <div className="space-y-4 pt-4 border-t border-[#343934]/60">
+                  <div className="space-y-4 pt-4 border-t border-[#DDD6C6]/60">
                     {/* Direct link for reliable downloads (T2.6) */}
                     <a
                       href={bin.asset.url}
                       download={bin.asset.name}
                       rel="noopener"
                       onClick={() => handleStarted(bin.id, bin.asset.name)}
-                      className="relative w-full py-3 rounded-lg overflow-hidden border border-[#A3B899] bg-[#252825] text-xs font-mono font-medium text-[#F2F3F0] hover:text-[#0C0D0C] hover:bg-[#A3B899] transition-colors cursor-pointer select-none text-center block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A3B899]"
+                      className="relative w-full py-3 rounded-lg overflow-hidden border border-[#1E4FD8] bg-[#E9E4D8] text-xs font-mono font-medium text-[#161A22] hover:text-[#F4F1EA] hover:bg-[#1E4FD8] transition-colors cursor-pointer select-none text-center block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E4FD8]"
                     >
                       {/* Animated feedback fill on click only */}
                       {isStarted && !reduced && (
@@ -298,15 +298,15 @@ export function DownloadSection({ release, releaseStatus = "ok" }: DownloadSecti
                           initial={{ scaleX: 0 }}
                           animate={{ scaleX: 1 }}
                           transition={{ duration: 0.6, ease: "linear" }}
-                          className="absolute inset-0 bg-[#A3B899] origin-left pointer-events-none"
+                          className="absolute inset-0 bg-[#1E4FD8] origin-left pointer-events-none"
                         />
                       )}
 
                       <span className="relative z-10 flex items-center justify-center gap-2">
                         {isStarted ? (
                           <>
-                            <Check className="w-3.5 h-3.5 text-[#0C0D0C]" />
-                            <span className="text-[#0C0D0C]">Download started</span>
+                            <Check className="w-3.5 h-3.5 text-[#F4F1EA]" />
+                            <span className="text-[#F4F1EA]">Download started</span>
                           </>
                         ) : (
                           <>
@@ -329,10 +329,10 @@ export function DownloadSection({ release, releaseStatus = "ok" }: DownloadSecti
                                 [bin.id]: !prev[bin.id],
                               }))
                             }
-                            className="flex items-center justify-between w-full text-[#929690] hover:text-[#F2F3F0] transition cursor-pointer"
+                            className="flex items-center justify-between w-full text-[#6A7078] hover:text-[#161A22] transition cursor-pointer"
                           >
                             <span className="flex items-center gap-1.5">
-                              <ShieldCheck className="w-3.5 h-3.5 text-[#A3B899]" />
+                              <ShieldCheck className="w-3.5 h-3.5 text-[#1E4FD8]" />
                               <span>Show checksum</span>
                             </span>
                             <ChevronDown
@@ -343,15 +343,15 @@ export function DownloadSection({ release, releaseStatus = "ok" }: DownloadSecti
                           </button>
 
                           {isExpanded && (
-                            <div className="mt-2 p-2.5 rounded bg-[#0C0D0C] border border-[#343934] space-y-2">
+                            <div className="mt-2 p-2.5 rounded bg-[#F4F1EA] border border-[#DDD6C6] space-y-2">
                               <div className="flex items-start justify-between gap-2">
-                                <span className="text-[10px] text-[#A3B899] break-all select-all font-mono">
+                                <span className="text-[10px] text-[#1E4FD8] break-all select-all font-mono">
                                   {bin.checksum}
                                 </span>
                                 <button
                                   type="button"
                                   onClick={() => handleCopy(bin.checksum!, "checksum")}
-                                  className="text-[#929690] hover:text-[#F2F3F0] shrink-0 p-1"
+                                  className="text-[#6A7078] hover:text-[#161A22] shrink-0 p-1"
                                   title="Copy SHA-256"
                                   aria-label="Copy SHA-256"
                                 >
@@ -359,14 +359,14 @@ export function DownloadSection({ release, releaseStatus = "ok" }: DownloadSecti
                                 </button>
                               </div>
 
-                              <div className="pt-2 border-t border-[#343934] text-[10px] text-[#929690] space-y-1">
-                                <p className="font-semibold text-[#F2F3F0]">Local verification:</p>
+                              <div className="pt-2 border-t border-[#DDD6C6] text-[10px] text-[#6A7078] space-y-1">
+                                <p className="font-semibold text-[#161A22]">Local verification:</p>
                                 {bin.os === "Windows" ? (
-                                  <code className="block bg-[#1B1D1B] p-1 rounded text-[#F2F3F0] break-all">
+                                  <code className="block bg-[#FFFFFF] p-1 rounded text-[#161A22] break-all">
                                     Get-FileHash .\{bin.asset.name} -Algorithm SHA256
                                   </code>
                                 ) : (
-                                  <code className="block bg-[#1B1D1B] p-1 rounded text-[#F2F3F0] break-all">
+                                  <code className="block bg-[#FFFFFF] p-1 rounded text-[#161A22] break-all">
                                     shasum -a 256 {bin.asset.name}
                                   </code>
                                 )}
@@ -375,8 +375,8 @@ export function DownloadSection({ release, releaseStatus = "ok" }: DownloadSecti
                           )}
                         </div>
                       ) : (
-                        <div className="p-2 rounded bg-[#0C0D0C] border border-[#343934] text-[#929690] flex items-center gap-1.5">
-                          <AlertCircle className="w-3.5 h-3.5 text-[#929690] shrink-0" />
+                        <div className="p-2 rounded bg-[#F4F1EA] border border-[#DDD6C6] text-[#6A7078] flex items-center gap-1.5">
+                          <AlertCircle className="w-3.5 h-3.5 text-[#6A7078] shrink-0" />
                           <span>Checksum not published</span>
                         </div>
                       )}
@@ -390,24 +390,24 @@ export function DownloadSection({ release, releaseStatus = "ok" }: DownloadSecti
         )}
 
         {/* Quick CLI Installation Snippet */}
-        <div className="p-6 rounded-xl border border-[#343934] bg-[#1B1D1B] space-y-4">
+        <div className="p-6 rounded-xl border border-[#DDD6C6] bg-[#FFFFFF] space-y-4">
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2 text-xs font-mono text-[#F2F3F0]">
-              <Terminal className="w-4 h-4 text-[#A3B899]" />
+            <div className="flex items-center gap-2 text-xs font-mono text-[#161A22]">
+              <Terminal className="w-4 h-4 text-[#1E4FD8]" />
               <span>Direct Winget / Cargo Installation (Windows)</span>
             </div>
             <button
               type="button"
               onClick={() => handleCopy("cargo install nas-share-desktop", "command")}
-              className="text-xs font-mono text-[#A3B899] hover:underline cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#A3B899]"
+              className="text-xs font-mono text-[#1E4FD8] hover:underline cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#1E4FD8]"
             >
               Copy
             </button>
           </div>
 
-          <div className="p-3.5 rounded-lg bg-[#0C0D0C] border border-[#343934] font-mono text-xs text-[#F2F3F0] flex items-center justify-between overflow-x-auto">
+          <div className="p-3.5 rounded-lg bg-[#F4F1EA] border border-[#DDD6C6] font-mono text-xs text-[#161A22] flex items-center justify-between overflow-x-auto">
             <code>cargo install nas-share-desktop</code>
-            <span className="text-[11px] text-[#929690] pl-4">Rust / Axum runtime</span>
+            <span className="text-[11px] text-[#6A7078] pl-4">Rust / Axum runtime</span>
           </div>
         </div>
       </div>

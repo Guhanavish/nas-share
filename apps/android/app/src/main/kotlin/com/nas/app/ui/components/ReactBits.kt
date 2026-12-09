@@ -100,7 +100,7 @@ fun StatusMark(
         val ringColor = when (status) {
             MarkStatus.Error -> Color(0xFFEF4444)
             MarkStatus.Done -> color
-            else -> Color(0xFF414741)
+            else -> Color(0xFFC4BBA6)
         }
 
         drawCircle(

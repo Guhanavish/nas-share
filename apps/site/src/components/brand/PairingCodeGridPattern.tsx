@@ -52,7 +52,7 @@ export function PairingCodeGridPattern() {
       }}
       aria-hidden="true"
     >
-      <div className="font-mono text-[10px] tracking-[0.4em] leading-[2.2em] text-[#F2F3F0] grid grid-cols-[repeat(28,minmax(0,1fr))] text-center max-w-5xl mx-auto py-8">
+      <div className="font-mono text-[10px] tracking-[0.4em] leading-[2.2em] text-[#161A22] grid grid-cols-[repeat(28,minmax(0,1fr))] text-center max-w-5xl mx-auto py-8">
         {Array.from({ length: totalCells }).map((_, i) => (
           <span
             key={i}

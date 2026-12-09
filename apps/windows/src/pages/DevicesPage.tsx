@@ -279,26 +279,26 @@ export const DevicesPage: React.FC<DevicesPageProps> = ({
   };
 
   return (
-    <div className="p-8 max-w-5xl mx-auto space-y-8 text-[#F2F3F0]">
+    <div className="p-8 max-w-5xl mx-auto space-y-8 text-[#161A22]">
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-display font-bold tracking-tight text-[#F2F3F0]">Devices & Security</h1>
-          <p className="text-sm text-[#929690] mt-0.5">
+          <h1 className="text-2xl font-display font-bold tracking-tight text-[#161A22]">Devices & Security</h1>
+          <p className="text-sm text-[#6A7078] mt-0.5">
             Cryptographic identity, paired devices, and LAN access control
           </p>
         </div>
         <div className="flex items-center gap-3">
           <button
             onClick={loadDevices}
-            className="p-2.5 bg-[#1B1D1B] hover:bg-[#252825] border border-[#343934] rounded-xl text-[#F2F3F0] transition"
+            className="p-2.5 bg-[#FFFFFF] hover:bg-[#E9E4D8] border border-[#DDD6C6] rounded-xl text-[#161A22] transition"
             title="Refresh devices"
           >
             <RefreshCw className="w-4 h-4" />
           </button>
           <button
             onClick={onOpenPairing}
-            className="flex items-center gap-2 px-4 py-2.5 bg-[#A3B899] hover:bg-[#B5C8AC] active:bg-[#8DA283] text-[#0C0D0C] font-semibold text-sm rounded-xl transition shadow-sm"
+            className="flex items-center gap-2 px-4 py-2.5 bg-[#1E4FD8] hover:bg-[#2B5CFF] active:bg-[#1638A8] text-[#F4F1EA] font-semibold text-sm rounded-xl transition shadow-sm"
           >
             <QrCode className="w-4 h-4" />
             Pair Device
@@ -308,21 +308,21 @@ export const DevicesPage: React.FC<DevicesPageProps> = ({
 
       {/* Local Device Cryptographic Identity Card */}
       {localInfo && (
-        <div className="bg-[#1B1D1B] border border-[#343934] rounded-2xl p-6 space-y-5 shadow-sm">
-          <div className="flex items-center justify-between border-b border-[#343934] pb-4">
+        <div className="bg-[#FFFFFF] border border-[#DDD6C6] rounded-2xl p-6 space-y-5 shadow-sm">
+          <div className="flex items-center justify-between border-b border-[#DDD6C6] pb-4">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-[#A3B899]/10 text-[#A3B899] flex items-center justify-center border border-[#A3B899]/20">
+              <div className="w-10 h-10 rounded-xl bg-[#1E4FD8]/10 text-[#1E4FD8] flex items-center justify-center border border-[#1E4FD8]/20">
                 <Shield className="w-5 h-5" />
               </div>
               <div>
-                <h2 className="text-base font-display font-semibold text-[#F2F3F0]">This Device Identity</h2>
-                <p className="text-xs text-[#929690]">
+                <h2 className="text-base font-display font-semibold text-[#161A22]">This Device Identity</h2>
+                <p className="text-xs text-[#6A7078]">
                   Ed25519 Public Key & DPAPI-Protected Master Secret
                 </p>
               </div>
             </div>
             <div className="flex items-center gap-2">
-              <span className="flex items-center gap-1.5 px-3 py-1 text-xs font-semibold rounded-full bg-[#A3B899]/15 text-[#A3B899] border border-[#A3B899]/30">
+              <span className="flex items-center gap-1.5 px-3 py-1 text-xs font-semibold rounded-full bg-[#1E4FD8]/15 text-[#1E4FD8] border border-[#1E4FD8]/30">
                 <Lock className="w-3 h-3" />
                 DPAPI Hardware Protected
               </span>
@@ -330,42 +330,42 @@ export const DevicesPage: React.FC<DevicesPageProps> = ({
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="bg-[#0C0D0C] border border-[#343934] rounded-xl p-3.5 space-y-1">
+            <div className="bg-[#F4F1EA] border border-[#DDD6C6] rounded-xl p-3.5 space-y-1">
               <div className="flex items-center justify-between">
-                <span className="text-xs text-[#929690]">Device Name</span>
+                <span className="text-xs text-[#6A7078]">Device Name</span>
               </div>
-              <p className="text-sm font-semibold text-[#F2F3F0]">{localInfo.device_name}</p>
+              <p className="text-sm font-semibold text-[#161A22]">{localInfo.device_name}</p>
             </div>
 
-            <div className="bg-[#0C0D0C] border border-[#343934] rounded-xl p-3.5 space-y-1">
+            <div className="bg-[#F4F1EA] border border-[#DDD6C6] rounded-xl p-3.5 space-y-1">
               <div className="flex items-center justify-between">
-                <span className="text-xs text-[#929690]">Device ID</span>
+                <span className="text-xs text-[#6A7078]">Device ID</span>
                 <button
                   onClick={handleCopyId}
-                  className="text-[#929690] hover:text-[#F2F3F0] transition"
+                  className="text-[#6A7078] hover:text-[#161A22] transition"
                   title="Copy Device ID"
                 >
-                  {copiedId ? <Check className="w-3.5 h-3.5 text-[#A3B899]" /> : <Copy className="w-3.5 h-3.5" />}
+                  {copiedId ? <Check className="w-3.5 h-3.5 text-[#1E4FD8]" /> : <Copy className="w-3.5 h-3.5" />}
                 </button>
               </div>
-              <p className="text-sm font-mono text-[#F2F3F0] truncate">{localInfo.device_id}</p>
+              <p className="text-sm font-mono text-[#161A22] truncate">{localInfo.device_id}</p>
             </div>
           </div>
 
-          <div className="bg-[#0C0D0C] border border-[#343934] rounded-xl p-3.5 space-y-2">
+          <div className="bg-[#F4F1EA] border border-[#DDD6C6] rounded-xl p-3.5 space-y-2">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <Key className="w-3.5 h-3.5 text-[#A3B899]" />
-                <span className="text-xs font-medium text-[#F2F3F0]">Ed25519 Public Key</span>
+                <Key className="w-3.5 h-3.5 text-[#1E4FD8]" />
+                <span className="text-xs font-medium text-[#161A22]">Ed25519 Public Key</span>
               </div>
               <button
                 onClick={handleCopyKey}
-                className="flex items-center gap-1.5 px-2.5 py-1 bg-[#1B1D1B] hover:bg-[#252825] border border-[#343934] rounded-lg text-xs font-medium text-[#F2F3F0] transition"
+                className="flex items-center gap-1.5 px-2.5 py-1 bg-[#FFFFFF] hover:bg-[#E9E4D8] border border-[#DDD6C6] rounded-lg text-xs font-medium text-[#161A22] transition"
               >
                 {copiedKey ? (
                   <>
-                    <Check className="w-3 h-3 text-[#A3B899]" />
-                    <span className="text-[#A3B899]">Copied</span>
+                    <Check className="w-3 h-3 text-[#1E4FD8]" />
+                    <span className="text-[#1E4FD8]">Copied</span>
                   </>
                 ) : (
                   <>
@@ -375,7 +375,7 @@ export const DevicesPage: React.FC<DevicesPageProps> = ({
                 )}
               </button>
             </div>
-            <p className="text-xs font-mono text-[#929690] break-all select-all">
+            <p className="text-xs font-mono text-[#6A7078] break-all select-all">
               {localInfo.pubkey}
             </p>
           </div>
@@ -383,15 +383,15 @@ export const DevicesPage: React.FC<DevicesPageProps> = ({
       )}
 
       {/* Network Drives */}
-      <div className="bg-[#1B1D1B] border border-[#343934] rounded-2xl p-6 space-y-4 shadow-sm">
-        <div className="flex items-center justify-between border-b border-[#343934] pb-4">
+      <div className="bg-[#FFFFFF] border border-[#DDD6C6] rounded-2xl p-6 space-y-4 shadow-sm">
+        <div className="flex items-center justify-between border-b border-[#DDD6C6] pb-4">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-[#A3B899]/10 text-[#A3B899] flex items-center justify-center border border-[#A3B899]/20">
+            <div className="w-10 h-10 rounded-xl bg-[#1E4FD8]/10 text-[#1E4FD8] flex items-center justify-center border border-[#1E4FD8]/20">
               <HardDrive className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-base font-display font-semibold text-[#F2F3F0]">Network Drives</h2>
-              <p className="text-xs text-[#929690]">
+              <h2 className="text-base font-display font-semibold text-[#161A22]">Network Drives</h2>
+              <p className="text-xs text-[#6A7078]">
                 Open paired devices in Windows File Explorer
               </p>
             </div>
@@ -404,24 +404,24 @@ export const DevicesPage: React.FC<DevicesPageProps> = ({
                 setDriveMessage(String(err));
               }
             }}
-            className="px-3 py-2 bg-[#252825] hover:bg-[#2F332F] border border-[#343934] rounded-lg text-xs font-medium text-[#F2F3F0] transition"
+            className="px-3 py-2 bg-[#E9E4D8] hover:bg-[#2F332F] border border-[#DDD6C6] rounded-lg text-xs font-medium text-[#161A22] transition"
           >
             Setup Windows once
           </button>
         </div>
 
-        <div className="bg-[#0C0D0C] border border-[#343934] rounded-xl p-3.5">
-          <div className="flex items-center gap-2 text-xs text-[#929690]">
-            <MonitorUp className="w-3.5 h-3.5 text-[#A3B899]" />
+        <div className="bg-[#F4F1EA] border border-[#DDD6C6] rounded-xl p-3.5">
+          <div className="flex items-center gap-2 text-xs text-[#6A7078]">
+            <MonitorUp className="w-3.5 h-3.5 text-[#1E4FD8]" />
             This PC is reachable by other Nasend apps at
           </div>
-          <p className="text-sm font-mono text-[#F2F3F0] mt-1">
+          <p className="text-sm font-mono text-[#161A22] mt-1">
             {localIp ? `http://${localIp}:8743` : "No LAN address detected"}
           </p>
         </div>
 
-        <div className="bg-[#0C0D0C] border border-[#343934] rounded-xl p-3.5 space-y-2">
-          <label className="text-xs text-[#929690] block" htmlFor="drive-password">
+        <div className="bg-[#F4F1EA] border border-[#DDD6C6] rounded-xl p-3.5 space-y-2">
+          <label className="text-xs text-[#6A7078] block" htmlFor="drive-password">
             Drive password shown on the phone (optional)
           </label>
           <input
@@ -430,15 +430,15 @@ export const DevicesPage: React.FC<DevicesPageProps> = ({
             value={drivePassword}
             onChange={(e) => setDrivePassword(e.target.value)}
             placeholder="Paste the password from the phone's Storage Server card"
-            className="w-full bg-[#1B1D1B] border border-[#343934] rounded-lg px-3 py-2 text-sm font-mono text-[#F2F3F0] placeholder:text-[#676B66] outline-none focus:border-[#A3B899]"
+            className="w-full bg-[#FFFFFF] border border-[#DDD6C6] rounded-lg px-3 py-2 text-sm font-mono text-[#161A22] placeholder:text-[#9BA1AB] outline-none focus:border-[#1E4FD8]"
           />
-          <p className="text-[11px] text-[#929690]">
+          <p className="text-[11px] text-[#6A7078]">
             Paste it here to skip pairing. Leave empty to use the paired-device handshake.
           </p>
         </div>
 
-        <div className="bg-[#0C0D0C] border border-[#343934] rounded-xl p-3.5 space-y-2">
-          <label className="text-xs text-[#929690] block" htmlFor="manual-ip">
+        <div className="bg-[#F4F1EA] border border-[#DDD6C6] rounded-xl p-3.5 space-y-2">
+          <label className="text-xs text-[#6A7078] block" htmlFor="manual-ip">
             Device not listed? Enter its address
           </label>
           <div className="flex gap-2">
@@ -448,23 +448,23 @@ export const DevicesPage: React.FC<DevicesPageProps> = ({
               value={manualIp}
               onChange={(e) => setManualIp(e.target.value)}
               placeholder="192.168.1.25:8743"
-              className="flex-1 bg-[#1B1D1B] border border-[#343934] rounded-lg px-3 py-2 text-sm font-mono text-[#F2F3F0] placeholder:text-[#676B66] outline-none focus:border-[#A3B899]"
+              className="flex-1 bg-[#FFFFFF] border border-[#DDD6C6] rounded-lg px-3 py-2 text-sm font-mono text-[#161A22] placeholder:text-[#9BA1AB] outline-none focus:border-[#1E4FD8]"
             />
             <button
               onClick={handleManualAddress}
               disabled={driveBusy === manualIp.trim()}
-              className="px-3 py-2 bg-[#A3B899] hover:bg-[#B5C8AC] text-[#0C0D0C] font-semibold text-xs rounded-lg transition disabled:opacity-50"
+              className="px-3 py-2 bg-[#1E4FD8] hover:bg-[#2B5CFF] text-[#F4F1EA] font-semibold text-xs rounded-lg transition disabled:opacity-50"
             >
               Connect
             </button>
           </div>
-          <p className="text-[11px] text-[#929690]">
+          <p className="text-[11px] text-[#6A7078]">
             Works for any Nasend device on the same network, including Android TV.
           </p>
         </div>
 
         {driveMessage && (
-          <p className="text-xs text-[#A3B899] bg-[#A3B899]/10 border border-[#A3B899]/20 rounded-lg p-3">
+          <p className="text-xs text-[#1E4FD8] bg-[#1E4FD8]/10 border border-[#1E4FD8]/20 rounded-lg p-3">
             {driveMessage}
           </p>
         )}
@@ -474,17 +474,17 @@ export const DevicesPage: React.FC<DevicesPageProps> = ({
             {driveMappings.map((m) => (
               <div
                 key={m.device_id}
-                className="flex items-center justify-between bg-[#0C0D0C] border border-[#343934] rounded-xl p-3.5"
+                className="flex items-center justify-between bg-[#F4F1EA] border border-[#DDD6C6] rounded-xl p-3.5"
               >
                 <div>
-                  <p className="text-sm font-semibold text-[#F2F3F0]">{m.label}</p>
-                  <p className="text-xs font-mono text-[#929690]">
+                  <p className="text-sm font-semibold text-[#161A22]">{m.label}</p>
+                  <p className="text-xs font-mono text-[#6A7078]">
                     {m.drive_letter}\\ · {m.address}
                   </p>
                 </div>
                 <button
                   onClick={() => handleRemoveDrive(m.device_id)}
-                  className="p-2 rounded-lg border border-[#343934] text-[#929690] hover:text-[#F2F3F0] transition"
+                  className="p-2 rounded-lg border border-[#DDD6C6] text-[#6A7078] hover:text-[#161A22] transition"
                   title="Disconnect drive"
                 >
                   <Unplug className="w-4 h-4" />
@@ -493,7 +493,7 @@ export const DevicesPage: React.FC<DevicesPageProps> = ({
             ))}
           </div>
         ) : (
-          <p className="text-xs text-[#929690]">
+          <p className="text-xs text-[#6A7078]">
             Choose "Open as drive" on any discovered device below. Nasend picks a free letter and labels it with the device name.
           </p>
         )}
@@ -501,13 +501,13 @@ export const DevicesPage: React.FC<DevicesPageProps> = ({
 
       {/* Discovered on LAN */}
       <div className="space-y-4">
-        <h2 className="text-xs font-semibold uppercase tracking-wider text-[#A3B899] flex items-center gap-2 font-mono">
+        <h2 className="text-xs font-semibold uppercase tracking-wider text-[#1E4FD8] flex items-center gap-2 font-mono">
           <Wifi className="w-4 h-4" />
           Discovered on Local Network ({discovered.length})
         </h2>
 
         {discovered.length === 0 ? (
-          <div className="bg-[#1B1D1B] border border-[#343934] rounded-2xl p-6 text-center text-[#929690] text-sm">
+          <div className="bg-[#FFFFFF] border border-[#DDD6C6] rounded-2xl p-6 text-center text-[#6A7078] text-sm">
             Scanning local network via mDNS... Ensure other devices have Nasend running.
           </div>
         ) : (
@@ -516,18 +516,18 @@ export const DevicesPage: React.FC<DevicesPageProps> = ({
               <div
                 key={d.device_id || d.address}
                 onClick={() => onSelectDevice({ address: d.address, name: d.device_name })}
-                className="bg-[#1B1D1B] hover:bg-[#252825] border border-[#343934] rounded-2xl p-5 cursor-pointer transition flex items-center justify-between group"
+                className="bg-[#FFFFFF] hover:bg-[#E9E4D8] border border-[#DDD6C6] rounded-2xl p-5 cursor-pointer transition flex items-center justify-between group"
               >
                 <div className="flex items-center gap-4">
-                  <div className="w-12 h-12 rounded-xl bg-[#A3B899]/10 text-[#A3B899] flex items-center justify-center font-bold border border-[#A3B899]/20">
+                  <div className="w-12 h-12 rounded-xl bg-[#1E4FD8]/10 text-[#1E4FD8] flex items-center justify-center font-bold border border-[#1E4FD8]/20">
                     <Laptop className="w-6 h-6" />
                   </div>
                   <div>
-                    <h3 className="font-semibold text-[#F2F3F0] group-hover:text-[#A3B899] transition">
+                    <h3 className="font-semibold text-[#161A22] group-hover:text-[#1E4FD8] transition">
                       {d.device_name}
                     </h3>
-                    <p className="text-xs text-[#929690] font-mono mt-0.5">{d.address}</p>
-                    <p className="text-[11px] text-[#929690]/80 font-mono mt-0.5">
+                    <p className="text-xs text-[#6A7078] font-mono mt-0.5">{d.address}</p>
+                    <p className="text-[11px] text-[#6A7078]/80 font-mono mt-0.5">
                       Key: {computeFingerprint(d.pubkey)}
                     </p>
                   </div>
@@ -544,13 +544,13 @@ export const DevicesPage: React.FC<DevicesPageProps> = ({
                         });
                       }}
                       disabled={driveBusy === d.device_id}
-                      className="flex items-center gap-1.5 px-3 py-2 bg-[#A3B899] hover:bg-[#B5C8AC] text-[#0C0D0C] font-semibold text-xs rounded-lg transition disabled:opacity-50"
+                      className="flex items-center gap-1.5 px-3 py-2 bg-[#1E4FD8] hover:bg-[#2B5CFF] text-[#F4F1EA] font-semibold text-xs rounded-lg transition disabled:opacity-50"
                     >
                       <HardDrive className="w-3.5 h-3.5" />
                       {driveBusy === d.device_id ? "Mapping..." : "Open as drive"}
                     </button>
                   </GlareHover>
-                  <span className="px-2.5 py-1 text-xs font-semibold rounded-full bg-[#A3B899]/15 text-[#A3B899] border border-[#A3B899]/30 font-mono">
+                  <span className="px-2.5 py-1 text-xs font-semibold rounded-full bg-[#1E4FD8]/15 text-[#1E4FD8] border border-[#1E4FD8]/30 font-mono">
                     LAN Direct
                   </span>
                 </div>
@@ -562,17 +562,17 @@ export const DevicesPage: React.FC<DevicesPageProps> = ({
 
       {/* Trusted devices */}
       <div className="space-y-4">
-        <h2 className="text-xs font-semibold uppercase tracking-wider text-[#929690] flex items-center gap-2 font-mono">
+        <h2 className="text-xs font-semibold uppercase tracking-wider text-[#6A7078] flex items-center gap-2 font-mono">
           <Smartphone className="w-4 h-4" />
           Paired & Trusted Devices ({trusted.length})
         </h2>
 
         {trusted.length === 0 ? (
-          <div className="bg-[#1B1D1B] border border-[#343934] rounded-2xl p-6 text-center text-[#929690] text-sm">
+          <div className="bg-[#FFFFFF] border border-[#DDD6C6] rounded-2xl p-6 text-center text-[#6A7078] text-sm">
             No devices paired yet. Click "Pair Device" above to exchange single-use Crockford Base32 codes.
           </div>
         ) : (
-          <div className="divide-y divide-[#343934] bg-[#1B1D1B] border border-[#343934] rounded-2xl overflow-hidden">
+          <div className="divide-y divide-[#DDD6C6] bg-[#FFFFFF] border border-[#DDD6C6] rounded-2xl overflow-hidden">
             {trusted.map((t) => {
               const matched = discovered.find((d) => d.device_id === t.device_id);
               const isOnline = Boolean(matched);
@@ -590,7 +590,7 @@ export const DevicesPage: React.FC<DevicesPageProps> = ({
                   onClick={() => isOnline && onSelectDevice({ address, name: t.device_name })}
                   className={`p-5 flex items-center justify-between transition ${
                     isOnline
-                      ? "hover:bg-[#252825] cursor-pointer"
+                      ? "hover:bg-[#E9E4D8] cursor-pointer"
                       : "opacity-75 cursor-not-allowed"
                   }`}
                 >
@@ -598,25 +598,25 @@ export const DevicesPage: React.FC<DevicesPageProps> = ({
                     <div
                       className={`w-11 h-11 rounded-xl flex items-center justify-center border ${
                         isOnline
-                          ? "bg-[#A3B899]/10 text-[#A3B899] border-[#A3B899]/20"
-                          : "bg-[#252825] text-[#929690] border-[#343934]"
+                          ? "bg-[#1E4FD8]/10 text-[#1E4FD8] border-[#1E4FD8]/20"
+                          : "bg-[#E9E4D8] text-[#6A7078] border-[#DDD6C6]"
                       }`}
                     >
                       <Smartphone className="w-6 h-6" />
                     </div>
                     <div>
                       <div className="flex items-center gap-2">
-                        <h3 className="font-semibold text-[#F2F3F0]">{t.device_name}</h3>
+                        <h3 className="font-semibold text-[#161A22]">{t.device_name}</h3>
                         {isOnline ? (
-                          <span className="w-2 h-2 rounded-full bg-[#A3B899] shadow-[0_0_6px_rgba(163,184,153,0.6)]" title="Online" />
+                          <span className="w-2 h-2 rounded-full bg-[#1E4FD8] shadow-[0_0_6px_rgba(30, 79, 216,0.6)]" title="Online" />
                         ) : (
-                          <span className="w-2 h-2 rounded-full bg-[#929690]" title="Offline" />
+                          <span className="w-2 h-2 rounded-full bg-[#6A7078]" title="Offline" />
                         )}
                       </div>
-                      <p className="text-xs text-[#929690] font-mono mt-0.5">
+                      <p className="text-xs text-[#6A7078] font-mono mt-0.5">
                         Fingerprint: {computeFingerprint(t.pubkey)}
                       </p>
-                      <div className="flex items-center gap-3 text-[11px] text-[#929690] mt-1 font-mono">
+                      <div className="flex items-center gap-3 text-[11px] text-[#6A7078] mt-1 font-mono">
                         <span>Paired: {pairedDate}</span>
                         <span>•</span>
                         <span>Last Seen: {lastSeenDate}</span>
@@ -630,10 +630,10 @@ export const DevicesPage: React.FC<DevicesPageProps> = ({
                         e.stopPropagation();
                         handleOpenDiagnostics(t);
                       }}
-                      className="flex items-center gap-1.5 px-3 py-1.5 bg-[#252825] hover:bg-[#343934] text-[#F2F3F0] border border-[#343934] rounded-xl text-xs font-medium transition"
+                      className="flex items-center gap-1.5 px-3 py-1.5 bg-[#E9E4D8] hover:bg-[#DDD6C6] text-[#161A22] border border-[#DDD6C6] rounded-xl text-xs font-medium transition"
                       title="Run connection diagnostics"
                     >
-                      <Activity className="w-3.5 h-3.5 text-[#A3B899]" />
+                      <Activity className="w-3.5 h-3.5 text-[#1E4FD8]" />
                       Diagnostics
                     </button>
                     <button
@@ -655,14 +655,14 @@ export const DevicesPage: React.FC<DevicesPageProps> = ({
       {/* Security Audit Log */}
       <div className="space-y-4">
         <div className="flex items-center justify-between">
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-[#929690] flex items-center gap-2 font-mono">
+          <h2 className="text-xs font-semibold uppercase tracking-wider text-[#6A7078] flex items-center gap-2 font-mono">
             <History className="w-4 h-4" />
             Security Audit Log ({auditLogs.length})
           </h2>
           {auditLogs.length > 0 && (
             <button
               onClick={handleClearLogs}
-              className="text-xs text-[#929690] hover:text-[#F2F3F0] transition font-mono"
+              className="text-xs text-[#6A7078] hover:text-[#161A22] transition font-mono"
             >
               Clear Log
             </button>
@@ -670,27 +670,27 @@ export const DevicesPage: React.FC<DevicesPageProps> = ({
         </div>
 
         {auditLogs.length === 0 ? (
-          <div className="bg-[#1B1D1B] border border-[#343934] rounded-2xl p-6 text-center text-[#929690] text-sm">
+          <div className="bg-[#FFFFFF] border border-[#DDD6C6] rounded-2xl p-6 text-center text-[#6A7078] text-sm">
             No security events logged in this session.
           </div>
         ) : (
-          <div className="bg-[#1B1D1B] border border-[#343934] rounded-2xl divide-y divide-[#343934] overflow-hidden">
+          <div className="bg-[#FFFFFF] border border-[#DDD6C6] rounded-2xl divide-y divide-[#DDD6C6] overflow-hidden">
             {auditLogs.map((log) => (
-              <div key={log.id} className="p-4 flex items-start gap-3 hover:bg-[#252825]/50 transition">
+              <div key={log.id} className="p-4 flex items-start gap-3 hover:bg-[#E9E4D8]/50 transition">
                 <div className="mt-0.5">
-                  {log.type === "pairing" && <Key className="w-4 h-4 text-[#A3B899]" />}
+                  {log.type === "pairing" && <Key className="w-4 h-4 text-[#1E4FD8]" />}
                   {log.type === "revocation" && <AlertTriangle className="w-4 h-4 text-red-400" />}
-                  {log.type === "auth_success" && <Shield className="w-4 h-4 text-[#A3B899]" />}
+                  {log.type === "auth_success" && <Shield className="w-4 h-4 text-[#1E4FD8]" />}
                   {log.type === "auth_rejected" && <AlertTriangle className="w-4 h-4 text-amber-400" />}
                 </div>
                 <div className="flex-1">
                   <div className="flex items-center justify-between">
-                    <span className="text-sm font-medium text-[#F2F3F0]">{log.title}</span>
-                    <span className="text-[11px] text-[#929690] font-mono">
+                    <span className="text-sm font-medium text-[#161A22]">{log.title}</span>
+                    <span className="text-[11px] text-[#6A7078] font-mono">
                       {new Date(log.timestamp).toLocaleTimeString()}
                     </span>
                   </div>
-                  <p className="text-xs text-[#929690] mt-0.5">{log.detail}</p>
+                  <p className="text-xs text-[#6A7078] mt-0.5">{log.detail}</p>
                 </div>
               </div>
             ))}
@@ -701,22 +701,22 @@ export const DevicesPage: React.FC<DevicesPageProps> = ({
       {/* Diagnostics Modal */}
       {diagDevice && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4">
-          <div className="bg-[#1B1D1B] border border-[#343934] rounded-2xl max-w-lg w-full p-6 space-y-6 shadow-2xl animate-in fade-in zoom-in-95 duration-200">
-            <div className="flex items-center justify-between border-b border-[#343934] pb-4">
+          <div className="bg-[#FFFFFF] border border-[#DDD6C6] rounded-2xl max-w-lg w-full p-6 space-y-6 shadow-2xl animate-in fade-in zoom-in-95 duration-200">
+            <div className="flex items-center justify-between border-b border-[#DDD6C6] pb-4">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-[#A3B899]/10 text-[#A3B899] flex items-center justify-center border border-[#A3B899]/20">
-                  <Activity className="w-5 h-5 text-[#A3B899]" />
+                <div className="w-10 h-10 rounded-xl bg-[#1E4FD8]/10 text-[#1E4FD8] flex items-center justify-center border border-[#1E4FD8]/20">
+                  <Activity className="w-5 h-5 text-[#1E4FD8]" />
                 </div>
                 <div>
-                  <h3 className="text-base font-display font-semibold text-[#F2F3F0]">Connection Diagnostics</h3>
-                  <p className="text-xs text-[#929690] font-mono">
+                  <h3 className="text-base font-display font-semibold text-[#161A22]">Connection Diagnostics</h3>
+                  <p className="text-xs text-[#6A7078] font-mono">
                     {diagDevice.device_name} ({diagDevice.device_id.slice(0, 12)}...)
                   </p>
                 </div>
               </div>
               <button
                 onClick={() => setDiagDevice(null)}
-                className="p-1.5 text-[#929690] hover:text-[#F2F3F0] rounded-lg hover:bg-[#252825] transition"
+                className="p-1.5 text-[#6A7078] hover:text-[#161A22] rounded-lg hover:bg-[#E9E4D8] transition"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -724,20 +724,20 @@ export const DevicesPage: React.FC<DevicesPageProps> = ({
 
             {isDiagnosing ? (
               <div className="py-12 flex flex-col items-center justify-center space-y-3">
-                <RefreshCw className="w-8 h-8 text-[#A3B899] animate-spin" />
-                <p className="text-sm text-[#F2F3F0] font-medium">Probing LAN & Cloudflare signaling...</p>
-                <p className="text-xs text-[#929690]">Pinging peer endpoint and verifying cryptographic session</p>
+                <RefreshCw className="w-8 h-8 text-[#1E4FD8] animate-spin" />
+                <p className="text-sm text-[#161A22] font-medium">Probing LAN & Cloudflare signaling...</p>
+                <p className="text-xs text-[#6A7078]">Pinging peer endpoint and verifying cryptographic session</p>
               </div>
             ) : diagResult ? (
               <div className="space-y-4">
                 {/* Active Transport Banner */}
-                <div className="bg-[#0C0D0C] border border-[#343934] rounded-xl p-4 flex items-center justify-between">
+                <div className="bg-[#F4F1EA] border border-[#DDD6C6] rounded-xl p-4 flex items-center justify-between">
                   <div className="space-y-0.5">
-                    <span className="text-xs text-[#929690]">Selected Transport</span>
-                    <p className="text-sm font-semibold text-[#F2F3F0]">{diagResult.selected_transport}</p>
+                    <span className="text-xs text-[#6A7078]">Selected Transport</span>
+                    <p className="text-sm font-semibold text-[#161A22]">{diagResult.selected_transport}</p>
                   </div>
                   {diagResult.latency_ms !== undefined && (
-                    <span className="px-2.5 py-1 text-xs font-mono font-semibold rounded-full bg-[#A3B899]/15 text-[#A3B899] border border-[#A3B899]/30">
+                    <span className="px-2.5 py-1 text-xs font-mono font-semibold rounded-full bg-[#1E4FD8]/15 text-[#1E4FD8] border border-[#1E4FD8]/30">
                       {diagResult.latency_ms} ms
                     </span>
                   )}
@@ -745,58 +745,58 @@ export const DevicesPage: React.FC<DevicesPageProps> = ({
 
                 {/* Status Items Grid */}
                 <div className="grid grid-cols-2 gap-3">
-                  <div className="bg-[#0C0D0C] border border-[#343934] rounded-xl p-3.5 space-y-1">
+                  <div className="bg-[#F4F1EA] border border-[#DDD6C6] rounded-xl p-3.5 space-y-1">
                     <div className="flex items-center justify-between">
-                      <span className="text-xs text-[#929690]">LAN Reachability</span>
+                      <span className="text-xs text-[#6A7078]">LAN Reachability</span>
                       {diagResult.lan_reachable ? (
-                        <CheckCircle2 className="w-4 h-4 text-[#A3B899]" />
+                        <CheckCircle2 className="w-4 h-4 text-[#1E4FD8]" />
                       ) : (
-                        <XCircle className="w-4 h-4 text-[#929690]" />
+                        <XCircle className="w-4 h-4 text-[#6A7078]" />
                       )}
                     </div>
-                    <p className="text-sm font-medium text-[#F2F3F0]">
+                    <p className="text-sm font-medium text-[#161A22]">
                       {diagResult.lan_reachable ? "Direct Reachable" : "Not Found on LAN"}
                     </p>
-                    <p className="text-[11px] font-mono text-[#929690] truncate">
+                    <p className="text-[11px] font-mono text-[#6A7078] truncate">
                       {diagResult.lan_address || "mDNS unreachable"}
                     </p>
                   </div>
 
-                  <div className="bg-[#0C0D0C] border border-[#343934] rounded-xl p-3.5 space-y-1">
+                  <div className="bg-[#F4F1EA] border border-[#DDD6C6] rounded-xl p-3.5 space-y-1">
                     <div className="flex items-center justify-between">
-                      <span className="text-xs text-[#929690]">Cloudflare Presence</span>
-                      <Radio className={`w-4 h-4 ${diagResult.presence_online ? "text-[#A3B899]" : "text-[#929690]"}`} />
+                      <span className="text-xs text-[#6A7078]">Cloudflare Presence</span>
+                      <Radio className={`w-4 h-4 ${diagResult.presence_online ? "text-[#1E4FD8]" : "text-[#6A7078]"}`} />
                     </div>
-                    <p className="text-sm font-medium text-[#F2F3F0]">
+                    <p className="text-sm font-medium text-[#161A22]">
                       {diagResult.presence_online ? "Online" : "Offline"}
                     </p>
-                    <p className="text-[11px] text-[#929690]">
+                    <p className="text-[11px] text-[#6A7078]">
                       {diagResult.presence_online ? "Signaling Active" : "No presence beacon"}
                     </p>
                   </div>
 
-                  <div className="bg-[#0C0D0C] border border-[#343934] rounded-xl p-3.5 space-y-1">
+                  <div className="bg-[#F4F1EA] border border-[#DDD6C6] rounded-xl p-3.5 space-y-1">
                     <div className="flex items-center justify-between">
-                      <span className="text-xs text-[#929690]">Signaling Channel</span>
-                      <Globe className={`w-4 h-4 ${diagResult.signaling_connected ? "text-[#A3B899]" : "text-[#929690]"}`} />
+                      <span className="text-xs text-[#6A7078]">Signaling Channel</span>
+                      <Globe className={`w-4 h-4 ${diagResult.signaling_connected ? "text-[#1E4FD8]" : "text-[#6A7078]"}`} />
                     </div>
-                    <p className="text-sm font-medium text-[#F2F3F0]">
+                    <p className="text-sm font-medium text-[#161A22]">
                       {diagResult.signaling_connected ? "Connected" : "Disconnected"}
                     </p>
-                    <p className="text-[11px] text-[#929690]">
+                    <p className="text-[11px] text-[#6A7078]">
                       {diagResult.signaling_connected ? "WSS Authenticated" : "Relay closed"}
                     </p>
                   </div>
 
-                  <div className="bg-[#0C0D0C] border border-[#343934] rounded-xl p-3.5 space-y-1">
+                  <div className="bg-[#F4F1EA] border border-[#DDD6C6] rounded-xl p-3.5 space-y-1">
                     <div className="flex items-center justify-between">
-                      <span className="text-xs text-[#929690]">WebRTC DataChannel</span>
-                      <Shield className={`w-4 h-4 ${diagResult.datachannel_state === "open" || diagResult.datachannel_state === "available" || diagResult.datachannel_state === "bypassed_lan" ? "text-[#A3B899]" : "text-amber-400"}`} />
+                      <span className="text-xs text-[#6A7078]">WebRTC DataChannel</span>
+                      <Shield className={`w-4 h-4 ${diagResult.datachannel_state === "open" || diagResult.datachannel_state === "available" || diagResult.datachannel_state === "bypassed_lan" ? "text-[#1E4FD8]" : "text-amber-400"}`} />
                     </div>
-                    <p className="text-sm font-medium text-[#F2F3F0] capitalize">
+                    <p className="text-sm font-medium text-[#161A22] capitalize">
                       {diagResult.datachannel_state.replace("_", " ")}
                     </p>
-                    <p className="text-[11px] text-[#929690]">Ed25519 Mutually Bound</p>
+                    <p className="text-[11px] text-[#6A7078]">Ed25519 Mutually Bound</p>
                   </div>
                 </div>
 
@@ -809,18 +809,18 @@ export const DevicesPage: React.FC<DevicesPageProps> = ({
               </div>
             ) : null}
 
-            <div className="flex items-center justify-between border-t border-[#343934] pt-4">
+            <div className="flex items-center justify-between border-t border-[#DDD6C6] pt-4">
               <button
                 onClick={handleRecheckDiagnostics}
                 disabled={isDiagnosing}
-                className="flex items-center gap-1.5 px-4 py-2 bg-[#A3B899] hover:bg-[#B5C8AC] active:bg-[#8DA283] disabled:opacity-50 text-[#0C0D0C] font-semibold rounded-xl text-xs transition"
+                className="flex items-center gap-1.5 px-4 py-2 bg-[#1E4FD8] hover:bg-[#2B5CFF] active:bg-[#1638A8] disabled:opacity-50 text-[#F4F1EA] font-semibold rounded-xl text-xs transition"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${isDiagnosing ? "animate-spin" : ""}`} />
                 Test Connection
               </button>
               <button
                 onClick={() => setDiagDevice(null)}
-                className="px-4 py-2 bg-[#252825] hover:bg-[#343934] text-[#F2F3F0] border border-[#343934] rounded-xl text-xs font-medium transition"
+                className="px-4 py-2 bg-[#E9E4D8] hover:bg-[#DDD6C6] text-[#161A22] border border-[#DDD6C6] rounded-xl text-xs font-medium transition"
               >
                 Close
               </button>

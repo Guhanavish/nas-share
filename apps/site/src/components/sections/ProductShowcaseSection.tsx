@@ -78,7 +78,7 @@ export function ProductShowcaseSection() {
   ];
 
   return (
-    <section id="product" ref={sectionRef} className="relative py-24 bg-[#0C0D0C] overflow-hidden">
+    <section id="product" ref={sectionRef} className="relative py-24 bg-[#F4F1EA] overflow-hidden">
       <div className="mx-auto max-w-5xl px-6 space-y-16">
         {/* Item 19: Unified SectionHeader */}
         <SectionHeader
@@ -89,23 +89,23 @@ export function ProductShowcaseSection() {
 
         {/* View Switcher: PC vs Phone with Item 30 sliding tab pill */}
         <div className="space-y-4">
-          <div className="flex items-center justify-between border-b border-[#343934] pb-4">
+          <div className="flex items-center justify-between border-b border-[#DDD6C6] pb-4">
             <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => setActiveView("pc")}
                 className={`relative flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-mono transition cursor-pointer ${
-                  activeView === "pc" ? "text-[#F2F3F0] font-medium" : "text-[#929690] hover:text-[#F2F3F0]"
+                  activeView === "pc" ? "text-[#161A22] font-medium" : "text-[#6A7078] hover:text-[#161A22]"
                 }`}
               >
                 {activeView === "pc" && (
                   <motion.div
                     layoutId="showcase-tab"
-                    className="absolute inset-0 bg-[#252825] border border-[#414741] rounded-lg -z-0"
+                    className="absolute inset-0 bg-[#E9E4D8] border border-[#C4BBA6] rounded-lg -z-0"
                     transition={TOKENS.motion.ease.spring}
                   />
                 )}
-                <Monitor className="w-3.5 h-3.5 text-[#A3B899] relative z-10" />
+                <Monitor className="w-3.5 h-3.5 text-[#1E4FD8] relative z-10" />
                 <span className="relative z-10">Windows Desktop Host</span>
               </button>
 
@@ -113,17 +113,17 @@ export function ProductShowcaseSection() {
                 type="button"
                 onClick={() => setActiveView("phone")}
                 className={`relative flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-mono transition cursor-pointer ${
-                  activeView === "phone" ? "text-[#F2F3F0] font-medium" : "text-[#929690] hover:text-[#F2F3F0]"
+                  activeView === "phone" ? "text-[#161A22] font-medium" : "text-[#6A7078] hover:text-[#161A22]"
                 }`}
               >
                 {activeView === "phone" && (
                   <motion.div
                     layoutId="showcase-tab"
-                    className="absolute inset-0 bg-[#252825] border border-[#414741] rounded-lg -z-0"
+                    className="absolute inset-0 bg-[#E9E4D8] border border-[#C4BBA6] rounded-lg -z-0"
                     transition={TOKENS.motion.ease.spring}
                   />
                 )}
-                <Smartphone className="w-3.5 h-3.5 text-[#A3B899] relative z-10" />
+                <Smartphone className="w-3.5 h-3.5 text-[#1E4FD8] relative z-10" />
                 <span className="relative z-10">Android Edge Client</span>
               </button>
             </div>
@@ -132,9 +132,9 @@ export function ProductShowcaseSection() {
             <button
               type="button"
               onClick={handleReplaySample}
-              className="flex items-center gap-1.5 text-xs font-mono text-[#929690] hover:text-[#F2F3F0] cursor-pointer"
+              className="flex items-center gap-1.5 text-xs font-mono text-[#6A7078] hover:text-[#161A22] cursor-pointer"
             >
-              <RotateCcw className="w-3.5 h-3.5 text-[#A3B899]" />
+              <RotateCcw className="w-3.5 h-3.5 text-[#1E4FD8]" />
               <span>Replay sample file move</span>
             </button>
           </div>
@@ -143,17 +143,17 @@ export function ProductShowcaseSection() {
           <div className="window-frame">
             <div className="window-header">
               <div className="flex items-center gap-2">
-                <span className="w-2.5 h-2.5 rounded-full bg-[#343934]" />
-                <span className="w-2.5 h-2.5 rounded-full bg-[#343934]" />
-                <span className="w-2.5 h-2.5 rounded-full bg-[#343934]" />
-                <span className="ml-2 font-mono text-xs text-[#F2F3F0]">
+                <span className="w-2.5 h-2.5 rounded-full bg-[#DDD6C6]" />
+                <span className="w-2.5 h-2.5 rounded-full bg-[#DDD6C6]" />
+                <span className="w-2.5 h-2.5 rounded-full bg-[#DDD6C6]" />
+                <span className="ml-2 font-mono text-xs text-[#161A22]">
                   {activeView === "pc" ? "nasend-desktop://shared_library" : "nasend-android://remote_browse"}
                 </span>
               </div>
-              <span className="text-[11px] font-mono text-[#929690]">Port 8743</span>
+              <span className="text-[11px] font-mono text-[#6A7078]">Port 8743</span>
             </div>
 
-            <div className="p-6 bg-[#0C0D0C] min-h-[320px]">
+            <div className="p-6 bg-[#F4F1EA] min-h-[320px]">
               {/* Item 30: popLayout AnimatePresence */}
               <AnimatePresence mode="popLayout">
                 {activeView === "pc" ? (
@@ -165,7 +165,7 @@ export function ProductShowcaseSection() {
                     transition={{ duration: 0.28, ease: ease.standard }}
                     className="space-y-4"
                   >
-                    <div className="flex items-center justify-between text-xs font-mono text-[#929690] border-b border-[#343934] pb-2">
+                    <div className="flex items-center justify-between text-xs font-mono text-[#6A7078] border-b border-[#DDD6C6] pb-2">
                       <span>File / Directory</span>
                       <span>Action / Size</span>
                     </div>
@@ -176,56 +176,56 @@ export function ProductShowcaseSection() {
                         <motion.div
                           layoutId={reduced ? undefined : "sampleTransferredFile"}
                           transition={{ duration: 0.5, ease: ease.standard }}
-                          className="flex items-center justify-between p-3 rounded-lg border border-[#A3B899]/60 bg-[#1B1D1B]"
+                          className="flex items-center justify-between p-3 rounded-lg border border-[#1E4FD8]/60 bg-[#FFFFFF]"
                         >
                           <div className="flex items-center gap-3">
-                            <File className="w-4 h-4 text-[#A3B899]" />
+                            <File className="w-4 h-4 text-[#1E4FD8]" />
                             <div>
-                              <p className="text-xs font-mono text-[#F2F3F0]">
+                              <p className="text-xs font-mono text-[#161A22]">
                                 Sample_Archive_2026.zip{" "}
-                                <span className="text-[10px] text-[#A3B899] bg-[#A3B899]/10 px-1.5 py-0.5 rounded">
+                                <span className="text-[10px] text-[#1E4FD8] bg-[#1E4FD8]/10 px-1.5 py-0.5 rounded">
                                   Sample file
                                 </span>
                               </p>
-                              <span className="text-[10px] font-mono text-[#929690]">420 MB • Ready to send</span>
+                              <span className="text-[10px] font-mono text-[#6A7078]">420 MB • Ready to send</span>
                             </div>
                           </div>
                           <button
                             type="button"
                             onClick={() => setIsFileSent(true)}
-                            className="flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#A3B899] text-[#0C0D0C] font-mono text-[11px] font-medium cursor-pointer"
+                            className="flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#1E4FD8] text-[#F4F1EA] font-mono text-[11px] font-medium cursor-pointer"
                           >
                             <Send className="w-3 h-3" />
                             <span>Send</span>
                           </button>
                         </motion.div>
                       ) : (
-                        <div className="p-2.5 rounded-lg border border-[#343934]/60 bg-[#1B1D1B]/40 text-xs font-mono text-[#929690] flex items-center justify-between">
+                        <div className="p-2.5 rounded-lg border border-[#DDD6C6]/60 bg-[#FFFFFF]/40 text-xs font-mono text-[#6A7078] flex items-center justify-between">
                           <span>Sample_Archive_2026.zip</span>
-                          <span className="text-[#A3B899]">Sent to Android Edge Client</span>
+                          <span className="text-[#1E4FD8]">Sent to Android Edge Client</span>
                         </div>
                       )}
 
-                      <div className="flex items-center justify-between p-3 rounded-lg border border-[#343934] bg-[#1B1D1B]">
+                      <div className="flex items-center justify-between p-3 rounded-lg border border-[#DDD6C6] bg-[#FFFFFF]">
                         <div className="flex items-center gap-3">
-                          <Folder className="w-4 h-4 text-[#929690]" />
+                          <Folder className="w-4 h-4 text-[#6A7078]" />
                           <div>
-                            <p className="text-xs font-mono text-[#F2F3F0]">DCIM_Photos</p>
-                            <span className="text-[10px] font-mono text-[#929690]">4.2 GB • 128 items</span>
+                            <p className="text-xs font-mono text-[#161A22]">DCIM_Photos</p>
+                            <span className="text-[10px] font-mono text-[#6A7078]">4.2 GB • 128 items</span>
                           </div>
                         </div>
-                        <span className="text-xs font-mono text-[#929690]">Shared</span>
+                        <span className="text-xs font-mono text-[#6A7078]">Shared</span>
                       </div>
 
-                      <div className="flex items-center justify-between p-3 rounded-lg border border-[#343934] bg-[#1B1D1B]">
+                      <div className="flex items-center justify-between p-3 rounded-lg border border-[#DDD6C6] bg-[#FFFFFF]">
                         <div className="flex items-center gap-3">
-                          <File className="w-4 h-4 text-[#929690]" />
+                          <File className="w-4 h-4 text-[#6A7078]" />
                           <div>
-                            <p className="text-xs font-mono text-[#F2F3F0]">Concert_4K_Remux.mkv</p>
-                            <span className="text-[10px] font-mono text-[#929690]">14.8 GB • Stream ready</span>
+                            <p className="text-xs font-mono text-[#161A22]">Concert_4K_Remux.mkv</p>
+                            <span className="text-[10px] font-mono text-[#6A7078]">14.8 GB • Stream ready</span>
                           </div>
                         </div>
-                        <span className="text-xs font-mono text-[#929690]">Shared</span>
+                        <span className="text-xs font-mono text-[#6A7078]">Shared</span>
                       </div>
                     </div>
                   </motion.div>
@@ -238,7 +238,7 @@ export function ProductShowcaseSection() {
                     transition={{ duration: 0.28, ease: ease.standard }}
                     className="space-y-4"
                   >
-                    <div className="flex items-center justify-between text-xs font-mono text-[#929690] border-b border-[#343934] pb-2">
+                    <div className="flex items-center justify-between text-xs font-mono text-[#6A7078] border-b border-[#DDD6C6] pb-2">
                       <span>Remote Inbound Stream</span>
                       <span>Status</span>
                     </div>
@@ -249,47 +249,47 @@ export function ProductShowcaseSection() {
                         <motion.div
                           layoutId={reduced ? undefined : "sampleTransferredFile"}
                           transition={{ duration: 0.5, ease: ease.standard }}
-                          className="flex items-center justify-between p-3 rounded-lg border border-[#A3B899] bg-[#252825]"
+                          className="flex items-center justify-between p-3 rounded-lg border border-[#1E4FD8] bg-[#E9E4D8]"
                         >
                           <div className="flex items-center gap-3">
-                            <File className="w-4 h-4 text-[#A3B899]" />
+                            <File className="w-4 h-4 text-[#1E4FD8]" />
                             <div>
-                              <p className="text-xs font-mono text-[#F2F3F0]">
+                              <p className="text-xs font-mono text-[#161A22]">
                                 Sample_Archive_2026.zip{" "}
-                                <span className="text-[10px] text-[#A3B899] bg-[#A3B899]/10 px-1.5 py-0.5 rounded">
+                                <span className="text-[10px] text-[#1E4FD8] bg-[#1E4FD8]/10 px-1.5 py-0.5 rounded">
                                   Received
                                 </span>
                               </p>
-                              <span className="text-[10px] font-mono text-[#929690]">420 MB • Delivered directly</span>
+                              <span className="text-[10px] font-mono text-[#6A7078]">420 MB • Delivered directly</span>
                             </div>
                           </div>
-                          <span className="flex items-center gap-1 text-xs font-mono text-[#A3B899]">
+                          <span className="flex items-center gap-1 text-xs font-mono text-[#1E4FD8]">
                             <Check className="w-3.5 h-3.5" />
                             <span>Verified</span>
                           </span>
                         </motion.div>
                       )}
 
-                      <div className="flex items-center justify-between p-3 rounded-lg border border-[#343934] bg-[#1B1D1B]">
+                      <div className="flex items-center justify-between p-3 rounded-lg border border-[#DDD6C6] bg-[#FFFFFF]">
                         <div className="flex items-center gap-3">
-                          <File className="w-4 h-4 text-[#929690]" />
+                          <File className="w-4 h-4 text-[#6A7078]" />
                           <div>
-                            <p className="text-xs font-mono text-[#F2F3F0]">DCIM_2026_11_01.mp4</p>
-                            <span className="text-[10px] font-mono text-[#929690]">840 MB</span>
+                            <p className="text-xs font-mono text-[#161A22]">DCIM_2026_11_01.mp4</p>
+                            <span className="text-[10px] font-mono text-[#6A7078]">840 MB</span>
                           </div>
                         </div>
-                        <span className="text-xs font-mono text-[#929690]">Synced</span>
+                        <span className="text-xs font-mono text-[#6A7078]">Synced</span>
                       </div>
 
-                      <div className="flex items-center justify-between p-3 rounded-lg border border-[#343934] bg-[#1B1D1B]">
+                      <div className="flex items-center justify-between p-3 rounded-lg border border-[#DDD6C6] bg-[#FFFFFF]">
                         <div className="flex items-center gap-3">
-                          <Folder className="w-4 h-4 text-[#929690]" />
+                          <Folder className="w-4 h-4 text-[#6A7078]" />
                           <div>
-                            <p className="text-xs font-mono text-[#F2F3F0]">Voice_Memos</p>
-                            <span className="text-[10px] font-mono text-[#929690]">48 MB</span>
+                            <p className="text-xs font-mono text-[#161A22]">Voice_Memos</p>
+                            <span className="text-[10px] font-mono text-[#6A7078]">48 MB</span>
                           </div>
                         </div>
-                        <span className="text-xs font-mono text-[#929690]">Synced</span>
+                        <span className="text-xs font-mono text-[#6A7078]">Synced</span>
                       </div>
                     </div>
                   </motion.div>
@@ -306,15 +306,15 @@ export function ProductShowcaseSection() {
             return (
               <div
                 key={feat.title}
-                className="p-6 rounded-xl border border-[#343934] bg-[#1B1D1B] space-y-3"
+                className="p-6 rounded-xl border border-[#DDD6C6] bg-[#FFFFFF] space-y-3"
               >
-                <div className="w-8 h-8 rounded-lg border border-[#343934] bg-[#252825] flex items-center justify-center text-[#A3B899]">
+                <div className="w-8 h-8 rounded-lg border border-[#DDD6C6] bg-[#E9E4D8] flex items-center justify-center text-[#1E4FD8]">
                   <Icon className="w-4 h-4" />
                 </div>
-                <h3 className="font-display text-base font-semibold text-[#F2F3F0] tracking-tight">
+                <h3 className="font-display text-base font-semibold text-[#161A22] tracking-tight">
                   {feat.title}
                 </h3>
-                <p className="text-xs text-[#929690] leading-relaxed">
+                <p className="text-xs text-[#6A7078] leading-relaxed">
                   {feat.desc}
                 </p>
               </div>

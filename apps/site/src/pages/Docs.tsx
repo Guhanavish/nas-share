@@ -81,34 +81,34 @@ export function Docs() {
   });
 
   return (
-    <div className="mx-auto max-w-4xl px-6 py-16 space-y-12 bg-[#0C0D0C] text-[#F2F3F0]">
+    <div className="mx-auto max-w-4xl px-6 py-16 space-y-12 bg-[#F4F1EA] text-[#161A22]">
       <Breadcrumbs trail={[{ label: "Docs" }]} />
 
       <div className="space-y-4">
-        <div className="font-mono text-[11px] uppercase tracking-wider text-[#929690]">
+        <div className="font-mono text-[11px] uppercase tracking-wider text-[#6A7078]">
           Documentation &amp; Guides
         </div>
-        <h1 className="font-display text-3xl sm:text-4xl font-semibold tracking-tight text-[#F2F3F0]">
+        <h1 className="font-display text-3xl sm:text-4xl font-semibold tracking-tight text-[#161A22]">
           NASend Documentation
         </h1>
-        <p className="text-base text-[#929690] leading-relaxed max-w-2xl font-sans">
+        <p className="text-base text-[#6A7078] leading-relaxed max-w-2xl font-sans">
           Instructions for setting up, pairing, and configuring sovereign peer-to-peer storage across Windows, Android, Android TV, and web browsers.
         </p>
       </div>
 
       {/* Repository documentation references */}
-      <div className="p-5 rounded-xl border border-[#343934] bg-[#1B1D1B] space-y-2.5 text-xs font-mono">
-        <span className="text-[#F2F3F0] font-medium block">
+      <div className="p-5 rounded-xl border border-[#DDD6C6] bg-[#FFFFFF] space-y-2.5 text-xs font-mono">
+        <span className="text-[#161A22] font-medium block">
           Repository Specifications &amp; Docs:
         </span>
-        <ul className="space-y-2 text-[#929690]">
+        <ul className="space-y-2 text-[#6A7078]">
           <li>
             •{" "}
             <a
               href={`https://github.com/${GITHUB_REPO}/blob/master/packages/protocol/protocol.md`}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-[#A3B899] hover:underline"
+              className="text-[#1E4FD8] hover:underline"
             >
               packages/protocol/protocol.md
             </a>{" "}
@@ -120,7 +120,7 @@ export function Docs() {
               href={`https://github.com/${GITHUB_REPO}/blob/master/docs/test-checklist.md`}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-[#A3B899] hover:underline"
+              className="text-[#1E4FD8] hover:underline"
             >
               docs/test-checklist.md
             </a>{" "}
@@ -132,7 +132,7 @@ export function Docs() {
               href={`https://github.com/${GITHUB_REPO}/tree/master/apps/windows`}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-[#A3B899] hover:underline"
+              className="text-[#1E4FD8] hover:underline"
             >
               apps/windows/
             </a>{" "}
@@ -144,7 +144,7 @@ export function Docs() {
               href={`https://github.com/${GITHUB_REPO}/tree/master/apps/android`}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-[#A3B899] hover:underline"
+              className="text-[#1E4FD8] hover:underline"
             >
               apps/android/
             </a>{" "}
@@ -154,13 +154,13 @@ export function Docs() {
       </div>
 
       {/* Step by step guides: one flow, gliding indicator, keyboard friendly */}
-      <div className="space-y-4 border-t border-[#343934] pt-8">
-        <h2 className="font-display text-lg font-semibold text-[#F2F3F0]">Setup guides</h2>
+      <div className="space-y-4 border-t border-[#DDD6C6] pt-8">
+        <h2 className="font-display text-lg font-semibold text-[#161A22]">Setup guides</h2>
         <Stepper
           steps={guides.map((guide) => ({
             title: guide.title,
             content: (
-              <ol className="list-decimal space-y-1.5 pl-5 text-xs leading-relaxed text-[#929690]">
+              <ol className="list-decimal space-y-1.5 pl-5 text-xs leading-relaxed text-[#6A7078]">
                 {guide.steps.map((step, index) => (
                   <li key={index}>{step}</li>
                 ))}
@@ -170,11 +170,11 @@ export function Docs() {
         />
       </div>
 
-      <div className="border-t border-[#343934] pt-6 flex items-center justify-between text-xs font-mono">
-        <Link to="/" className="text-[#A3B899] hover:underline">
+      <div className="border-t border-[#DDD6C6] pt-6 flex items-center justify-between text-xs font-mono">
+        <Link to="/" className="text-[#1E4FD8] hover:underline">
           ← Return to Home
         </Link>
-        <Link to="/security" className="text-[#A3B899] hover:underline">
+        <Link to="/security" className="text-[#1E4FD8] hover:underline">
           Review security model →
         </Link>
       </div>

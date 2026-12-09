@@ -11,7 +11,7 @@ interface NasendLogoProps {
 
 /**
  * Brand System: Minimal Two-Node Linked Logo Mark
- * Built from pure geometry in signature sage accent (#A3B899).
+ * Built from pure geometry in signature cobalt accent (#1E4FD8).
  * Strokes the two device nodes (0-450ms), then establishes the direct connection link.
  */
 export function NasendLogo({
@@ -41,7 +41,7 @@ export function NasendLogo({
       />
 
       {/* Wordmark: "nasend" in Space Grotesk / lowercase with tight letter spacing */}
-      <span className="font-display font-semibold text-[15px] tracking-tight text-[#F2F3F0] lowercase">
+      <span className="font-display font-semibold text-[15px] tracking-tight text-[#161A22] lowercase">
         nasend
       </span>
     </div>

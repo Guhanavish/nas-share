@@ -24,9 +24,9 @@ export function AnimatedToast({ message, type = "copied" }: ToastProps) {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 4 }}
             transition={{ duration: duration.button, ease: ease.standard }}
-            className="flex items-center gap-2.5 px-4 py-2.5 rounded-xl bg-[#1B1D1B] border border-[#343934] text-[#F2F3F0] text-xs font-mono pointer-events-auto select-none"
+            className="flex items-center gap-2.5 px-4 py-2.5 rounded-xl bg-[#FFFFFF] border border-[#DDD6C6] text-[#161A22] text-xs font-mono pointer-events-auto select-none"
           >
-            <div className="p-1 rounded-md bg-[#252825] text-[#A3B899] border border-[#343934]">
+            <div className="p-1 rounded-md bg-[#E9E4D8] text-[#1E4FD8] border border-[#DDD6C6]">
               {type === "copied" ? (
                 <Check className="w-3.5 h-3.5" />
               ) : (

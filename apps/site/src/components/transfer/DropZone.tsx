@@ -95,14 +95,14 @@ export function DropZone({ onFilesSelected, disabled = false }: DropZoneProps) {
       whileHover={disabled ? {} : { scale: 1.003 }}
       whileTap={disabled ? {} : { scale: 0.997 }}
       transition={{ duration: duration.fast, ease: ease.standard }}
-      className={`relative w-full rounded-xl p-8 sm:p-10 text-center transition-colors cursor-pointer select-none outline-none focus-visible:ring-2 focus-visible:ring-[#A3B899] overflow-hidden ${
+      className={`relative w-full rounded-xl p-8 sm:p-10 text-center transition-colors cursor-pointer select-none outline-none focus-visible:ring-2 focus-visible:ring-[#1E4FD8] overflow-hidden ${
         disabled
-          ? "opacity-50 cursor-not-allowed bg-[#1B1D1B] border border-[#343934]"
+          ? "opacity-50 cursor-not-allowed bg-[#FFFFFF] border border-[#DDD6C6]"
           : justDropped
-          ? "bg-[#252825] border-2 border-[#A3B899]"
+          ? "bg-[#E9E4D8] border-2 border-[#1E4FD8]"
           : isDragOver
-          ? "bg-[#252825] border-transparent"
-          : "bg-[#1B1D1B] border border-[#343934] hover:border-[#414741] hover:bg-[#252825]/60"
+          ? "bg-[#E9E4D8] border-transparent"
+          : "bg-[#FFFFFF] border border-[#DDD6C6] hover:border-[#C4BBA6] hover:bg-[#E9E4D8]/60"
       }`}
     >
       {/* Item 20: Animated Dashed Sage SVG Rect Overlay when Dragging */}
@@ -117,7 +117,7 @@ export function DropZone({ onFilesSelected, disabled = false }: DropZoneProps) {
             width="calc(100% - 3px)"
             height="calc(100% - 3px)"
             rx="10"
-            stroke="#A3B899"
+            stroke="#1E4FD8"
             strokeWidth="2"
             strokeDasharray={reduced ? "none" : "6 6"}
             className={reduced ? "" : "motion-safe:animate-[dash_0.8s_linear_infinite]"}
@@ -144,31 +144,31 @@ export function DropZone({ onFilesSelected, disabled = false }: DropZoneProps) {
           transition={{ duration: duration.fast, ease: ease.standard }}
           className={`w-14 h-14 rounded-full flex items-center justify-center border transition-colors ${
             isDragOver
-              ? "border-[#A3B899] bg-[#A3B899]/10 text-[#A3B899]"
-              : "border-[#343934] bg-[#252825] text-[#929690] group-hover:text-[#F2F3F0]"
+              ? "border-[#1E4FD8] bg-[#1E4FD8]/10 text-[#1E4FD8]"
+              : "border-[#DDD6C6] bg-[#E9E4D8] text-[#6A7078] group-hover:text-[#161A22]"
           }`}
         >
           {isDragOver ? (
-            <FolderPlus className="w-6 h-6 text-[#A3B899]" />
+            <FolderPlus className="w-6 h-6 text-[#1E4FD8]" />
           ) : (
             <UploadCloud className="w-6 h-6" />
           )}
         </motion.div>
 
         <div className="space-y-1.5 max-w-sm mx-auto">
-          <p className="font-display font-medium text-base text-[#F2F3F0]">
+          <p className="font-display font-medium text-base text-[#161A22]">
             Drop files here to transfer
           </p>
-          <p className="text-xs text-[#929690] leading-relaxed">
+          <p className="text-xs text-[#6A7078] leading-relaxed">
             Drag documents, photos, 4K videos, or folders, or{" "}
-            <span className="text-[#A3B899] underline underline-offset-2 font-medium">
+            <span className="text-[#1E4FD8] underline underline-offset-2 font-medium">
               browse local disk
             </span>
           </p>
         </div>
 
-        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#0C0D0C] border border-[#343934] text-[11px] font-mono text-[#929690]">
-          <Plus className="w-3 h-3 text-[#A3B899]" />
+        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#F4F1EA] border border-[#DDD6C6] text-[11px] font-mono text-[#6A7078]">
+          <Plus className="w-3 h-3 text-[#1E4FD8]" />
           <span>Multi-file streaming enabled</span>
         </div>
       </div>
