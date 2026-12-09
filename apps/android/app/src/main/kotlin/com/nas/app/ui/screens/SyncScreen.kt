@@ -128,7 +128,7 @@ fun SyncScreen() {
                             ) {
                                 Text(
                                     syncStatus,
-                                    color = Color(0xFFF4F1EA),
+                                    color = Color(0xFFF1EDFF),
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
                                     modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
@@ -278,7 +278,7 @@ fun SyncScreen() {
                             Badge(
                                 containerColor = if (folder.acl == "READWRITE") Secondary else MaterialTheme.colorScheme.primary
                             ) {
-                                Text(folder.acl, color = Color(0xFFF4F1EA), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                Text(folder.acl, color = Color(0xFFF1EDFF), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }

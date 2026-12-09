@@ -49,7 +49,7 @@ export function ShinyText({
       className={`nasend-shiny inline-block bg-clip-text text-transparent ${className}`}
       style={{
         backgroundImage:
-          "linear-gradient(110deg, #6A7078 35%, #161A22 50%, #6A7078 65%)",
+          "linear-gradient(110deg, #9D94C7 35%, #F1EDFF 50%, #9D94C7 65%)",
         backgroundSize: "200% 100%",
         animationDuration: `${speed}s`,
       }}
@@ -156,6 +156,50 @@ export function CountUp({
       {prefix}
       {value.toFixed(decimals)}
       {suffix}
+    </span>
+  );
+}
+
+import { AnimatePresence } from "motion/react";
+
+/** Cycles phrases with a vertical flip. */
+export function RotatingText({
+  items,
+  intervalMs = 2400,
+  className = "",
+}: {
+  items: string[];
+  intervalMs?: number;
+  className?: string;
+}) {
+  const reduced = useReducedMotion();
+  const [index, setIndex] = useState(0);
+
+  useEffect(() => {
+    if (reduced || items.length < 2) return;
+    const timer = window.setInterval(
+      () => setIndex((current) => (current + 1) % items.length),
+      intervalMs
+    );
+    return () => window.clearInterval(timer);
+  }, [items.length, intervalMs, reduced]);
+
+  if (reduced) return <span className={className}>{items[0]}</span>;
+
+  return (
+    <span className={`relative inline-flex overflow-hidden align-bottom ${className}`}>
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.span
+          key={items[index]}
+          initial={{ y: "100%", opacity: 0 }}
+          animate={{ y: 0, opacity: 1 }}
+          exit={{ y: "-100%", opacity: 0 }}
+          transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
+          className="inline-block"
+        >
+          {items[index]}
+        </motion.span>
+      </AnimatePresence>
     </span>
   );
 }

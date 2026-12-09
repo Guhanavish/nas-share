@@ -27,7 +27,7 @@ export function SpotlightCard({
         aria-hidden
         className="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100"
         style={{
-          background: `radial-gradient(${radius}px circle at var(--mx, 50%) var(--my, 50%), rgba(30, 79, 216,0.14), transparent 60%)`,
+          background: `radial-gradient(${radius}px circle at var(--mx, 50%) var(--my, 50%), rgba(110, 59, 255,0.14), transparent 60%)`,
         }}
       />
       <div className="relative">{children}</div>
@@ -93,10 +93,42 @@ export function DotGrid({
     >
       <defs>
         <pattern id="nasend-dot-grid" width={spacing} height={spacing} patternUnits="userSpaceOnUse">
-          <circle cx="1" cy="1" r="1" fill="#DDD6C6" />
+          <circle cx="1" cy="1" r="1" fill="#2E2450" />
         </pattern>
       </defs>
       <rect width="100%" height="100%" fill="url(#nasend-dot-grid)" />
     </svg>
+  );
+}
+
+/** Fine film grain over dark surfaces. */
+export function NoiseOverlay({ className = "" }: { className?: string }) {
+  return (
+    <div
+      aria-hidden
+      className={`pointer-events-none absolute inset-0 opacity-[0.05] ${className}`}
+      style={{
+        backgroundImage:
+          "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E\")",
+      }}
+    />
+  );
+}
+
+/** Rotating radar sweep with range rings, for discovery visuals. */
+export function RadarSweep({ className = "" }: { className?: string }) {
+  return (
+    <div aria-hidden className={`pointer-events-none absolute ${className}`}>
+      <div className="absolute inset-0 rounded-full border border-[#2E2450]" />
+      <div className="absolute inset-[18%] rounded-full border border-[#2E2450]" />
+      <div className="absolute inset-[36%] rounded-full border border-[#2E2450]" />
+      <div
+        className="nasend-radar absolute inset-0 rounded-full"
+        style={{
+          background:
+            "conic-gradient(from 0deg, rgba(110,59,255,0.22), rgba(110,59,255,0.05) 70deg, transparent 90deg)",
+        }}
+      />
+    </div>
   );
 }

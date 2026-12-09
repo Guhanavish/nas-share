@@ -26,7 +26,7 @@ function TechnicalTerm({ term, definition }: TooltipTermProps) {
       role="button"
       aria-label={`Definition of ${term}`}
     >
-      <span className="cursor-help border-b border-dotted border-[#1E4FD8] text-[#161A22] font-medium outline-none">
+      <span className="cursor-help border-b border-dotted border-[#6E3BFF] text-[#F1EDFF] font-medium outline-none">
         {term}
       </span>
       <AnimatePresence>
@@ -36,9 +36,9 @@ function TechnicalTerm({ term, definition }: TooltipTermProps) {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 4 }}
             transition={{ duration: duration.fast, ease: ease.standard }}
-            className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 w-64 p-3 rounded-lg bg-[#E9E4D8] border border-[#DDD6C6] text-[11px] font-sans text-[#161A22] leading-normal z-30 pointer-events-none"
+            className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 w-64 p-3 rounded-lg bg-[#241B42] border border-[#2E2450] text-[11px] font-sans text-[#F1EDFF] leading-normal z-30 pointer-events-none"
           >
-            <div className="font-mono text-[10px] text-[#1E4FD8] uppercase tracking-wider mb-1">
+            <div className="font-mono text-[10px] text-[#6E3BFF] uppercase tracking-wider mb-1">
               {term} Protocol
             </div>
             {definition}
@@ -85,7 +85,7 @@ export function FaqAccordionSection() {
       answerNode: (
         <span>
           Pairing uses a Crockford Base32 alphabet (omitting visually ambiguous glyphs I, L, O, U) formatted
-          as <code className="font-mono text-[#1E4FD8]">XXXX-XXXX</code>. It has a strict 5-minute
+          as <code className="font-mono text-[#6E3BFF]">XXXX-XXXX</code>. It has a strict 5-minute
           lifetime and single-use burn guarantee. Devices verify the pairing commitment and derive pinned
           Ed25519 identity keys for all subsequent transactions.
         </span>
@@ -127,7 +127,7 @@ export function FaqAccordionSection() {
   };
 
   return (
-    <section id="faq" className="relative py-24 bg-[#F4F1EA] overflow-hidden">
+    <section id="faq" className="relative py-24 bg-[#0D0B16] overflow-hidden">
       <div className="mx-auto max-w-5xl px-6 space-y-12">
         {/* Item 19: Unified SectionHeader */}
         <SectionHeader
@@ -145,16 +145,16 @@ export function FaqAccordionSection() {
             return (
               <div
                 key={idx}
-                className="rounded-xl border border-[#DDD6C6] bg-[#FFFFFF] transition-colors duration-150"
+                className="rounded-xl border border-[#2E2450] bg-[#171226] transition-colors duration-150"
               >
                 <button
                   type="button"
                   onClick={() => handleToggle(idx)}
-                  className="w-full text-left p-5 flex items-center justify-between gap-4 cursor-pointer select-none outline-none focus-visible:ring-2 focus-visible:ring-[#1E4FD8] rounded-xl"
+                  className="w-full text-left p-5 flex items-center justify-between gap-4 cursor-pointer select-none outline-none focus-visible:ring-2 focus-visible:ring-[#6E3BFF] rounded-xl"
                   aria-expanded={isOpen}
                   aria-controls={contentId}
                 >
-                  <span className="font-display text-sm sm:text-base font-medium text-[#161A22]">
+                  <span className="font-display text-sm sm:text-base font-medium text-[#F1EDFF]">
                     {faq.q}
                   </span>
 
@@ -162,9 +162,9 @@ export function FaqAccordionSection() {
                   <motion.div
                     animate={{ rotate: isOpen ? 45 : 0 }}
                     transition={{ duration: duration.fast, ease: ease.standard }}
-                    className="shrink-0 p-1 rounded text-[#6A7078] hover:text-[#161A22]"
+                    className="shrink-0 p-1 rounded text-[#9D94C7] hover:text-[#F1EDFF]"
                   >
-                    <Plus className="w-4 h-4 text-[#1E4FD8]" />
+                    <Plus className="w-4 h-4 text-[#6E3BFF]" />
                   </motion.div>
                 </button>
 
@@ -179,7 +179,7 @@ export function FaqAccordionSection() {
                       transition={{ duration: 0.28, ease: ease.standard }}
                       className="overflow-hidden"
                     >
-                      <div className="px-5 pb-5 pt-1 text-xs sm:text-sm text-[#6A7078] leading-relaxed border-t border-[#DDD6C6]/60 font-sans">
+                      <div className="px-5 pb-5 pt-1 text-xs sm:text-sm text-[#9D94C7] leading-relaxed border-t border-[#2E2450]/60 font-sans">
                         {faq.answerNode}
                       </div>
                     </motion.div>

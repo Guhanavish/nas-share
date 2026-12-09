@@ -256,7 +256,7 @@ fun DevicesScreen(
                                 Text("This Device Identity", fontWeight = FontWeight.Bold, fontSize = 15.sp)
                             }
                             Badge(containerColor = Secondary) {
-                                Text("Keystore", color = Color(0xFFF4F1EA), fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                                Text("Keystore", color = Color(0xFFF1EDFF), fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                             }
                         }
 
@@ -759,7 +759,7 @@ fun DiscoveredDeviceItem(
                 Text(device.address, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f), fontSize = bodySp(isTv).sp)
             }
             Badge(containerColor = Secondary) {
-                Text("LAN Direct", color = Color(0xFFF4F1EA), modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
+                Text("LAN Direct", color = Color(0xFFF1EDFF), modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
             }
         }
     }

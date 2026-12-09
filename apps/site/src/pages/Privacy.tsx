@@ -57,45 +57,45 @@ export function Privacy() {
   });
 
   return (
-    <div className="mx-auto max-w-4xl px-5 pt-32 pb-28 text-[#161A22]">
+    <div className="mx-auto max-w-4xl px-5 pt-32 pb-28 text-[#F1EDFF]">
       <Breadcrumbs trail={[{ label: "Privacy" }]} />
 
       <div className="mt-4 flex items-center gap-2">
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-[#DDD6C6] bg-[#FFFFFF] px-3 py-1 font-mono text-[11px] text-[#1E4FD8] uppercase tracking-wider">
-          <span className="w-1.5 h-1.5 rounded-full bg-[#1E4FD8]" />
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-[#2E2450] bg-[#171226] px-3 py-1 font-mono text-[11px] text-[#6E3BFF] uppercase tracking-wider">
+          <span className="w-1.5 h-1.5 rounded-full bg-[#6E3BFF]" />
           <span>Privacy Architecture</span>
         </span>
-        <span className="font-mono text-xs text-[#6A7078]">ZERO CUSTODY</span>
+        <span className="font-mono text-xs text-[#9D94C7]">ZERO CUSTODY</span>
       </div>
 
-      <h1 className="font-display mt-4 text-4xl font-semibold tracking-tight text-[#161A22] sm:text-5xl">
+      <h1 className="font-display mt-4 text-4xl font-semibold tracking-tight text-[#F1EDFF] sm:text-5xl">
         Cryptographic Privacy
       </h1>
-      <p className="mt-3 max-w-2xl text-base text-[#6A7078]">
+      <p className="mt-3 max-w-2xl text-base text-[#9D94C7]">
         Privacy is not a promise made in legalese—it is an architectural guarantee because
         servers never touch your keys or your file contents.
       </p>
 
       {/* Highlights */}
       <div className="mt-8 grid gap-4 sm:grid-cols-3">
-        <div className="rounded-2xl border border-[#DDD6C6] bg-[#FFFFFF] p-5 space-y-2">
-          <Lock className="h-6 w-6 text-[#1E4FD8]" />
-          <h3 className="font-display text-base font-semibold text-[#161A22]">Direct DTLS</h3>
-          <p className="text-xs leading-relaxed text-[#6A7078]">
+        <div className="rounded-2xl border border-[#2E2450] bg-[#171226] p-5 space-y-2">
+          <Lock className="h-6 w-6 text-[#6E3BFF]" />
+          <h3 className="font-display text-base font-semibold text-[#F1EDFF]">Direct DTLS</h3>
+          <p className="text-xs leading-relaxed text-[#9D94C7]">
             All remote payloads are encrypted with authenticated DTLS ciphersuites directly between peers.
           </p>
         </div>
-        <div className="rounded-2xl border border-[#DDD6C6] bg-[#FFFFFF] p-5 space-y-2">
-          <EyeOff className="h-6 w-6 text-[#1E4FD8]" />
-          <h3 className="font-display text-base font-semibold text-[#161A22]">Blind Signaling</h3>
-          <p className="text-xs leading-relaxed text-[#6A7078]">
+        <div className="rounded-2xl border border-[#2E2450] bg-[#171226] p-5 space-y-2">
+          <EyeOff className="h-6 w-6 text-[#6E3BFF]" />
+          <h3 className="font-display text-base font-semibold text-[#F1EDFF]">Blind Signaling</h3>
+          <p className="text-xs leading-relaxed text-[#9D94C7]">
             Cloudflare signaling relays SDP offers blind without inspecting, storing, or logging payloads.
           </p>
         </div>
-        <div className="rounded-2xl border border-[#DDD6C6] bg-[#FFFFFF] p-5 space-y-2">
-          <ShieldAlert className="h-6 w-6 text-[#1E4FD8]" />
-          <h3 className="font-display text-base font-semibold text-[#161A22]">Zero Cloud Storage</h3>
-          <p className="text-xs leading-relaxed text-[#6A7078]">
+        <div className="rounded-2xl border border-[#2E2450] bg-[#171226] p-5 space-y-2">
+          <ShieldAlert className="h-6 w-6 text-[#6E3BFF]" />
+          <h3 className="font-display text-base font-semibold text-[#F1EDFF]">Zero Cloud Storage</h3>
+          <p className="text-xs leading-relaxed text-[#9D94C7]">
             No cloud buckets, no third-party disks, no central filesystems. Files stay entirely in your physical devices.
           </p>
         </div>
@@ -103,31 +103,31 @@ export function Privacy() {
 
       {/* Main Table */}
       <Reveal className="mt-10">
-        <div className="rounded-2xl border border-[#DDD6C6] bg-[#FFFFFF] overflow-hidden">
-          <div className="border-b border-[#DDD6C6] bg-[#E9E4D8] px-6 py-4">
-            <h2 className="font-display text-sm font-semibold tracking-wider text-[#161A22] uppercase">
+        <div className="rounded-2xl border border-[#2E2450] bg-[#171226] overflow-hidden">
+          <div className="border-b border-[#2E2450] bg-[#241B42] px-6 py-4">
+            <h2 className="font-display text-sm font-semibold tracking-wider text-[#F1EDFF] uppercase">
               Privacy Vectors &amp; Commitments
             </h2>
           </div>
-          <div className="divide-y divide-[#DDD6C6]">
+          <div className="divide-y divide-[#2E2450]">
             {privacyTable.map((row) => (
               <div
                 key={row.item}
-                className="grid gap-2 px-6 py-4 transition hover:bg-[#E9E4D8]/50 sm:grid-cols-[180px_130px_1fr] sm:items-center sm:gap-4"
+                className="grid gap-2 px-6 py-4 transition hover:bg-[#241B42]/50 sm:grid-cols-[180px_130px_1fr] sm:items-center sm:gap-4"
               >
                 <div>
-                  <p className="font-display text-sm font-medium text-[#161A22]">{row.item}</p>
+                  <p className="font-display text-sm font-medium text-[#F1EDFF]">{row.item}</p>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className="rounded border border-[#DDD6C6] bg-[#E9E4D8] px-2 py-0.5 font-mono text-[10px] text-[#6A7078]">
+                  <span className="rounded border border-[#2E2450] bg-[#241B42] px-2 py-0.5 font-mono text-[10px] text-[#9D94C7]">
                     {row.kanji}
                   </span>
-                  <span className="font-mono text-[10px] font-semibold text-[#1E4FD8]">
+                  <span className="font-mono text-[10px] font-semibold text-[#6E3BFF]">
                     {row.status}
                   </span>
                 </div>
                 <div>
-                  <p className="text-xs leading-relaxed text-[#6A7078]">{row.detail}</p>
+                  <p className="text-xs leading-relaxed text-[#9D94C7]">{row.detail}</p>
                 </div>
               </div>
             ))}
@@ -136,22 +136,22 @@ export function Privacy() {
       </Reveal>
 
       {/* Footer navigation */}
-      <div className="mt-10 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#DDD6C6] bg-[#FFFFFF] p-6">
+      <div className="mt-10 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#2E2450] bg-[#171226] p-6">
         <div>
-          <p className="text-sm font-medium text-[#161A22]">Ready to connect your devices?</p>
-          <p className="text-xs text-[#6A7078]">Download the binaries or try the transfer demo.</p>
+          <p className="text-sm font-medium text-[#F1EDFF]">Ready to connect your devices?</p>
+          <p className="text-xs text-[#9D94C7]">Download the binaries or try the transfer demo.</p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <Link
             to="/terms"
-            className="inline-flex items-center gap-1.5 font-mono text-xs text-[#6A7078] hover:text-[#161A22] transition"
+            className="inline-flex items-center gap-1.5 font-mono text-xs text-[#9D94C7] hover:text-[#F1EDFF] transition"
           >
             <span>Read Terms</span>
             <ArrowRight className="h-3.5 w-3.5" />
           </Link>
           <Link
             to="/#download"
-            className="inline-flex items-center gap-2 rounded-xl bg-[#1E4FD8] text-[#F4F1EA] px-4 py-2 font-mono text-xs font-semibold hover:bg-[#2B5CFF] transition"
+            className="inline-flex items-center gap-2 rounded-xl bg-[#6E3BFF] text-[#F1EDFF] px-4 py-2 font-mono text-xs font-semibold hover:bg-[#8A63FF] transition"
           >
             <Download className="h-3.5 w-3.5" />
             <span>Get Downloads</span>

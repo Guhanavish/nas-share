@@ -1,16 +1,16 @@
 /**
- * NASend Brand & Motion Tokens — PORCELAIN & COBALT
+ * NASend Brand & Motion Tokens — MIDNIGHT HAN
  *
  * Palette:
- * Primary background:   #F4F1EA (warm porcelain)
- * Secondary surface:    #FFFFFF
- * Elevated surface:     #E9E4D8
- * Deep contrast:        #14181F (ink, dark bands only)
- * Subtle borders:       #DDD6C6
- * Strong borders:       #C4BBA6
- * Primary text:         #161A22
- * Secondary text:       #6A7078
- * Signature cobalt:     #1E4FD8
+ * Primary background:   #0D0B16 (Han night)
+ * Secondary surface:    #171226
+ * Elevated surface:     #241B42
+ * Deep contrast:        #060410 (ink, dark bands only)
+ * Subtle borders:       #2E2450
+ * Strong borders:       #453873
+ * Primary text:         #F1EDFF
+ * Secondary text:       #9D94C7
+ * Signature Han Purple: #6E3BFF
  *
  * Typography:
  * Primary UI:           Geist
@@ -27,27 +27,27 @@ export const TOKENS = {
   },
   colors: {
     bg: {
-      primary: "#F4F1EA",
-      secondary: "#FFFFFF",
-      elevated: "#E9E4D8",
-      deep: "#14181F",
+      primary: "#0D0B16",
+      secondary: "#171226",
+      elevated: "#241B42",
+      deep: "#060410",
     },
     border: {
-      subtle: "#DDD6C6",
-      strong: "#C4BBA6",
+      subtle: "#2E2450",
+      strong: "#453873",
     },
     text: {
-      primary: "#161A22",
-      secondary: "#6A7078",
+      primary: "#F1EDFF",
+      secondary: "#9D94C7",
     },
-    // Signature Cobalt Accent (approx 10% visual distribution)
+    // Signature Han Purple Accent (approx 10% visual distribution)
     accent: {
-      primary: "#1E4FD8",
-      hover: "#2B5CFF",
-      active: "#1638A8",
-      subtle: "rgba(30, 79, 216, 0.12)",
-      border: "rgba(30, 79, 216, 0.35)",
-      glow: "rgba(30, 79, 216, 0.2)",
+      primary: "#6E3BFF",
+      hover: "#8A63FF",
+      active: "#4A1FD6",
+      subtle: "rgba(110, 59, 255, 0.12)",
+      border: "rgba(110, 59, 255, 0.35)",
+      glow: "rgba(110, 59, 255, 0.2)",
     },
   },
   typography: {

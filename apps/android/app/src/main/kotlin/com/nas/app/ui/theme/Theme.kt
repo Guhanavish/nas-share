@@ -5,19 +5,19 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
-private val PorcelainColorScheme = lightColorScheme(
+private val MidnightHanColorScheme = lightColorScheme(
     primary = Primary,
-    onPrimary = GraphitePrimary,
-    primaryContainer = GraphiteElevated,
-    onPrimaryContainer = SageAccent,
+    onPrimary = Color.White,
+    primaryContainer = Color(0xFFE6DEFF),
+    onPrimaryContainer = Color(0xFF2A1470),
     secondary = Secondary,
-    onSecondary = GraphitePrimary,
-    secondaryContainer = GraphiteElevated,
-    onSecondaryContainer = SageHover,
+    onSecondary = Color.White,
+    secondaryContainer = Color(0xFFE6DEFF),
+    onSecondaryContainer = Color(0xFF2A1470),
     tertiary = SageHover,
-    onTertiary = GraphitePrimary,
-    tertiaryContainer = GraphiteElevated,
-    onTertiaryContainer = SageAccent,
+    onTertiary = Color.White,
+    tertiaryContainer = Color(0xFFE6DEFF),
+    onTertiaryContainer = Color(0xFF2A1470),
     background = DarkBackground,
     onBackground = TextPrimary,
     surface = DarkSurface,
@@ -34,10 +34,10 @@ private val PorcelainColorScheme = lightColorScheme(
 
 @Composable
 fun NasAppTheme(isTv: Boolean = false, content: @Composable () -> Unit) {
-    // Porcelain & Cobalt everywhere; per-screen type uses bodySp(isTv)/titleSp(isTv)
+    // Midnight Han everywhere; per-screen type uses bodySp(isTv)/titleSp(isTv)
     // for 10-foot legibility + 5% overscan padding handled in posture.
     MaterialTheme(
-        colorScheme = PorcelainColorScheme,
+        colorScheme = MidnightHanColorScheme,
         content = content
     )
 }

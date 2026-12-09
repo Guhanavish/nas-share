@@ -74,7 +74,7 @@ export function SecuritySection() {
   ];
 
   return (
-    <section id="security" ref={sectionRef} className="relative py-24 bg-[#F4F1EA] overflow-hidden">
+    <section id="security" ref={sectionRef} className="relative py-24 bg-[#0D0B16] overflow-hidden">
       <div className="mx-auto max-w-5xl px-6 space-y-16">
         {/* Item 19: Unified SectionHeader */}
         <SectionHeader
@@ -86,24 +86,24 @@ export function SecuritySection() {
         {/* Security Demonstrations Grid */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           {/* Item 26: Padlock with shackle moving from open to closed */}
-          <div className="p-6 rounded-xl border border-[#DDD6C6] bg-[#FFFFFF] space-y-4 flex flex-col justify-between">
+          <div className="p-6 rounded-xl border border-[#2E2450] bg-[#171226] space-y-4 flex flex-col justify-between">
             <div className="flex items-center justify-between">
-              <span className="font-mono text-xs text-[#6A7078]">Transport Channel</span>
+              <span className="font-mono text-xs text-[#9D94C7]">Transport Channel</span>
               <button
                 type="button"
                 onClick={() => setLocked((l) => !l)}
-                className="text-[10px] font-mono text-[#1E4FD8] hover:underline cursor-pointer"
+                className="text-[10px] font-mono text-[#6E3BFF] hover:underline cursor-pointer"
               >
                 {locked ? "Unlock" : "Lock"}
               </button>
             </div>
 
-            <div className="h-28 flex flex-col items-center justify-center bg-[#F4F1EA] rounded-lg border border-[#DDD6C6] p-2">
-              <svg width="40" height="48" viewBox="0 0 40 48" fill="none" className="text-[#1E4FD8]">
+            <div className="h-28 flex flex-col items-center justify-center bg-[#0D0B16] rounded-lg border border-[#2E2450] p-2">
+              <svg width="40" height="48" viewBox="0 0 40 48" fill="none" className="text-[#6E3BFF]">
                 {/* Shackle: translates Y and rotates slightly when open */}
                 <motion.path
                   d="M 12 20 V 12 C 12 7.58 15.58 4 20 4 C 24.42 4 28 7.58 28 12 V 20"
-                  stroke="#1E4FD8"
+                  stroke="#6E3BFF"
                   strokeWidth="3"
                   strokeLinecap="round"
                   initial={reduced ? false : { y: -4, rotate: -8 }}
@@ -115,64 +115,64 @@ export function SecuritySection() {
                   style={{ transformOrigin: "12px 20px" }}
                 />
                 {/* Padlock Body */}
-                <rect x="6" y="20" width="28" height="24" rx="5" fill="#E9E4D8" stroke="#DDD6C6" strokeWidth="2" />
-                <circle cx="20" cy="30" r="2.5" fill="#1E4FD8" />
-                <line x1="20" y1="32.5" x2="20" y2="37" stroke="#1E4FD8" strokeWidth="2" strokeLinecap="round" />
+                <rect x="6" y="20" width="28" height="24" rx="5" fill="#241B42" stroke="#2E2450" strokeWidth="2" />
+                <circle cx="20" cy="30" r="2.5" fill="#6E3BFF" />
+                <line x1="20" y1="32.5" x2="20" y2="37" stroke="#6E3BFF" strokeWidth="2" strokeLinecap="round" />
               </svg>
 
-              <span className="text-[10px] font-mono mt-2 text-[#161A22]">
+              <span className="text-[10px] font-mono mt-2 text-[#F1EDFF]">
                 {locked ? "DTLS handshake complete" : "Negotiating handshake..."}
               </span>
             </div>
 
-            <p className="text-[11px] font-mono text-[#6A7078] leading-tight">
+            <p className="text-[11px] font-mono text-[#9D94C7] leading-tight">
               WAN uses DTLS (mandatory); LAN TLS is optional.
             </p>
           </div>
 
           {/* Item 27: Blocked path-traversal demo with real endpoint and refusal text */}
-          <div className="p-6 rounded-xl border border-[#DDD6C6] bg-[#FFFFFF] space-y-4 flex flex-col justify-between">
+          <div className="p-6 rounded-xl border border-[#2E2450] bg-[#171226] space-y-4 flex flex-col justify-between">
             <div className="flex items-center justify-between">
-              <span className="font-mono text-xs text-[#6A7078]">Sandbox Guard</span>
+              <span className="font-mono text-xs text-[#9D94C7]">Sandbox Guard</span>
               <button
                 type="button"
                 onClick={handleReplayTraversal}
-                className="flex items-center gap-1 text-[10px] font-mono text-[#1E4FD8] hover:underline cursor-pointer"
+                className="flex items-center gap-1 text-[10px] font-mono text-[#6E3BFF] hover:underline cursor-pointer"
               >
                 <RotateCcw className="w-2.5 h-2.5" />
                 <span>Replay</span>
               </button>
             </div>
 
-            <div className="h-28 p-3 flex flex-col justify-between bg-[#F4F1EA] rounded-lg border border-[#DDD6C6] font-mono text-[10px]">
-              <div className="text-[#6A7078] break-all leading-relaxed">
+            <div className="h-28 p-3 flex flex-col justify-between bg-[#0D0B16] rounded-lg border border-[#2E2450] font-mono text-[10px]">
+              <div className="text-[#9D94C7] break-all leading-relaxed">
                 <span>{requestString.slice(0, typedChars)}</span>
-                <span className="inline-block w-1.5 h-3 bg-[#1E4FD8] motion-safe:animate-pulse align-middle ml-0.5" />
+                <span className="inline-block w-1.5 h-3 bg-[#6E3BFF] motion-safe:animate-pulse align-middle ml-0.5" />
               </div>
 
               {showRefusal && (
-                <div className="flex items-center justify-between border-t border-[#DDD6C6] pt-1.5">
-                  <span className="text-[#6A7078]">Status:</span>
-                  <span className="px-1.5 py-0.5 rounded border border-[#DDD6C6] bg-[#E9E4D8] text-[#161A22] font-bold">
+                <div className="flex items-center justify-between border-t border-[#2E2450] pt-1.5">
+                  <span className="text-[#9D94C7]">Status:</span>
+                  <span className="px-1.5 py-0.5 rounded border border-[#2E2450] bg-[#241B42] text-[#F1EDFF] font-bold">
                     403 DENIED
                   </span>
                 </div>
               )}
             </div>
 
-            <p className="text-[11px] font-mono text-[#6A7078] leading-tight">
+            <p className="text-[11px] font-mono text-[#9D94C7] leading-tight">
               Canonicalization rejects directory traversal escapes.
             </p>
           </div>
 
           {/* Item 28: Code-expiry ring at 10x speed with honest label */}
-          <div className="p-6 rounded-xl border border-[#DDD6C6] bg-[#FFFFFF] space-y-4 flex flex-col justify-between">
+          <div className="p-6 rounded-xl border border-[#2E2450] bg-[#171226] space-y-4 flex flex-col justify-between">
             <div className="flex items-center justify-between">
-              <span className="font-mono text-xs text-[#6A7078]">TTL Countdown</span>
-              <span className="text-[10px] font-mono text-[#1E4FD8]">shown at 10× speed</span>
+              <span className="font-mono text-xs text-[#9D94C7]">TTL Countdown</span>
+              <span className="text-[10px] font-mono text-[#6E3BFF]">shown at 10× speed</span>
             </div>
 
-            <div className="h-28 flex items-center justify-center gap-4 bg-[#F4F1EA] rounded-lg border border-[#DDD6C6]">
+            <div className="h-28 flex items-center justify-center gap-4 bg-[#0D0B16] rounded-lg border border-[#2E2450]">
               {/* Circular SVG Ring Countdown at 10x speed (30s duration) */}
               <CodeExpiryRing
                 durationMs={30000}
@@ -183,12 +183,12 @@ export function SecuritySection() {
               />
 
               <div className="font-mono text-xs">
-                <p className="text-[#161A22] font-semibold tracking-wider">{code}</p>
-                <p className="text-[#6A7078] text-[10px]">Auto-regenerates</p>
+                <p className="text-[#F1EDFF] font-semibold tracking-wider">{code}</p>
+                <p className="text-[#9D94C7] text-[10px]">Auto-regenerates</p>
               </div>
             </div>
 
-            <p className="text-[11px] font-mono text-[#6A7078] leading-tight">
+            <p className="text-[11px] font-mono text-[#9D94C7] leading-tight">
               Single-use 5-minute expiry prevents replay attacks.
             </p>
           </div>
@@ -196,17 +196,17 @@ export function SecuritySection() {
 
         {/* Item 29: Visualize "What the server sees vs never sees" with strikethrough animation */}
         <div className="space-y-4">
-          <h3 className="font-display text-lg font-semibold text-[#161A22]">
+          <h3 className="font-display text-lg font-semibold text-[#F1EDFF]">
             Signaling server visibility boundary
           </h3>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 text-xs font-mono">
             {/* Column A: What the Cloudflare Worker sees */}
-            <div className="p-5 rounded-xl border border-[#DDD6C6] bg-[#FFFFFF] space-y-3">
-              <span className="text-[#1E4FD8] font-semibold block text-[11px] uppercase tracking-wider">
+            <div className="p-5 rounded-xl border border-[#2E2450] bg-[#171226] space-y-3">
+              <span className="text-[#6E3BFF] font-semibold block text-[11px] uppercase tracking-wider">
                 Visible to Worker (Signaling Only)
               </span>
-              <ul className="space-y-2 text-[#6A7078] list-none p-0 m-0">
+              <ul className="space-y-2 text-[#9D94C7] list-none p-0 m-0">
                 {serverSees.map((item, i) => (
                   <motion.li
                     key={item}
@@ -216,7 +216,7 @@ export function SecuritySection() {
                     transition={{ duration: 0.3, delay: i * 0.06, ease: ease.standard }}
                     className="flex items-center gap-2"
                   >
-                    <ShieldCheck className="w-3.5 h-3.5 text-[#1E4FD8] shrink-0" />
+                    <ShieldCheck className="w-3.5 h-3.5 text-[#6E3BFF] shrink-0" />
                     <span>{item}</span>
                   </motion.li>
                 ))}
@@ -224,11 +224,11 @@ export function SecuritySection() {
             </div>
 
             {/* Column B: What is Never Seen (with drawing strike-through) */}
-            <div className="p-5 rounded-xl border border-[#DDD6C6] bg-[#FFFFFF] space-y-3">
-              <span className="text-[#161A22] font-semibold block text-[11px] uppercase tracking-wider">
+            <div className="p-5 rounded-xl border border-[#2E2450] bg-[#171226] space-y-3">
+              <span className="text-[#F1EDFF] font-semibold block text-[11px] uppercase tracking-wider">
                 Never Seen by Any Server
               </span>
-              <ul className="space-y-2 text-[#6A7078] list-none p-0 m-0">
+              <ul className="space-y-2 text-[#9D94C7] list-none p-0 m-0">
                 {serverNeverSees.map((item, i) => (
                   <motion.li
                     key={item}
@@ -238,7 +238,7 @@ export function SecuritySection() {
                     transition={{ duration: 0.3, delay: 0.2 + i * 0.06, ease: ease.standard }}
                     className="relative flex items-center gap-2 group"
                   >
-                    <span className="text-[#1E4FD8] font-mono font-bold select-none shrink-0">✕</span>
+                    <span className="text-[#6E3BFF] font-mono font-bold select-none shrink-0">✕</span>
                     <span className="relative">
                       {item}
                       {/* 1px strike line drawing across (Item 29) */}
@@ -247,7 +247,7 @@ export function SecuritySection() {
                         whileInView={{ scaleX: 1 }}
                         viewport={{ once: true }}
                         transition={{ duration: 0.3, delay: 0.35 + i * 0.06, ease: ease.standard }}
-                        className="absolute left-0 right-0 top-1/2 h-[1px] bg-[#6A7078] origin-left pointer-events-none opacity-60"
+                        className="absolute left-0 right-0 top-1/2 h-[1px] bg-[#9D94C7] origin-left pointer-events-none opacity-60"
                       />
                     </span>
                   </motion.li>
@@ -257,11 +257,11 @@ export function SecuritySection() {
           </div>
         </div>
 
-        <div className="border-t border-[#DDD6C6] pt-6 flex items-center justify-between text-xs font-mono">
-          <Link to="/security" className="text-[#1E4FD8] hover:underline link-underline">
+        <div className="border-t border-[#2E2450] pt-6 flex items-center justify-between text-xs font-mono">
+          <Link to="/security" className="text-[#6E3BFF] hover:underline link-underline">
             View full security protocol specification →
           </Link>
-          <span className="text-[#6A7078]">Single-use burn guarantee</span>
+          <span className="text-[#9D94C7]">Single-use burn guarantee</span>
         </div>
       </div>
       <Rule />

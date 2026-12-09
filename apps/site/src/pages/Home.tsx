@@ -32,8 +32,8 @@ const FaqAccordionSection = lazy(() =>
 
 function SectionSkeleton({ minHeight = "min-h-[400px]" }: { minHeight?: string }) {
   return (
-    <div className={`w-full ${minHeight} flex items-center justify-center p-8 bg-[#F4F1EA]`}>
-      <div className="w-8 h-8 rounded-full border border-[#DDD6C6] border-t-[#1E4FD8] animate-spin" />
+    <div className={`w-full ${minHeight} flex items-center justify-center p-8 bg-[#0D0B16]`}>
+      <div className="w-8 h-8 rounded-full border border-[#2E2450] border-t-[#6E3BFF] animate-spin" />
     </div>
   );
 }
@@ -57,7 +57,7 @@ export function Home({
   useSchema("schema-faq", FAQ_SCHEMA);
 
   return (
-    <div className="w-full bg-[#F4F1EA] text-[#161A22]">
+    <div className="w-full bg-[#0D0B16] text-[#F1EDFF]">
       {/* 1. Hero: Space Grotesk headline, device diagram, and primary CTAs */}
       <div id="top">
         <HeroSection
@@ -67,17 +67,17 @@ export function Home({
       </div>
 
       {/* 2. Interactive Demo Transfer Workspace (Honest labeling: T1.1) */}
-      <section id="transfer" className="relative py-20 bg-[#F4F1EA]">
+      <section id="transfer" className="relative py-20 bg-[#0D0B16]">
         <div className="mx-auto max-w-5xl px-6 space-y-8">
           <div className="space-y-2 text-center max-w-xl mx-auto">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-[#DDD6C6] bg-[#FFFFFF] text-[11px] font-mono text-[#6A7078] uppercase tracking-wider">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#1E4FD8]" />
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-[#2E2450] bg-[#171226] text-[11px] font-mono text-[#9D94C7] uppercase tracking-wider">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#6E3BFF]" />
               <span>Try the transfer flow</span>
             </div>
-            <h2 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight text-[#161A22]">
+            <h2 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight text-[#F1EDFF]">
               Interactive transfer demo
             </h2>
-            <p className="text-xs sm:text-sm text-[#6A7078] font-sans">
+            <p className="text-xs sm:text-sm text-[#9D94C7] font-sans">
               This workspace simulates a transfer in your browser. No files leave your device. Use the Android or Windows app to transfer real files.
             </p>
           </div>

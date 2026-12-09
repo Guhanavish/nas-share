@@ -52,19 +52,19 @@ export function LiveDeviceDiagram() {
       {/* Titlebar & Mode Switcher */}
       <div className="window-header">
         <div className="flex items-center gap-2">
-          <span className="w-2 h-2 rounded-full bg-[#1E4FD8] inline-block motion-safe:animate-pulse" />
-          <span className="text-[#161A22]">device_connection_topology</span>
+          <span className="w-2 h-2 rounded-full bg-[#6E3BFF] inline-block motion-safe:animate-pulse" />
+          <span className="text-[#F1EDFF]">device_connection_topology</span>
         </div>
 
         {/* LAN / WAN Toggle */}
-        <div className="flex items-center gap-1 bg-[#F4F1EA] p-0.5 rounded border border-[#DDD6C6] text-[10px]">
+        <div className="flex items-center gap-1 bg-[#0D0B16] p-0.5 rounded border border-[#2E2450] text-[10px]">
           <button
             type="button"
             onClick={() => handleModeChange("lan")}
             className={`px-2.5 py-0.5 rounded transition cursor-pointer ${
               isLan
-                ? "bg-[#E9E4D8] text-[#161A22] font-medium border border-[#C4BBA6]"
-                : "text-[#6A7078] hover:text-[#161A22]"
+                ? "bg-[#241B42] text-[#F1EDFF] font-medium border border-[#453873]"
+                : "text-[#9D94C7] hover:text-[#F1EDFF]"
             }`}
           >
             Direct LAN
@@ -74,8 +74,8 @@ export function LiveDeviceDiagram() {
             onClick={() => handleModeChange("wan")}
             className={`px-2.5 py-0.5 rounded transition cursor-pointer ${
               !isLan
-                ? "bg-[#E9E4D8] text-[#161A22] font-medium border border-[#C4BBA6]"
-                : "text-[#6A7078] hover:text-[#161A22]"
+                ? "bg-[#241B42] text-[#F1EDFF] font-medium border border-[#453873]"
+                : "text-[#9D94C7] hover:text-[#F1EDFF]"
             }`}
           >
             Encrypted WAN
@@ -84,8 +84,8 @@ export function LiveDeviceDiagram() {
       </div>
 
       {/* Schematic Canvas */}
-      <div className="relative p-6 h-64 sm:h-72 flex items-center justify-center bg-[#F4F1EA] select-none">
-        <svg viewBox="0 0 360 220" fill="none" className="w-full h-full text-[#DDD6C6]">
+      <div className="relative p-6 h-64 sm:h-72 flex items-center justify-center bg-[#0D0B16] select-none">
+        <svg viewBox="0 0 360 220" fill="none" className="w-full h-full text-[#2E2450]">
           {/* Item 6: Discovery pings on mount/mode change (Phone, PC, TV: 150ms apart, 0.9s duration, r 14→28) */}
           {!reduced && (
             <g key={pingKey}>
@@ -94,7 +94,7 @@ export function LiveDeviceDiagram() {
                 cx="60"
                 cy="60"
                 r="14"
-                stroke="#1E4FD8"
+                stroke="#6E3BFF"
                 strokeWidth="1"
                 fill="none"
                 initial={{ r: 14, opacity: 0.5 }}
@@ -106,7 +106,7 @@ export function LiveDeviceDiagram() {
                 cx="300"
                 cy="60"
                 r="14"
-                stroke="#1E4FD8"
+                stroke="#6E3BFF"
                 strokeWidth="1"
                 fill="none"
                 initial={{ r: 14, opacity: 0.5 }}
@@ -118,7 +118,7 @@ export function LiveDeviceDiagram() {
                 cx="180"
                 cy="175"
                 r="14"
-                stroke="#1E4FD8"
+                stroke="#6E3BFF"
                 strokeWidth="1"
                 fill="none"
                 initial={{ r: 14, opacity: 0.5 }}
@@ -137,7 +137,7 @@ export function LiveDeviceDiagram() {
                 y1="60"
                 x2="300"
                 y2="60"
-                stroke="#1E4FD8"
+                stroke="#6E3BFF"
                 strokeWidth="1.5"
                 strokeDasharray="4 4"
                 opacity="0.6"
@@ -148,7 +148,7 @@ export function LiveDeviceDiagram() {
                 y1="60"
                 x2="180"
                 y2="175"
-                stroke="#1E4FD8"
+                stroke="#6E3BFF"
                 strokeWidth="1.5"
                 strokeDasharray="4 4"
                 opacity="0.4"
@@ -159,7 +159,7 @@ export function LiveDeviceDiagram() {
                 y1="60"
                 x2="180"
                 y2="175"
-                stroke="#1E4FD8"
+                stroke="#6E3BFF"
                 strokeWidth="1.5"
                 strokeDasharray="4 4"
                 opacity="0.3"
@@ -182,7 +182,7 @@ export function LiveDeviceDiagram() {
                       ease: "linear",
                     }}
                   >
-                    <circle r="2.5" fill="#1E4FD8" />
+                    <circle r="2.5" fill="#6E3BFF" />
                   </motion.g>
 
                   {/* Phone -> TV: delta x=120, y=115 */}
@@ -201,7 +201,7 @@ export function LiveDeviceDiagram() {
                       ease: "linear",
                     }}
                   >
-                    <circle r="2.5" fill="#1E4FD8" />
+                    <circle r="2.5" fill="#6E3BFF" />
                   </motion.g>
 
                   {/* PC <-> TV: delta x=-120, y=115 */}
@@ -220,7 +220,7 @@ export function LiveDeviceDiagram() {
                       ease: "linear",
                     }}
                   >
-                    <circle r="2" fill="#1E4FD8" />
+                    <circle r="2" fill="#6E3BFF" />
                   </motion.g>
                 </>
               )}
@@ -234,7 +234,7 @@ export function LiveDeviceDiagram() {
                 y1="60"
                 x2="180"
                 y2="100"
-                stroke="#6A7078"
+                stroke="#9D94C7"
                 strokeWidth="1.5"
                 strokeDasharray="3 3"
                 opacity={currentWanPhase === "signaling" ? 0.6 : 0.15}
@@ -245,7 +245,7 @@ export function LiveDeviceDiagram() {
                 y1="60"
                 x2="180"
                 y2="100"
-                stroke="#6A7078"
+                stroke="#9D94C7"
                 strokeWidth="1.5"
                 strokeDasharray="3 3"
                 opacity={currentWanPhase === "signaling" ? 0.6 : 0.15}
@@ -256,7 +256,7 @@ export function LiveDeviceDiagram() {
                 y1="175"
                 x2="180"
                 y2="100"
-                stroke="#6A7078"
+                stroke="#9D94C7"
                 strokeWidth="1.5"
                 strokeDasharray="3 3"
                 opacity={currentWanPhase === "signaling" ? 0.6 : 0.15}
@@ -269,7 +269,7 @@ export function LiveDeviceDiagram() {
                 y1="60"
                 x2="300"
                 y2="60"
-                stroke="#1E4FD8"
+                stroke="#6E3BFF"
                 strokeWidth="1.5"
                 strokeDasharray="4 4"
                 animate={{ opacity: currentWanPhase === "direct" ? 0.6 : 0 }}
@@ -291,7 +291,7 @@ export function LiveDeviceDiagram() {
                     ease: "linear",
                   }}
                 >
-                  <circle r="2" fill="#6A7078" />
+                  <circle r="2" fill="#9D94C7" />
                 </motion.g>
               )}
 
@@ -309,7 +309,7 @@ export function LiveDeviceDiagram() {
                     ease: "linear",
                   }}
                 >
-                  <circle r="2.5" fill="#1E4FD8" />
+                  <circle r="2.5" fill="#6E3BFF" />
                 </motion.g>
               )}
             </>
@@ -323,10 +323,10 @@ export function LiveDeviceDiagram() {
               currentWanPhase === "signaling" ? "opacity-100" : "opacity-40"
             }`}
           >
-            <div className="w-8 h-8 rounded-lg border border-[#DDD6C6] bg-[#FFFFFF] flex items-center justify-center text-[#6A7078]">
+            <div className="w-8 h-8 rounded-lg border border-[#2E2450] bg-[#171226] flex items-center justify-center text-[#9D94C7]">
               <CloudRelayIcon size={16} />
             </div>
-            <span className="font-mono text-[9px] text-[#6A7078] mt-1">Signaling DO</span>
+            <span className="font-mono text-[9px] text-[#9D94C7] mt-1">Signaling DO</span>
           </div>
         )}
 
@@ -343,11 +343,11 @@ export function LiveDeviceDiagram() {
           onClick={() => setHoveredNode((curr) => (curr === "phone" ? null : "phone"))}
           className="absolute top-4 left-6 flex flex-col items-center cursor-pointer group outline-none"
         >
-          <div className="w-12 h-12 rounded-xl border border-[#DDD6C6] bg-[#FFFFFF] flex items-center justify-center text-[#161A22] group-hover:border-[#1E4FD8] group-focus-visible:border-[#1E4FD8] transition">
+          <div className="w-12 h-12 rounded-xl border border-[#2E2450] bg-[#171226] flex items-center justify-center text-[#F1EDFF] group-hover:border-[#6E3BFF] group-focus-visible:border-[#6E3BFF] transition">
             <PhoneIcon size={20} />
           </div>
-          <span className="font-mono text-[11px] text-[#161A22] mt-1.5">Phone · Android</span>
-          <span className="font-mono text-[9px] text-[#6A7078]">{isLan ? "HTTP :8743" : "WebRTC · DTLS"}</span>
+          <span className="font-mono text-[11px] text-[#F1EDFF] mt-1.5">Phone · Android</span>
+          <span className="font-mono text-[9px] text-[#9D94C7]">{isLan ? "HTTP :8743" : "WebRTC · DTLS"}</span>
         </div>
 
         {/* Item 7: Node 2: PC (Top-Right) */}
@@ -363,11 +363,11 @@ export function LiveDeviceDiagram() {
           onClick={() => setHoveredNode((curr) => (curr === "pc" ? null : "pc"))}
           className="absolute top-4 right-6 flex flex-col items-center cursor-pointer group outline-none"
         >
-          <div className="w-12 h-12 rounded-xl border border-[#DDD6C6] bg-[#FFFFFF] flex items-center justify-center text-[#161A22] group-hover:border-[#1E4FD8] group-focus-visible:border-[#1E4FD8] transition">
+          <div className="w-12 h-12 rounded-xl border border-[#2E2450] bg-[#171226] flex items-center justify-center text-[#F1EDFF] group-hover:border-[#6E3BFF] group-focus-visible:border-[#6E3BFF] transition">
             <PcIcon size={20} />
           </div>
-          <span className="font-mono text-[11px] text-[#161A22] mt-1.5">PC · Windows</span>
-          <span className="font-mono text-[9px] text-[#6A7078]">{isLan ? "HTTP :8743" : "WebRTC · DTLS"}</span>
+          <span className="font-mono text-[11px] text-[#F1EDFF] mt-1.5">PC · Windows</span>
+          <span className="font-mono text-[9px] text-[#9D94C7]">{isLan ? "HTTP :8743" : "WebRTC · DTLS"}</span>
         </div>
 
         {/* Item 7: Node 3: TV (Bottom-Center) */}
@@ -383,11 +383,11 @@ export function LiveDeviceDiagram() {
           onClick={() => setHoveredNode((curr) => (curr === "tv" ? null : "tv"))}
           className="absolute bottom-4 left-1/2 -translate-x-1/2 flex flex-col items-center cursor-pointer group outline-none"
         >
-          <div className="w-12 h-12 rounded-xl border border-[#DDD6C6] bg-[#FFFFFF] flex items-center justify-center text-[#161A22] group-hover:border-[#1E4FD8] group-focus-visible:border-[#1E4FD8] transition">
+          <div className="w-12 h-12 rounded-xl border border-[#2E2450] bg-[#171226] flex items-center justify-center text-[#F1EDFF] group-hover:border-[#6E3BFF] group-focus-visible:border-[#6E3BFF] transition">
             <TvIcon size={20} />
           </div>
-          <span className="font-mono text-[11px] text-[#161A22] mt-1.5">TV</span>
-          <span className="font-mono text-[9px] text-[#6A7078]">{isLan ? "HTTP :8743" : "WebRTC · DTLS"}</span>
+          <span className="font-mono text-[11px] text-[#F1EDFF] mt-1.5">TV</span>
+          <span className="font-mono text-[9px] text-[#9D94C7]">{isLan ? "HTTP :8743" : "WebRTC · DTLS"}</span>
         </div>
 
         {/* Active Node Detail Tooltip (Fade + 4px rise, 0.18s) */}
@@ -399,7 +399,7 @@ export function LiveDeviceDiagram() {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: 4 }}
               transition={{ duration: 0.18, ease: ease.standard }}
-              className="absolute bottom-2 left-4 font-mono text-[10px] text-[#1E4FD8] bg-[#E9E4D8] px-2.5 py-1 rounded-md border border-[#DDD6C6] z-20 pointer-events-none"
+              className="absolute bottom-2 left-4 font-mono text-[10px] text-[#6E3BFF] bg-[#241B42] px-2.5 py-1 rounded-md border border-[#2E2450] z-20 pointer-events-none"
             >
               {hoveredNode === "phone"
                 ? `Phone · Android (${isLan ? "HTTP :8743" : "WebRTC · DTLS"})`
@@ -412,10 +412,10 @@ export function LiveDeviceDiagram() {
       </div>
 
       {/* Item 5 Caption & Footer bar */}
-      <div className="px-4 py-2 border-t border-[#DDD6C6] bg-[#FFFFFF] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-1 text-[11px] font-mono text-[#6A7078]">
+      <div className="px-4 py-2 border-t border-[#2E2450] bg-[#171226] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-1 text-[11px] font-mono text-[#9D94C7]">
         <span>
           {!isLan ? (
-            <span className="text-[#1E4FD8]">
+            <span className="text-[#6E3BFF]">
               {currentWanPhase === "signaling"
                 ? "Signaling via Worker (room code + SDP/ICE)"
                 : "Data channel, DTLS. No file bytes touch the server."}
@@ -424,7 +424,7 @@ export function LiveDeviceDiagram() {
             "Direct LAN: HTTP :8743"
           )}
         </span>
-        <span className="text-[#1E4FD8]">{isLan ? "Direct Socket" : "DTLS DataChannel"}</span>
+        <span className="text-[#6E3BFF]">{isLan ? "Direct Socket" : "DTLS DataChannel"}</span>
       </div>
     </div>
   );

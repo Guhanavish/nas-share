@@ -9,8 +9,9 @@ import { TOKENS } from "../../tokens";
 import { getLenis } from "../../lib/lenis";
 import { usePrefersReducedMotion } from "../../lib/usePrefersReducedMotion";
 import { hasIntroPlayed } from "../../lib/intro";
-import { BlurText, ShinyText } from "../reactbits/text";
-import { GlareHover } from "../reactbits/surfaces";
+import { BlurText, RotatingText, ShinyText } from "../reactbits/text";
+import { GlareHover, NoiseOverlay, RadarSweep } from "../reactbits/surfaces";
+import { ClickSpark, Magnet } from "../reactbits/flows";
 
 interface HeroSectionProps {
   onSelectSend?: () => void;
@@ -134,6 +135,7 @@ export function HeroSection({ onSelectSend, onSelectReceive }: HeroSectionProps)
     >
       {/* Background Architectural Grid Pattern (Item 9) */}
       <PairingCodeGridPattern />
+      <NoiseOverlay />
 
       {/* Item 8: Flying File Portal */}
       {flyingFile && (
@@ -151,7 +153,7 @@ export function HeroSection({ onSelectSend, onSelectReceive }: HeroSectionProps)
             opacity: 0,
           }}
           transition={{ duration: 0.45, ease: ease.standard }}
-          className="fixed z-[9999] pointer-events-none -translate-x-1/2 -translate-y-1/2 p-2 rounded-lg bg-[#E9E4D8] border border-[#1E4FD8] text-[#1E4FD8]"
+          className="fixed z-[9999] pointer-events-none -translate-x-1/2 -translate-y-1/2 p-2 rounded-lg bg-[#241B42] border border-[#6E3BFF] text-[#6E3BFF]"
         >
           <FileText className="w-5 h-5" />
         </motion.div>
@@ -162,13 +164,13 @@ export function HeroSection({ onSelectSend, onSelectReceive }: HeroSectionProps)
           {/* Left Column: Editorial Space Grotesk Typography */}
           <div className="lg:col-span-7 space-y-6 text-left">
             {/* Pill Eyebrow (kept only on hero per section 4.3) */}
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-[#DDD6C6] bg-[#FFFFFF] text-[11px] font-mono text-[#6A7078] uppercase tracking-wider">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#1E4FD8]" />
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-[#2E2450] bg-[#171226] text-[11px] font-mono text-[#9D94C7] uppercase tracking-wider">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#6E3BFF]" />
               <ShinyText text="Direct Device-to-Device Transfer" />
             </div>
 
             {/* Item 2: Oversized Headline with word-mask reveal and 2px sage underline */}
-            <h1 className="font-display text-4xl sm:text-6xl md:text-7xl font-semibold tracking-tight text-[#161A22] leading-[1.08]">
+            <h1 className="font-display text-4xl sm:text-6xl md:text-7xl font-semibold tracking-tight text-[#F1EDFF] leading-[1.08]">
               {/* Line 1: "Your files." */}
               <span className="block overflow-hidden pb-[0.12em] -mb-[0.12em]">
                 {line1Words.map((word, i) => (
@@ -190,7 +192,7 @@ export function HeroSection({ onSelectSend, onSelectReceive }: HeroSectionProps)
               </span>
 
               {/* Line 2: "A direct connection." with drawing underline */}
-              <span className="block overflow-hidden pb-[0.12em] -mb-[0.12em] text-[#1E4FD8]">
+              <span className="block overflow-hidden pb-[0.12em] -mb-[0.12em] text-[#6E3BFF]">
                 {line2Words.map((word, i) => {
                   const isDirectConn = word === "direct" || word === "connection.";
                   return (
@@ -227,7 +229,7 @@ export function HeroSection({ onSelectSend, onSelectReceive }: HeroSectionProps)
                       y1="1"
                       x2="280"
                       y2="1"
-                      stroke="#1E4FD8"
+                      stroke="#6E3BFF"
                       strokeWidth="2"
                       initial={reduced || introPlayed ? false : { pathLength: 0 }}
                       animate={{ pathLength: 1 }}
@@ -243,7 +245,7 @@ export function HeroSection({ onSelectSend, onSelectReceive }: HeroSectionProps)
             </h1>
 
             {/* Supporting Copy (honest plain words per section 4.4) */}
-            <p className="text-base sm:text-lg text-[#6A7078] leading-relaxed max-w-xl font-sans">
+            <p className="text-base sm:text-lg text-[#9D94C7] leading-relaxed max-w-xl font-sans">
               <BlurText
                 text="Move files directly between your devices without intermediate storage. Streams peer-to-peer over local LAN or encrypted WebRTC without central cloud storage."
                 delay={0.35}
@@ -251,40 +253,52 @@ export function HeroSection({ onSelectSend, onSelectReceive }: HeroSectionProps)
               />
             </p>
 
-            {/* Primary Action Buttons */}
-            <div className="pt-2 flex flex-wrap items-center gap-3">
-              <GlareHover className="rounded-xl">
-                <button
-                  ref={sendBtnRef}
-                  type="button"
-                  onClick={handleSendClick}
-                  className="px-5 py-3 rounded-full bg-[#1E4FD8] text-[#F4F1EA] font-mono font-medium text-xs hover:bg-[#2B5CFF] active:translate-y-[1px] transition cursor-pointer flex items-center gap-2"
-                >
-                  <Send className="w-3.5 h-3.5" />
-                  <span>Send Files</span>
-                </button>
-              </GlareHover>
+            <p className="flex items-center gap-2 font-mono text-xs text-[#9D94C7]">
+              <span>Direct path:</span>
+              <RotatingText
+                items={["Phone → Windows PC", "Windows PC → Android TV", "Phone → Phone", "PC → Phone Pool"]}
+                className="font-semibold text-[#8A63FF]"
+              />
+            </p>
 
-              <GlareHover className="rounded-xl">
-                <button
-                  ref={receiveBtnRef}
-                  type="button"
-                  onClick={handleReceiveClick}
-                  className="px-5 py-3 rounded-full bg-[#FFFFFF] text-[#161A22] border border-[#DDD6C6] font-mono font-medium text-xs hover:bg-[#E9E4D8] hover:border-[#C4BBA6] active:translate-y-[1px] transition cursor-pointer flex items-center gap-2"
-                >
-                  <Download className="w-3.5 h-3.5 text-[#1E4FD8]" />
-                  <span>Receive Files</span>
-                </button>
-              </GlareHover>
+            {/* Primary Action Buttons */}
+            <ClickSpark className="pt-2 flex flex-wrap items-center gap-3">
+              <Magnet>
+                <GlareHover className="rounded-full">
+                  <button
+                    ref={sendBtnRef}
+                    type="button"
+                    onClick={handleSendClick}
+                    className="px-5 py-3 rounded-full bg-[#6E3BFF] text-[#F1EDFF] font-mono font-medium text-xs hover:bg-[#8A63FF] active:translate-y-[1px] transition cursor-pointer flex items-center gap-2"
+                  >
+                    <Send className="w-3.5 h-3.5" />
+                    <span>Send Files</span>
+                  </button>
+                </GlareHover>
+              </Magnet>
+
+              <Magnet>
+                <GlareHover className="rounded-full">
+                  <button
+                    ref={receiveBtnRef}
+                    type="button"
+                    onClick={handleReceiveClick}
+                    className="px-5 py-3 rounded-full bg-[#171226] text-[#F1EDFF] border border-[#2E2450] font-mono font-medium text-xs hover:bg-[#241B42] hover:border-[#453873] active:translate-y-[1px] transition cursor-pointer flex items-center gap-2"
+                  >
+                    <Download className="w-3.5 h-3.5 text-[#6E3BFF]" />
+                    <span>Receive Files</span>
+                  </button>
+                </GlareHover>
+              </Magnet>
 
               {/* Item 3: Flipping Pairing Code Chip with 5m expiry ring */}
               <FlippingPairingCode />
-            </div>
+            </ClickSpark>
 
             {/* Trust pill */}
-            <div className="pt-2 flex items-center gap-4 text-xs font-mono text-[#6A7078]">
+            <div className="pt-2 flex items-center gap-4 text-xs font-mono text-[#9D94C7]">
               <span className="flex items-center gap-1.5">
-                <ShieldCheck className="w-3.5 h-3.5 text-[#1E4FD8]" />
+                <ShieldCheck className="w-3.5 h-3.5 text-[#6E3BFF]" />
                 <span>DTLS &amp; Ed25519 Pinning</span>
               </span>
               <span>•</span>
@@ -295,15 +309,18 @@ export function HeroSection({ onSelectSend, onSelectReceive }: HeroSectionProps)
           </div>
 
           {/* Right Column: Abstract Device Connection Schematic */}
-          <div className="lg:col-span-5">
-            <LiveDeviceDiagram />
+          <div className="lg:col-span-5 relative">
+            <RadarSweep className="left-1/2 top-1/2 aspect-square w-[115%] max-w-none -translate-x-1/2 -translate-y-1/2 opacity-70" />
+            <div className="relative">
+              <LiveDeviceDiagram />
+            </div>
           </div>
         </div>
 
         {/* Item 10: Scroll Cue (Bottom-left, 1px x 32px line with 5px sage dot travelling down) */}
         {showScrollCue && (
-          <div className="hidden sm:flex items-center gap-3 pt-6 text-[10px] font-mono text-[#6A7078] select-none">
-            <div className="relative w-[1px] h-8 bg-[#DDD6C6] overflow-hidden">
+          <div className="hidden sm:flex items-center gap-3 pt-6 text-[10px] font-mono text-[#9D94C7] select-none">
+            <div className="relative w-[1px] h-8 bg-[#2E2450] overflow-hidden">
               {!reduced && (
                 <motion.div
                   initial={{ y: 0, opacity: 0 }}
@@ -313,7 +330,7 @@ export function HeroSection({ onSelectSend, onSelectReceive }: HeroSectionProps)
                     repeat: Infinity,
                     ease: "easeInOut",
                   }}
-                  className="w-1.5 h-1.5 rounded-full bg-[#1E4FD8] -left-[2px] absolute"
+                  className="w-1.5 h-1.5 rounded-full bg-[#6E3BFF] -left-[2px] absolute"
                 />
               )}
             </div>

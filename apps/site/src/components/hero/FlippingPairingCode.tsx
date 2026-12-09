@@ -54,7 +54,7 @@ export function FlippingPairingCode({
     <div
       ref={containerRef}
       onClick={handleCopy}
-      className="inline-flex items-center gap-3 px-3.5 py-2 rounded-xl bg-[#FFFFFF] border border-[#DDD6C6] text-xs font-mono text-[#6A7078] cursor-pointer hover:border-[#C4BBA6] hover:bg-[#E9E4D8] transition select-none group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E4FD8]"
+      className="inline-flex items-center gap-3 px-3.5 py-2 rounded-xl bg-[#171226] border border-[#2E2450] text-xs font-mono text-[#9D94C7] cursor-pointer hover:border-[#453873] hover:bg-[#241B42] transition select-none group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6E3BFF]"
       title="Click to copy pairing code (single-use, 5m expiry)"
       role="button"
       tabIndex={0}
@@ -75,7 +75,7 @@ export function FlippingPairingCode({
       />
 
       {/* Characters flip into place with stagger */}
-      <div className="flex items-center tracking-widest font-semibold text-[#1E4FD8]">
+      <div className="flex items-center tracking-widest font-semibold text-[#6E3BFF]">
         {code.split("").map((char, i) => (
           <span key={`${flipKey}-${i}`} className="inline-block overflow-hidden h-4">
             <motion.span
@@ -94,18 +94,18 @@ export function FlippingPairingCode({
         ))}
       </div>
 
-      <div className="flex items-center gap-1.5 pl-1 border-l border-[#DDD6C6]">
+      <div className="flex items-center gap-1.5 pl-1 border-l border-[#2E2450]">
         {copied ? (
-          <Check className="w-3.5 h-3.5 text-[#1E4FD8]" />
+          <Check className="w-3.5 h-3.5 text-[#6E3BFF]" />
         ) : (
-          <Copy className="w-3.5 h-3.5 text-[#6A7078] group-hover:text-[#161A22] transition" />
+          <Copy className="w-3.5 h-3.5 text-[#9D94C7] group-hover:text-[#F1EDFF] transition" />
         )}
 
         {showNewCodeButton && (
           <button
             type="button"
             onClick={handleRollNew}
-            className="ml-1 text-[10px] text-[#6A7078] hover:text-[#1E4FD8] underline cursor-pointer"
+            className="ml-1 text-[10px] text-[#9D94C7] hover:text-[#6E3BFF] underline cursor-pointer"
           >
             New
           </button>

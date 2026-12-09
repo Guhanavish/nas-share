@@ -51,9 +51,9 @@ function ScrollManager() {
 function PageSkeleton() {
   return (
     <div className="mx-auto max-w-4xl px-6 pt-24 pb-20 space-y-4" aria-label="Loading page">
-      <div className="h-3 w-28 rounded bg-[#FFFFFF]" />
-      <div className="h-8 w-2/3 rounded bg-[#FFFFFF]" />
-      <div className="h-4 w-1/2 rounded bg-[#FFFFFF]" />
+      <div className="h-3 w-28 rounded bg-[#171226]" />
+      <div className="h-8 w-2/3 rounded bg-[#171226]" />
+      <div className="h-4 w-1/2 rounded bg-[#171226]" />
     </div>
   );
 }
@@ -168,7 +168,7 @@ export default function App() {
         {/* Skip to content link for accessibility (T10.6) */}
         <a
           href="#main-content"
-          className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[9999] focus:px-4 focus:py-2 focus:rounded-lg focus:bg-[#1E4FD8] focus:text-[#F4F1EA] focus:font-mono focus:text-xs focus:font-semibold focus:outline-none focus:ring-2 focus:ring-[#161A22]"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[9999] focus:px-4 focus:py-2 focus:rounded-lg focus:bg-[#6E3BFF] focus:text-[#F1EDFF] focus:font-mono focus:text-xs focus:font-semibold focus:outline-none focus:ring-2 focus:ring-[#F1EDFF]"
         >
           Skip to main content
         </a>
@@ -178,7 +178,7 @@ export default function App() {
           <ScrollManager />
           <SectionRail />
           <Navbar />
-          <main id="main-content" tabIndex={-1} className="min-h-screen bg-[#F4F1EA] outline-none">
+          <main id="main-content" tabIndex={-1} className="min-h-screen bg-[#0D0B16] outline-none">
             <AnimatedRoutes release={release} releaseStatus={releaseStatus} />
           </main>
           <Footer />

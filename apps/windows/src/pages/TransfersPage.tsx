@@ -193,19 +193,19 @@ export const TransfersPage: React.FC = () => {
   const historyTransfers = transfers.filter((t) => t.status === "completed" || t.status === "failed");
 
   return (
-    <div className="p-8 max-w-5xl mx-auto space-y-8 text-[#161A22]">
+    <div className="p-8 max-w-5xl mx-auto space-y-8 text-[#F1EDFF]">
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-display font-bold tracking-tight text-[#161A22]">Transfer Manager</h1>
-          <p className="text-sm text-[#6A7078] mt-0.5">
+          <h1 className="text-2xl font-display font-bold tracking-tight text-[#F1EDFF]">Transfer Manager</h1>
+          <p className="text-sm text-[#9D94C7] mt-0.5">
             Real-time chunked uploads, downloads, and resume progress
           </p>
         </div>
         {historyTransfers.length > 0 && (
           <button
             onClick={handleClearHistory}
-            className="flex items-center gap-2 px-3.5 py-2 bg-[#FFFFFF] hover:bg-[#E9E4D8] border border-[#DDD6C6] rounded-xl text-xs font-medium text-[#161A22] transition"
+            className="flex items-center gap-2 px-3.5 py-2 bg-[#171226] hover:bg-[#241B42] border border-[#2E2450] rounded-xl text-xs font-medium text-[#F1EDFF] transition"
           >
             <Trash2 className="w-3.5 h-3.5" />
             Clear History
@@ -221,7 +221,7 @@ export const TransfersPage: React.FC = () => {
               <RotateCcw className="w-4 h-4 text-amber-400" />
               Transfer Recovery ({incompleteTransfers.length} Incomplete)
             </h2>
-            <span className="text-xs text-[#6A7078] font-mono">
+            <span className="text-xs text-[#9D94C7] font-mono">
               Persisted across restart · Verified chunks preserved
             </span>
           </div>
@@ -237,7 +237,7 @@ export const TransfersPage: React.FC = () => {
               return (
                 <div
                   key={inc.transfer_id}
-                  className="bg-[#FFFFFF] border border-amber-500/30 rounded-2xl p-5 space-y-4 shadow-sm"
+                  className="bg-[#171226] border border-amber-500/30 rounded-2xl p-5 space-y-4 shadow-sm"
                 >
                   <div className="flex items-start justify-between gap-4">
                     <div className="flex items-start gap-3">
@@ -246,23 +246,23 @@ export const TransfersPage: React.FC = () => {
                       </div>
                       <div className="space-y-1">
                         <div className="flex items-center gap-2">
-                          <h3 className="font-semibold text-[#161A22] text-sm">{fileName}</h3>
+                          <h3 className="font-semibold text-[#F1EDFF] text-sm">{fileName}</h3>
                           <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30 font-mono">
                             Interrupted
                           </span>
                         </div>
-                        <p className="text-xs text-[#6A7078] font-mono break-all">{inc.destination}</p>
-                        <div className="flex flex-wrap items-center gap-3 pt-1 text-xs text-[#6A7078] font-mono">
+                        <p className="text-xs text-[#9D94C7] font-mono break-all">{inc.destination}</p>
+                        <div className="flex flex-wrap items-center gap-3 pt-1 text-xs text-[#9D94C7] font-mono">
                           <span>
-                            Source: <strong className="text-[#161A22]">{inc.source_device_id}</strong>
+                            Source: <strong className="text-[#F1EDFF]">{inc.source_device_id}</strong>
                           </span>
                           <span>•</span>
                           <span>
-                            Verified: <strong className="text-[#161A22]">{formatBytes(inc.verified_bytes)}</strong>
+                            Verified: <strong className="text-[#F1EDFF]">{formatBytes(inc.verified_bytes)}</strong>
                           </span>
                           <span>•</span>
                           <span>
-                            Total: <strong className="text-[#161A22]">{formatBytes(inc.total_bytes)}</strong>
+                            Total: <strong className="text-[#F1EDFF]">{formatBytes(inc.total_bytes)}</strong>
                           </span>
                         </div>
                       </div>
@@ -271,7 +271,7 @@ export const TransfersPage: React.FC = () => {
                     <div className="flex items-center gap-2 flex-shrink-0">
                       <button
                         onClick={() => handleResume(inc.transfer_id)}
-                        className="flex items-center gap-1.5 px-3.5 py-2 bg-[#1E4FD8]/15 hover:bg-[#1E4FD8]/25 text-[#1E4FD8] border border-[#1E4FD8]/30 rounded-xl text-xs font-semibold transition shadow-sm"
+                        className="flex items-center gap-1.5 px-3.5 py-2 bg-[#6E3BFF]/15 hover:bg-[#6E3BFF]/25 text-[#6E3BFF] border border-[#6E3BFF]/30 rounded-xl text-xs font-semibold transition shadow-sm"
                         title="Resume transfer from verified offset"
                       >
                         <Play className="w-3.5 h-3.5 fill-current" />
@@ -279,7 +279,7 @@ export const TransfersPage: React.FC = () => {
                       </button>
                       <button
                         onClick={() => handleRetry(inc.transfer_id)}
-                        className="flex items-center gap-1.5 px-3.5 py-2 bg-[#E9E4D8] hover:bg-[#DDD6C6] text-[#161A22] border border-[#DDD6C6] rounded-xl text-xs font-semibold transition"
+                        className="flex items-center gap-1.5 px-3.5 py-2 bg-[#241B42] hover:bg-[#2E2450] text-[#F1EDFF] border border-[#2E2450] rounded-xl text-xs font-semibold transition"
                         title="Retry transfer"
                       >
                         <RotateCcw className="w-3.5 h-3.5" />
@@ -298,11 +298,11 @@ export const TransfersPage: React.FC = () => {
 
                   {/* Progress bar */}
                   <div className="space-y-1.5">
-                    <div className="flex items-center justify-between text-xs font-mono text-[#6A7078]">
+                    <div className="flex items-center justify-between text-xs font-mono text-[#9D94C7]">
                       <span>Verified Progress</span>
                       <span className="text-amber-400 font-semibold">{progressPct}%</span>
                     </div>
-                    <div className="w-full bg-[#F4F1EA] h-2 rounded-full overflow-hidden border border-[#DDD6C6]">
+                    <div className="w-full bg-[#0D0B16] h-2 rounded-full overflow-hidden border border-[#2E2450]">
                       <div
                         className="bg-amber-400 h-full transition-all duration-300 rounded-full"
                         style={{ width: `${progressPct}%` }}
@@ -311,10 +311,10 @@ export const TransfersPage: React.FC = () => {
                   </div>
 
                   {/* Safety & Diagnostic Footer */}
-                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#DDD6C6] text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#2E2450] text-xs">
                     <div className="flex items-center gap-1.5">
                       {inc.is_destination_safe ? (
-                        <span className="flex items-center gap-1 text-[#1E4FD8] font-medium font-mono text-[11px]">
+                        <span className="flex items-center gap-1 text-[#6E3BFF] font-medium font-mono text-[11px]">
                           <ShieldCheck className="w-3.5 h-3.5" />
                           Destination is safe (no existing target file will be affected)
                         </span>
@@ -340,13 +340,13 @@ export const TransfersPage: React.FC = () => {
 
       {/* Active Transfers Section */}
       <div className="space-y-4">
-        <h2 className="text-xs font-semibold uppercase tracking-wider text-[#1E4FD8] flex items-center gap-2 font-mono">
-          <ArrowDownUp className="w-4 h-4 text-[#1E4FD8]" />
+        <h2 className="text-xs font-semibold uppercase tracking-wider text-[#6E3BFF] flex items-center gap-2 font-mono">
+          <ArrowDownUp className="w-4 h-4 text-[#6E3BFF]" />
           Active Transfers ({activeTransfers.length})
         </h2>
 
         {activeTransfers.length === 0 ? (
-          <div className="bg-[#FFFFFF] border border-[#DDD6C6] rounded-2xl p-8 text-center text-[#6A7078]">
+          <div className="bg-[#171226] border border-[#2E2450] rounded-2xl p-8 text-center text-[#9D94C7]">
             <p className="text-sm">No active file transfers in progress</p>
           </div>
         ) : (
@@ -358,16 +358,16 @@ export const TransfersPage: React.FC = () => {
               return (
                 <div
                   key={t.id}
-                  className="bg-[#FFFFFF] border border-[#DDD6C6] rounded-2xl p-5 space-y-3"
+                  className="bg-[#171226] border border-[#2E2450] rounded-2xl p-5 space-y-3"
                 >
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
-                      <div className="w-9 h-9 rounded-xl bg-[#1E4FD8]/10 text-[#1E4FD8] border border-[#1E4FD8]/20 flex items-center justify-center font-bold text-xs uppercase font-mono">
+                      <div className="w-9 h-9 rounded-xl bg-[#6E3BFF]/10 text-[#6E3BFF] border border-[#6E3BFF]/20 flex items-center justify-center font-bold text-xs uppercase font-mono">
                         {t.direction === "upload" ? "UP" : "DL"}
                       </div>
                       <div>
-                        <h3 className="font-medium text-[#161A22] text-sm">{t.name}</h3>
-                        <p className="text-xs text-[#6A7078] font-mono">{t.destination}</p>
+                        <h3 className="font-medium text-[#F1EDFF] text-sm">{t.name}</h3>
+                        <p className="text-xs text-[#9D94C7] font-mono">{t.destination}</p>
                       </div>
                     </div>
 
@@ -375,7 +375,7 @@ export const TransfersPage: React.FC = () => {
                       {t.status === "active" ? (
                         <button
                           onClick={() => handlePause(t.id)}
-                          className="p-2 bg-[#E9E4D8] hover:bg-[#DDD6C6] rounded-lg text-[#161A22] border border-[#DDD6C6] transition"
+                          className="p-2 bg-[#241B42] hover:bg-[#2E2450] rounded-lg text-[#F1EDFF] border border-[#2E2450] transition"
                           title="Pause"
                         >
                           <Pause className="w-3.5 h-3.5" />
@@ -383,7 +383,7 @@ export const TransfersPage: React.FC = () => {
                       ) : (
                         <button
                           onClick={() => handleResume(t.id)}
-                          className="p-2 bg-[#1E4FD8]/15 text-[#1E4FD8] hover:bg-[#1E4FD8]/25 rounded-lg border border-[#1E4FD8]/30 transition"
+                          className="p-2 bg-[#6E3BFF]/15 text-[#6E3BFF] hover:bg-[#6E3BFF]/25 rounded-lg border border-[#6E3BFF]/30 transition"
                           title="Resume"
                         >
                           <Play className="w-3.5 h-3.5" />
@@ -400,20 +400,20 @@ export const TransfersPage: React.FC = () => {
                   </div>
 
                   {/* Progress bar */}
-                  <div className="w-full bg-[#F4F1EA] h-2 rounded-full overflow-hidden border border-[#DDD6C6]">
+                  <div className="w-full bg-[#0D0B16] h-2 rounded-full overflow-hidden border border-[#2E2450]">
                     <div
-                      className="bg-[#1E4FD8] h-full transition-all duration-300 rounded-full"
+                      className="bg-[#6E3BFF] h-full transition-all duration-300 rounded-full"
                       style={{ width: `${progressPct}%` }}
                     />
                   </div>
 
                   {/* Stats footer */}
-                  <div className="flex items-center justify-between text-xs text-[#6A7078] font-mono">
+                  <div className="flex items-center justify-between text-xs text-[#9D94C7] font-mono">
                     <span>
                       {formatBytes(t.transferredBytes)} / {formatBytes(t.totalBytes)} ({progressPct}%)
                     </span>
                     <div className="flex items-center gap-4">
-                      <span className="flex items-center gap-1 text-[#1E4FD8]">
+                      <span className="flex items-center gap-1 text-[#6E3BFF]">
                         <Zap className="w-3 h-3" />
                         {formatSpeed(t.speedBytesPerSec)}
                       </span>
@@ -432,35 +432,35 @@ export const TransfersPage: React.FC = () => {
 
       {/* Transfer History Section */}
       <div className="space-y-4">
-        <h2 className="text-xs font-semibold uppercase tracking-wider text-[#6A7078] flex items-center gap-2 font-mono">
-          <HardDrive className="w-4 h-4 text-[#1E4FD8]" />
+        <h2 className="text-xs font-semibold uppercase tracking-wider text-[#9D94C7] flex items-center gap-2 font-mono">
+          <HardDrive className="w-4 h-4 text-[#6E3BFF]" />
           Transfer History ({historyTransfers.length})
         </h2>
 
         {historyTransfers.length === 0 ? (
-          <div className="bg-[#FFFFFF] border border-[#DDD6C6] rounded-2xl p-8 text-center text-[#6A7078]">
+          <div className="bg-[#171226] border border-[#2E2450] rounded-2xl p-8 text-center text-[#9D94C7]">
             <p className="text-sm">No past transfers recorded</p>
           </div>
         ) : (
-          <div className="bg-[#FFFFFF] border border-[#DDD6C6] rounded-2xl divide-y divide-[#DDD6C6] overflow-hidden">
+          <div className="bg-[#171226] border border-[#2E2450] rounded-2xl divide-y divide-[#2E2450] overflow-hidden">
             {historyTransfers.map((t) => {
               const isCompleted = t.status === "completed";
               return (
-                <div key={t.id} className="p-4 flex items-center justify-between hover:bg-[#E9E4D8]/50 transition">
+                <div key={t.id} className="p-4 flex items-center justify-between hover:bg-[#241B42]/50 transition">
                   <div className="flex items-center gap-3">
                     {isCompleted ? (
-                      <CheckCircle2 className="w-5 h-5 text-[#1E4FD8] flex-shrink-0" />
+                      <CheckCircle2 className="w-5 h-5 text-[#6E3BFF] flex-shrink-0" />
                     ) : (
                       <XCircle className="w-5 h-5 text-red-400 flex-shrink-0" />
                     )}
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="font-medium text-[#161A22] text-sm">{t.name}</span>
-                        <span className="text-[10px] uppercase font-mono font-bold tracking-wider px-1.5 py-0.5 rounded bg-[#E9E4D8] text-[#6A7078] border border-[#DDD6C6]">
+                        <span className="font-medium text-[#F1EDFF] text-sm">{t.name}</span>
+                        <span className="text-[10px] uppercase font-mono font-bold tracking-wider px-1.5 py-0.5 rounded bg-[#241B42] text-[#9D94C7] border border-[#2E2450]">
                           {t.direction}
                         </span>
                       </div>
-                      <p className="text-xs text-[#6A7078] font-mono mt-0.5">
+                      <p className="text-xs text-[#9D94C7] font-mono mt-0.5">
                         {formatBytes(t.transferredBytes)} • {t.completedAt ? new Date(t.completedAt).toLocaleTimeString() : "--"}
                         {t.error && <span className="text-red-400 ml-2">({t.error})</span>}
                       </p>
@@ -470,7 +470,7 @@ export const TransfersPage: React.FC = () => {
                   {!isCompleted && (
                     <button
                       onClick={() => handleRetry(t.id)}
-                      className="flex items-center gap-1.5 px-3 py-1.5 bg-[#1E4FD8]/15 text-[#1E4FD8] hover:bg-[#1E4FD8]/25 rounded-lg text-xs font-semibold transition border border-[#1E4FD8]/30"
+                      className="flex items-center gap-1.5 px-3 py-1.5 bg-[#6E3BFF]/15 text-[#6E3BFF] hover:bg-[#6E3BFF]/25 rounded-lg text-xs font-semibold transition border border-[#6E3BFF]/30"
                     >
                       <RotateCcw className="w-3.5 h-3.5" />
                       Retry
@@ -486,25 +486,25 @@ export const TransfersPage: React.FC = () => {
       {/* Discard Confirmation Dialog */}
       {discardTarget && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
-          <div className="bg-[#FFFFFF] border border-[#DDD6C6] rounded-2xl p-6 max-w-md w-full space-y-4 shadow-2xl">
+          <div className="bg-[#171226] border border-[#2E2450] rounded-2xl p-6 max-w-md w-full space-y-4 shadow-2xl">
             <div className="flex items-center gap-3 text-red-400">
               <div className="w-10 h-10 rounded-xl bg-red-500/10 flex items-center justify-center flex-shrink-0 border border-red-500/20">
                 <AlertTriangle className="w-5 h-5 text-red-400" />
               </div>
               <div>
-                <h3 className="font-display font-bold text-[#161A22] text-base">Discard Partial File?</h3>
-                <p className="text-xs text-[#6A7078]">Permanent data deletion confirmation</p>
+                <h3 className="font-display font-bold text-[#F1EDFF] text-base">Discard Partial File?</h3>
+                <p className="text-xs text-[#9D94C7]">Permanent data deletion confirmation</p>
               </div>
             </div>
 
-            <p className="text-sm text-[#161A22] leading-relaxed">
+            <p className="text-sm text-[#F1EDFF] leading-relaxed">
               Are you sure you want to discard the partial data for{" "}
               <strong className="text-white font-mono break-all">{discardTarget.destination}</strong>?
             </p>
 
-            <div className="bg-[#F4F1EA] border border-[#DDD6C6] rounded-xl p-3 text-xs text-[#6A7078] space-y-1 font-mono">
+            <div className="bg-[#0D0B16] border border-[#2E2450] rounded-xl p-3 text-xs text-[#9D94C7] space-y-1 font-mono">
               <div>Verified data: <span className="text-amber-400 font-semibold">{formatBytes(discardTarget.verified_bytes)}</span></div>
-              <div>Destination: <span className="text-[#161A22] break-all">{discardTarget.destination}</span></div>
+              <div>Destination: <span className="text-[#F1EDFF] break-all">{discardTarget.destination}</span></div>
             </div>
 
             <p className="text-xs text-red-300/80">
@@ -515,7 +515,7 @@ export const TransfersPage: React.FC = () => {
               <button
                 onClick={() => setDiscardTarget(null)}
                 disabled={isDiscarding}
-                className="px-4 py-2 bg-[#E9E4D8] hover:bg-[#DDD6C6] text-[#161A22] border border-[#DDD6C6] rounded-xl text-xs font-semibold transition"
+                className="px-4 py-2 bg-[#241B42] hover:bg-[#2E2450] text-[#F1EDFF] border border-[#2E2450] rounded-xl text-xs font-semibold transition"
               >
                 Keep Partial File
               </button>

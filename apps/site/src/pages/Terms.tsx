@@ -58,21 +58,21 @@ export function Terms() {
   });
 
   return (
-    <div className="mx-auto max-w-4xl px-5 pt-32 pb-28 text-[#161A22]">
+    <div className="mx-auto max-w-4xl px-5 pt-32 pb-28 text-[#F1EDFF]">
       <Breadcrumbs trail={[{ label: "Terms" }]} />
 
       <div className="mt-4 flex items-center gap-2">
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-[#DDD6C6] bg-[#FFFFFF] px-3 py-1 font-mono text-[11px] text-[#1E4FD8] uppercase tracking-wider">
-          <span className="w-1.5 h-1.5 rounded-full bg-[#1E4FD8]" />
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-[#2E2450] bg-[#171226] px-3 py-1 font-mono text-[11px] text-[#6E3BFF] uppercase tracking-wider">
+          <span className="w-1.5 h-1.5 rounded-full bg-[#6E3BFF]" />
           <span>Terms &amp; License</span>
         </span>
-        <span className="font-mono text-xs text-[#6A7078]">MIT LICENSE</span>
+        <span className="font-mono text-xs text-[#9D94C7]">MIT LICENSE</span>
       </div>
 
-      <h1 className="font-display mt-4 text-4xl font-semibold tracking-tight text-[#161A22] sm:text-5xl">
+      <h1 className="font-display mt-4 text-4xl font-semibold tracking-tight text-[#F1EDFF] sm:text-5xl">
         Terms of Service
       </h1>
-      <p className="mt-3 max-w-2xl text-base text-[#6A7078]">
+      <p className="mt-3 max-w-2xl text-base text-[#9D94C7]">
         Plain, honest terms for using Nasend. No hidden clauses, no data monetization,
         and no custody over your bytes.
       </p>
@@ -80,37 +80,37 @@ export function Terms() {
       <div className="mt-10 space-y-5">
         {sections.map((s) => (
           <Reveal key={s.num}>
-            <section className="rounded-2xl border border-[#DDD6C6] bg-[#FFFFFF] p-6 transition-colors hover:border-[#C4BBA6] sm:p-7">
+            <section className="rounded-2xl border border-[#2E2450] bg-[#171226] p-6 transition-colors hover:border-[#453873] sm:p-7">
               <div className="flex items-center justify-between gap-4">
                 <div className="flex items-center gap-3">
-                  <span className="font-mono text-xs font-semibold text-[#1E4FD8]">
+                  <span className="font-mono text-xs font-semibold text-[#6E3BFF]">
                     Section {s.num}
                   </span>
-                  <h2 className="font-display text-lg font-semibold text-[#161A22]">
+                  <h2 className="font-display text-lg font-semibold text-[#F1EDFF]">
                     {s.h}
                   </h2>
                 </div>
-                <span className="rounded border border-[#DDD6C6] bg-[#E9E4D8] px-2 py-0.5 font-mono text-[10px] tracking-widest text-[#6A7078]">
+                <span className="rounded border border-[#2E2450] bg-[#241B42] px-2 py-0.5 font-mono text-[10px] tracking-widest text-[#9D94C7]">
                   {s.kanji}
                 </span>
               </div>
-              <p className="mt-3 text-sm leading-relaxed text-[#6A7078]">{s.p}</p>
+              <p className="mt-3 text-sm leading-relaxed text-[#9D94C7]">{s.p}</p>
             </section>
           </Reveal>
         ))}
       </div>
 
-      <div className="mt-10 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#DDD6C6] bg-[#FFFFFF] p-6">
+      <div className="mt-10 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#2E2450] bg-[#171226] p-6">
         <div className="flex items-center gap-3">
-          <ShieldCheck className="h-6 w-6 text-[#1E4FD8]" />
+          <ShieldCheck className="h-6 w-6 text-[#6E3BFF]" />
           <div>
-            <p className="text-sm font-semibold text-[#161A22]">Inspect the documentation</p>
-            <p className="text-xs text-[#6A7078]">Read the setup guide, network ports, and sync instructions.</p>
+            <p className="text-sm font-semibold text-[#F1EDFF]">Inspect the documentation</p>
+            <p className="text-xs text-[#9D94C7]">Read the setup guide, network ports, and sync instructions.</p>
           </div>
         </div>
         <Link
           to="/docs"
-          className="inline-flex items-center gap-2 rounded-xl bg-[#1E4FD8] text-[#F4F1EA] px-4 py-2 font-mono text-xs font-semibold hover:bg-[#2B5CFF] transition"
+          className="inline-flex items-center gap-2 rounded-xl bg-[#6E3BFF] text-[#F1EDFF] px-4 py-2 font-mono text-xs font-semibold hover:bg-[#8A63FF] transition"
         >
           <FileText className="h-3.5 w-3.5" />
           <span>Read Documentation</span>

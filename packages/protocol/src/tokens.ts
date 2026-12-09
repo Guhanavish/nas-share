@@ -12,27 +12,27 @@ export const TOKENS = {
   },
   colors: {
     bg: {
-      primary: "#F4F1EA",
-      secondary: "#FFFFFF",
-      elevated: "#E9E4D8",
-      deep: "#14181F",
+      primary: "#0D0B16",
+      secondary: "#171226",
+      elevated: "#241B42",
+      deep: "#060410",
     },
     border: {
-      subtle: "#DDD6C6",
-      strong: "#C4BBA6",
+      subtle: "#2E2450",
+      strong: "#453873",
     },
     text: {
-      primary: "#161A22",
-      secondary: "#6A7078",
+      primary: "#F1EDFF",
+      secondary: "#9D94C7",
     },
     // Signature Sage Accent (approx 10% visual distribution)
     accent: {
-      primary: "#1E4FD8",
-      hover: "#2B5CFF",
-      active: "#1638A8",
-      subtle: "rgba(30, 79, 216, 0.12)",
-      border: "rgba(30, 79, 216, 0.35)",
-      glow: "rgba(30, 79, 216, 0.2)",
+      primary: "#6E3BFF",
+      hover: "#8A63FF",
+      active: "#4A1FD6",
+      subtle: "rgba(110, 59, 255, 0.12)",
+      border: "rgba(110, 59, 255, 0.35)",
+      glow: "rgba(110, 59, 255, 0.2)",
     },
   },
   typography: {

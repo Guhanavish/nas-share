@@ -66,7 +66,7 @@ export function CodeExpiryRing({
         cy={size / 2}
         r={radius}
         fill="none"
-        stroke="#E9E4D8"
+        stroke="#241B42"
         strokeWidth={strokeWidth}
       />
       {/* Dynamic progress ring */}
@@ -75,7 +75,7 @@ export function CodeExpiryRing({
         cy={size / 2}
         r={radius}
         fill="none"
-        stroke="#1E4FD8"
+        stroke="#6E3BFF"
         strokeWidth={strokeWidth}
         strokeDasharray={circumference}
         strokeDashoffset={strokeDashoffset}

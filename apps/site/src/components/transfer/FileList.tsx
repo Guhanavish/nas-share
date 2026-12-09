@@ -26,34 +26,34 @@ function getFileIcon(name: string) {
     case "mov":
     case "avi":
     case "webm":
-      return <FileVideo className="w-4 h-4 text-[#1E4FD8]" />;
+      return <FileVideo className="w-4 h-4 text-[#6E3BFF]" />;
     case "mp3":
     case "flac":
     case "wav":
     case "aac":
     case "m4a":
-      return <FileAudio className="w-4 h-4 text-[#1E4FD8]" />;
+      return <FileAudio className="w-4 h-4 text-[#6E3BFF]" />;
     case "png":
     case "jpg":
     case "jpeg":
     case "svg":
     case "webp":
     case "gif":
-      return <FileImage className="w-4 h-4 text-[#1E4FD8]" />;
+      return <FileImage className="w-4 h-4 text-[#6E3BFF]" />;
     case "zip":
     case "tar":
     case "gz":
     case "7z":
     case "rar":
-      return <FileArchive className="w-4 h-4 text-[#1E4FD8]" />;
+      return <FileArchive className="w-4 h-4 text-[#6E3BFF]" />;
     case "pdf":
     case "txt":
     case "md":
     case "json":
     case "csv":
-      return <FileText className="w-4 h-4 text-[#1E4FD8]" />;
+      return <FileText className="w-4 h-4 text-[#6E3BFF]" />;
     default:
-      return <GenericFile className="w-4 h-4 text-[#6A7078]" />;
+      return <GenericFile className="w-4 h-4 text-[#9D94C7]" />;
   }
 }
 
@@ -66,18 +66,18 @@ export function FileList({ files, onRemove, onClear }: FileListProps) {
   return (
     <div className="space-y-3 pt-2">
       {/* Summary Header */}
-      <div className="flex items-center justify-between text-xs font-mono text-[#6A7078] px-1">
+      <div className="flex items-center justify-between text-xs font-mono text-[#9D94C7] px-1">
         <div className="flex items-center gap-2">
-          <HardDrive className="w-3.5 h-3.5 text-[#1E4FD8]" />
+          <HardDrive className="w-3.5 h-3.5 text-[#6E3BFF]" />
           <span>
             {files.length} {files.length === 1 ? "file" : "files"} staged •{" "}
-            <span className="text-[#161A22] font-semibold">{formatBytes(totalSize)}</span>
+            <span className="text-[#F1EDFF] font-semibold">{formatBytes(totalSize)}</span>
           </span>
         </div>
         <button
           type="button"
           onClick={onClear}
-          className="text-[11px] text-[#6A7078] hover:text-[#161A22] transition cursor-pointer underline underline-offset-2"
+          className="text-[11px] text-[#9D94C7] hover:text-[#F1EDFF] transition cursor-pointer underline underline-offset-2"
         >
           Clear all
         </button>
@@ -105,18 +105,18 @@ export function FileList({ files, onRemove, onClear }: FileListProps) {
                   delay: cappedDelay,
                   layout: { duration: 0.2 },
                 }}
-                className="group flex items-center justify-between p-3 rounded-lg border border-[#DDD6C6] bg-[#FFFFFF] hover:border-[#C4BBA6] hover:bg-[#E9E4D8] transition-colors"
+                className="group flex items-center justify-between p-3 rounded-lg border border-[#2E2450] bg-[#171226] hover:border-[#453873] hover:bg-[#241B42] transition-colors"
               >
                 <div className="flex items-center gap-3 min-w-0 pr-3">
-                  <div className="p-2 rounded bg-[#F4F1EA] border border-[#DDD6C6] shrink-0">
+                  <div className="p-2 rounded bg-[#0D0B16] border border-[#2E2450] shrink-0">
                     {getFileIcon(file.name)}
                   </div>
                   <div className="min-w-0">
-                    <p className="text-xs font-medium text-[#161A22] truncate" title={file.name}>
+                    <p className="text-xs font-medium text-[#F1EDFF] truncate" title={file.name}>
                       {file.name}
                     </p>
-                    <div className="flex items-center gap-2 text-[10px] font-mono text-[#6A7078]">
-                      <span className="bg-[#F4F1EA] px-1.5 py-0.2 rounded border border-[#DDD6C6]/60">
+                    <div className="flex items-center gap-2 text-[10px] font-mono text-[#9D94C7]">
+                      <span className="bg-[#0D0B16] px-1.5 py-0.2 rounded border border-[#2E2450]/60">
                         {ext}
                       </span>
                       <span>{formatBytes(file.size)}</span>
@@ -128,7 +128,7 @@ export function FileList({ files, onRemove, onClear }: FileListProps) {
                 <button
                   type="button"
                   onClick={() => onRemove(idx)}
-                  className="p-1.5 rounded text-[#6A7078] hover:text-[#161A22] hover:bg-[#DDD6C6] transition cursor-pointer shrink-0"
+                  className="p-1.5 rounded text-[#9D94C7] hover:text-[#F1EDFF] hover:bg-[#2E2450] transition cursor-pointer shrink-0"
                   aria-label={`Remove ${file.name}`}
                   title="Remove from queue"
                 >

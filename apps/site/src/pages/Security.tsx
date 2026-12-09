@@ -11,36 +11,36 @@ export function Security() {
   });
 
   return (
-    <div className="mx-auto max-w-4xl px-6 py-16 space-y-12 bg-[#F4F1EA] text-[#161A22]">
+    <div className="mx-auto max-w-4xl px-6 py-16 space-y-12 bg-[#0D0B16] text-[#F1EDFF]">
       <Breadcrumbs trail={[{ label: "Security" }]} />
 
       <div className="space-y-4">
-        <div className="font-mono text-[11px] uppercase tracking-wider text-[#6A7078]">
+        <div className="font-mono text-[11px] uppercase tracking-wider text-[#9D94C7]">
           Security &amp; Protocol Model
         </div>
-        <h1 className="font-display text-3xl sm:text-4xl font-semibold tracking-tight text-[#161A22]">
+        <h1 className="font-display text-3xl sm:text-4xl font-semibold tracking-tight text-[#F1EDFF]">
           Security Architecture
         </h1>
-        <p className="text-base text-[#6A7078] leading-relaxed max-w-2xl font-sans">
+        <p className="text-base text-[#9D94C7] leading-relaxed max-w-2xl font-sans">
           NASend is built on the core principle that files move directly between sovereign devices without leaving copies on intermediate servers. Every transaction is authenticated cryptographically using hardware-protected keys.
         </p>
       </div>
 
-      <div className="space-y-10 text-sm leading-relaxed text-[#6A7078]">
+      <div className="space-y-10 text-sm leading-relaxed text-[#9D94C7]">
         {/* Section 1: The FileProto Protocol */}
-        <section className="space-y-3 border-t border-[#DDD6C6] pt-8">
-          <h2 className="font-display text-xl font-semibold text-[#161A22]">
+        <section className="space-y-3 border-t border-[#2E2450] pt-8">
+          <h2 className="font-display text-xl font-semibold text-[#F1EDFF]">
             1. The FileProto Protocol
           </h2>
           <p className="font-sans">
-            All file exchange is governed by the <strong className="text-[#161A22]">FileProto</strong> specification. FileProto operates symmetrically across two transports:
+            All file exchange is governed by the <strong className="text-[#F1EDFF]">FileProto</strong> specification. FileProto operates symmetrically across two transports:
           </p>
           <ul className="list-disc pl-5 space-y-1.5 font-mono text-xs">
             <li>
-              <span className="text-[#161A22]">LAN Transport:</span> HTTP/1.1 REST-style endpoints over direct TCP sockets on port <code className="code-inline">8743</code> with challenge-response bearer token authentication.
+              <span className="text-[#F1EDFF]">LAN Transport:</span> HTTP/1.1 REST-style endpoints over direct TCP sockets on port <code className="code-inline">8743</code> with challenge-response bearer token authentication.
             </li>
             <li>
-              <span className="text-[#161A22]">WAN Transport:</span> WebRTC DataChannels using DTLS frame streaming negotiated through ephemeral Cloudflare signaling.
+              <span className="text-[#F1EDFF]">WAN Transport:</span> WebRTC DataChannels using DTLS frame streaming negotiated through ephemeral Cloudflare signaling.
             </li>
           </ul>
           <p className="text-xs pt-1 font-sans">
@@ -49,7 +49,7 @@ export function Security() {
               href={`https://github.com/${GITHUB_REPO}/blob/master/packages/protocol/protocol.md`}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-[#1E4FD8] hover:underline"
+              className="text-[#6E3BFF] hover:underline"
             >
               packages/protocol/protocol.md on GitHub ↗
             </a>
@@ -57,8 +57,8 @@ export function Security() {
         </section>
 
         {/* Section 2: Identity & Hardware Key Protection */}
-        <section className="space-y-3 border-t border-[#DDD6C6] pt-8">
-          <h2 className="font-display text-xl font-semibold text-[#161A22]">
+        <section className="space-y-3 border-t border-[#2E2450] pt-8">
+          <h2 className="font-display text-xl font-semibold text-[#F1EDFF]">
             2. Platform-Protected Ed25519 Identities &amp; Pairing Transcripts
           </h2>
           <p className="font-sans">
@@ -66,20 +66,20 @@ export function Security() {
           </p>
           <ul className="list-disc pl-5 space-y-1.5 font-mono text-xs">
             <li>
-              <span className="text-[#161A22]">Windows:</span> Encrypted using Windows Data Protection API (<code className="code-inline">DPAPI</code> via <code className="code-inline">CryptProtectData</code>).
+              <span className="text-[#F1EDFF]">Windows:</span> Encrypted using Windows Data Protection API (<code className="code-inline">DPAPI</code> via <code className="code-inline">CryptProtectData</code>).
             </li>
             <li>
-              <span className="text-[#161A22]">Android:</span> Encrypted using Android Keystore with hardware-backed AES-256-GCM master keys.
+              <span className="text-[#F1EDFF]">Android:</span> Encrypted using Android Keystore with hardware-backed AES-256-GCM master keys.
             </li>
           </ul>
           <p className="font-sans">
-            When pairing, devices exchange an 8-character Crockford Base32 token (e.g. <code className="code-inline">K7M2-Q9XD</code>). Both devices assemble and cryptographically sign a mutual <strong className="text-[#161A22]">Pairing Transcript</strong> binding the pairing code, device IDs, public keys, roles, random 32-byte nonces, and 5-minute expiration timestamps. Codes are burned immediately upon use or cancellation.
+            When pairing, devices exchange an 8-character Crockford Base32 token (e.g. <code className="code-inline">K7M2-Q9XD</code>). Both devices assemble and cryptographically sign a mutual <strong className="text-[#F1EDFF]">Pairing Transcript</strong> binding the pairing code, device IDs, public keys, roles, random 32-byte nonces, and 5-minute expiration timestamps. Codes are burned immediately upon use or cancellation.
           </p>
         </section>
 
         {/* Section 3: LAN Authentication & Instant Revocation */}
-        <section className="space-y-3 border-t border-[#DDD6C6] pt-8">
-          <h2 className="font-display text-xl font-semibold text-[#161A22]">
+        <section className="space-y-3 border-t border-[#2E2450] pt-8">
+          <h2 className="font-display text-xl font-semibold text-[#F1EDFF]">
             3. Authenticated LAN Endpoints &amp; Instant Session Revocation
           </h2>
           <p className="font-sans">
@@ -91,27 +91,27 @@ export function Security() {
         </section>
 
         {/* Section 4: Sharded Cloudflare Presence (Zero File Transit) */}
-        <section className="space-y-3 border-t border-[#DDD6C6] pt-8">
-          <h2 className="font-display text-xl font-semibold text-[#161A22]">
+        <section className="space-y-3 border-t border-[#2E2450] pt-8">
+          <h2 className="font-display text-xl font-semibold text-[#F1EDFF]">
             4. Sharded Cloudflare Signaling &amp; Zero File Payload Transit
           </h2>
           <p className="font-sans">
             To establish WebRTC connections across NAT boundaries without centralized data exposure, an ephemeral Cloudflare Worker orchestrates signaling:
           </p>
-          <div className="p-5 rounded-xl border border-[#DDD6C6] bg-[#FFFFFF] space-y-2.5 text-xs font-mono">
-            <span className="text-[#1E4FD8] font-medium block">
+          <div className="p-5 rounded-xl border border-[#2E2450] bg-[#171226] space-y-2.5 text-xs font-mono">
+            <span className="text-[#6E3BFF] font-medium block">
               Strict Signaling Boundary Guarantees:
             </span>
-            <ul className="space-y-1.5 text-[#6A7078]">
+            <ul className="space-y-1.5 text-[#9D94C7]">
               <li>✓ Presence state sharded across 16 Durable Object shards based on device ID hashes</li>
               <li>✓ Presence connections authenticate via Ed25519 challenge-response signatures</li>
               <li>✓ Scoped discovery returns presence only for authorized paired devices (no global device lists)</li>
               <li>✓ Signaling rooms strictly capped at 2 authenticated participants with 5-minute room TTLs</li>
             </ul>
-            <span className="text-[#161A22] font-medium block pt-2">
+            <span className="text-[#F1EDFF] font-medium block pt-2">
               Absolute Invariant: Zero File Data Through Cloudflare:
             </span>
-            <ul className="space-y-1.5 text-[#6A7078]">
+            <ul className="space-y-1.5 text-[#9D94C7]">
               <li>✗ No file contents, file chunks, or binary streams ever pass through Cloudflare</li>
               <li>✗ No filenames, folder paths, or directory manifests are ever transmitted to Cloudflare</li>
               <li>✗ All remote file operations take place exclusively over DTLS-encrypted WebRTC DataChannels</li>
@@ -120,8 +120,8 @@ export function Security() {
         </section>
 
         {/* Section 5: Filesystem Sandboxing */}
-        <section className="space-y-3 border-t border-[#DDD6C6] pt-8">
-          <h2 className="font-display text-xl font-semibold text-[#161A22]">
+        <section className="space-y-3 border-t border-[#2E2450] pt-8">
+          <h2 className="font-display text-xl font-semibold text-[#F1EDFF]">
             5. Canonical Filesystem Sandbox Hardening
           </h2>
           <p className="font-sans">
@@ -135,8 +135,8 @@ export function Security() {
         </section>
 
         {/* Section 6: Resumable Transfers & Integrity */}
-        <section className="space-y-3 border-t border-[#DDD6C6] pt-8">
-          <h2 className="font-display text-xl font-semibold text-[#161A22]">
+        <section className="space-y-3 border-t border-[#2E2450] pt-8">
+          <h2 className="font-display text-xl font-semibold text-[#F1EDFF]">
             6. Resumable Chunked Transfers &amp; SHA-256 Integrity Verification
           </h2>
           <p className="font-sans">
@@ -145,8 +145,8 @@ export function Security() {
         </section>
 
         {/* Section 7: Three-Way Sync & Conflict Preservation */}
-        <section className="space-y-3 border-t border-[#DDD6C6] pt-8">
-          <h2 className="font-display text-xl font-semibold text-[#161A22]">
+        <section className="space-y-3 border-t border-[#2E2450] pt-8">
+          <h2 className="font-display text-xl font-semibold text-[#F1EDFF]">
             7. Three-Way Hash Synchronization &amp; Tombstone Deletion
           </h2>
           <p className="font-sans">
@@ -155,8 +155,8 @@ export function Security() {
         </section>
 
         {/* Section 8: Decompression-Bomb Safe Thumbnails */}
-        <section className="space-y-3 border-t border-[#DDD6C6] pt-8">
-          <h2 className="font-display text-xl font-semibold text-[#161A22]">
+        <section className="space-y-3 border-t border-[#2E2450] pt-8">
+          <h2 className="font-display text-xl font-semibold text-[#F1EDFF]">
             8. Decompression-Bomb Safe Image Thumbnails
           </h2>
           <p className="font-sans">
@@ -164,11 +164,11 @@ export function Security() {
           </p>
         </section>
 
-        <div className="border-t border-[#DDD6C6] pt-6 flex items-center justify-between text-xs font-mono">
-          <Link to="/" className="text-[#1E4FD8] hover:underline">
+        <div className="border-t border-[#2E2450] pt-6 flex items-center justify-between text-xs font-mono">
+          <Link to="/" className="text-[#6E3BFF] hover:underline">
             ← Return to Home
           </Link>
-          <Link to="/docs" className="text-[#1E4FD8] hover:underline">
+          <Link to="/docs" className="text-[#6E3BFF] hover:underline">
             View setup documentation →
           </Link>
         </div>

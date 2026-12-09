@@ -193,7 +193,7 @@ fun TransfersScreen(onBack: () -> Unit = {}) {
                                     modifier = Modifier.weight(1f)
                                 ) {
                                     Badge(containerColor = MaterialTheme.colorScheme.tertiary) {
-                                        Text("PART", color = Color(0xFFF4F1EA), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                        Text("PART", color = Color(0xFFF1EDFF), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                     }
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Column {
@@ -295,7 +295,7 @@ fun TransfersScreen(onBack: () -> Unit = {}) {
                                     Badge(
                                         containerColor = if (t.direction == "upload") MaterialTheme.colorScheme.primary else Secondary
                                     ) {
-                                        Text(t.direction.uppercase(), color = Color(0xFFF4F1EA), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                        Text(t.direction.uppercase(), color = Color(0xFFF1EDFF), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                     }
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Column {

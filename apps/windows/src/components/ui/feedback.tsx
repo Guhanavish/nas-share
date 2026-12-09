@@ -8,7 +8,7 @@ export const StatusMark: React.FC<{
 }> = ({ status, size = 18, className = "" }) => {
   const stroke = 2;
   const radius = (size - stroke) / 2;
-  const color = status === "error" ? "#EF4444" : status === "done" ? "#1E4FD8" : "#C4BBA6";
+  const color = status === "error" ? "#EF4444" : status === "done" ? "#6E3BFF" : "#453873";
   return (
     <svg
       width={size}
@@ -25,7 +25,7 @@ export const StatusMark: React.FC<{
           cy={size / 2}
           r={radius}
           fill="none"
-          stroke="#1E4FD8"
+          stroke="#6E3BFF"
           strokeWidth={stroke}
           strokeLinecap="round"
           strokeDasharray={`${radius * 2.2} ${radius * 4}`}
@@ -36,7 +36,7 @@ export const StatusMark: React.FC<{
         <path
           d={`M ${size * 0.28} ${size * 0.52} L ${size * 0.44} ${size * 0.68} L ${size * 0.74} ${size * 0.34}`}
           fill="none"
-          stroke="#1E4FD8"
+          stroke="#6E3BFF"
           strokeWidth={stroke}
           strokeLinecap="round"
           strokeLinejoin="round"
@@ -66,12 +66,12 @@ export const LatticeLoader: React.FC<{ label?: string; className?: string }> = (
     return () => window.clearInterval(timer);
   }, []);
   return (
-    <div className={`flex items-center gap-3 text-xs font-mono text-[#6A7078] ${className}`} role="status">
+    <div className={`flex items-center gap-3 text-xs font-mono text-[#9D94C7] ${className}`} role="status">
       <div className="grid grid-cols-5 gap-[3px]">
         {Array.from({ length: 15 }).map((_, index) => (
           <span
             key={index}
-            className="h-1.5 w-1.5 rounded-[1px] bg-[#1E4FD8] animate-pulse"
+            className="h-1.5 w-1.5 rounded-[1px] bg-[#6E3BFF] animate-pulse"
             style={{
               animationDelay: `${((index % 5) + Math.floor(index / 5)) * 90}ms`,
               animationDuration: "1.3s",
@@ -80,7 +80,7 @@ export const LatticeLoader: React.FC<{ label?: string; className?: string }> = (
         ))}
       </div>
       <span>{label}</span>
-      <span className="tabular-nums text-[#161A22]">{(elapsed / 1000).toFixed(1)}s</span>
+      <span className="tabular-nums text-[#F1EDFF]">{(elapsed / 1000).toFixed(1)}s</span>
     </div>
   );
 };
@@ -118,10 +118,10 @@ export const CodeSlots: React.FC<{
               key={index}
               className={`flex h-11 w-8 items-center justify-center rounded-lg border font-mono text-sm font-semibold transition-transform ${
                 char
-                  ? "scale-100 border-[#1E4FD8]/60 bg-[#1E4FD8]/10 text-[#161A22]"
+                  ? "scale-100 border-[#6E3BFF]/60 bg-[#6E3BFF]/10 text-[#F1EDFF]"
                   : active
-                    ? "border-[#1E4FD8] text-[#6A7078]"
-                    : "scale-95 border-[#DDD6C6] text-[#C4BBA6]"
+                    ? "border-[#6E3BFF] text-[#9D94C7]"
+                    : "scale-95 border-[#2E2450] text-[#453873]"
               }`}
             >
               {char || "•"}
@@ -169,8 +169,8 @@ export const LineSidebar: React.FC<{ items: LineSidebarItem[]; className?: strin
           }}
           className={`w-full flex items-center gap-3 px-4 py-2.5 rounded-full font-medium text-sm transition-all duration-200 ${
             item.active
-              ? "bg-[#E9E4D8] text-[#1E4FD8] border border-[#DDD6C6] shadow-sm"
-              : "text-[#6A7078] hover:text-[#161A22] hover:bg-[#E9E4D8]/50 border border-transparent"
+              ? "bg-[#241B42] text-[#6E3BFF] border border-[#2E2450] shadow-sm"
+              : "text-[#9D94C7] hover:text-[#F1EDFF] hover:bg-[#241B42]/50 border border-transparent"
           }`}
           style={{ transitionProperty: "transform, background-color, color, border-color" }}
           data-pointer={pointerY ?? undefined}

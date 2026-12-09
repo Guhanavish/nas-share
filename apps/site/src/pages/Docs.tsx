@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import { Breadcrumbs } from "../components/Breadcrumbs";
 import { useMeta } from "../lib/meta";
-import { Stepper } from "../components/reactbits/flows";
+import { AnimatedList, Stepper } from "../components/reactbits/flows";
 import { GITHUB_REPO } from "../lib/site";
 
 const guides = [
@@ -81,86 +81,53 @@ export function Docs() {
   });
 
   return (
-    <div className="mx-auto max-w-4xl px-6 py-16 space-y-12 bg-[#F4F1EA] text-[#161A22]">
+    <div className="mx-auto max-w-4xl px-6 py-16 space-y-12 bg-[#0D0B16] text-[#F1EDFF]">
       <Breadcrumbs trail={[{ label: "Docs" }]} />
 
       <div className="space-y-4">
-        <div className="font-mono text-[11px] uppercase tracking-wider text-[#6A7078]">
+        <div className="font-mono text-[11px] uppercase tracking-wider text-[#9D94C7]">
           Documentation &amp; Guides
         </div>
-        <h1 className="font-display text-3xl sm:text-4xl font-semibold tracking-tight text-[#161A22]">
+        <h1 className="font-display text-3xl sm:text-4xl font-semibold tracking-tight text-[#F1EDFF]">
           NASend Documentation
         </h1>
-        <p className="text-base text-[#6A7078] leading-relaxed max-w-2xl font-sans">
+        <p className="text-base text-[#9D94C7] leading-relaxed max-w-2xl font-sans">
           Instructions for setting up, pairing, and configuring sovereign peer-to-peer storage across Windows, Android, Android TV, and web browsers.
         </p>
       </div>
 
       {/* Repository documentation references */}
-      <div className="p-5 rounded-xl border border-[#DDD6C6] bg-[#FFFFFF] space-y-2.5 text-xs font-mono">
-        <span className="text-[#161A22] font-medium block">
+      <div className="p-5 rounded-xl border border-[#2E2450] bg-[#171226] space-y-2.5 text-xs font-mono">
+        <span className="text-[#F1EDFF] font-medium block">
           Repository Specifications &amp; Docs:
         </span>
-        <ul className="space-y-2 text-[#6A7078]">
-          <li>
-            •{" "}
-            <a
-              href={`https://github.com/${GITHUB_REPO}/blob/master/packages/protocol/protocol.md`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-[#1E4FD8] hover:underline"
-            >
-              packages/protocol/protocol.md
-            </a>{" "}
-            — Complete FileProto wire specification and message schema
-          </li>
-          <li>
-            •{" "}
-            <a
-              href={`https://github.com/${GITHUB_REPO}/blob/master/docs/test-checklist.md`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-[#1E4FD8] hover:underline"
-            >
-              docs/test-checklist.md
-            </a>{" "}
-            — Verification checklist for mDNS, Range streaming, and pairing
-          </li>
-          <li>
-            •{" "}
-            <a
-              href={`https://github.com/${GITHUB_REPO}/tree/master/apps/windows`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-[#1E4FD8] hover:underline"
-            >
-              apps/windows/
-            </a>{" "}
-            — Tauri v2 desktop host daemon written in Rust (Axum)
-          </li>
-          <li>
-            •{" "}
-            <a
-              href={`https://github.com/${GITHUB_REPO}/tree/master/apps/android`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-[#1E4FD8] hover:underline"
-            >
-              apps/android/
-            </a>{" "}
-            — Jetpack Compose &amp; Ktor client for Android 8.0+ and TV
-          </li>
-        </ul>
+        <AnimatedList
+          items={[
+            { label: "packages/protocol/protocol.md", href: `https://github.com/${GITHUB_REPO}/blob/master/packages/protocol/protocol.md`, desc: "Complete FileProto wire specification and message schema" },
+            { label: "docs/test-checklist.md", href: `https://github.com/${GITHUB_REPO}/blob/master/docs/test-checklist.md`, desc: "Verification checklist for mDNS, Range streaming, and pairing" },
+            { label: "apps/windows/", href: `https://github.com/${GITHUB_REPO}/tree/master/apps/windows`, desc: "Tauri v2 desktop host daemon written in Rust (Axum)" },
+            { label: "apps/android/", href: `https://github.com/${GITHUB_REPO}/tree/master/apps/android`, desc: "Jetpack Compose & Ktor client for Android 8.0+ and TV" },
+          ]}
+          keyOf={(item) => item.label}
+          render={(item) => (
+            <span className="text-[#9D94C7]">
+              <a href={item.href} target="_blank" rel="noopener noreferrer" className="text-[#8A63FF] hover:underline">
+                {item.label}
+              </a>{" "}
+              — {item.desc}
+            </span>
+          )}
+        />
       </div>
 
       {/* Step by step guides: one flow, gliding indicator, keyboard friendly */}
-      <div className="space-y-4 border-t border-[#DDD6C6] pt-8">
-        <h2 className="font-display text-lg font-semibold text-[#161A22]">Setup guides</h2>
+      <div className="space-y-4 border-t border-[#2E2450] pt-8">
+        <h2 className="font-display text-lg font-semibold text-[#F1EDFF]">Setup guides</h2>
         <Stepper
           steps={guides.map((guide) => ({
             title: guide.title,
             content: (
-              <ol className="list-decimal space-y-1.5 pl-5 text-xs leading-relaxed text-[#6A7078]">
+              <ol className="list-decimal space-y-1.5 pl-5 text-xs leading-relaxed text-[#9D94C7]">
                 {guide.steps.map((step, index) => (
                   <li key={index}>{step}</li>
                 ))}
@@ -170,11 +137,11 @@ export function Docs() {
         />
       </div>
 
-      <div className="border-t border-[#DDD6C6] pt-6 flex items-center justify-between text-xs font-mono">
-        <Link to="/" className="text-[#1E4FD8] hover:underline">
+      <div className="border-t border-[#2E2450] pt-6 flex items-center justify-between text-xs font-mono">
+        <Link to="/" className="text-[#6E3BFF] hover:underline">
           ← Return to Home
         </Link>
-        <Link to="/security" className="text-[#1E4FD8] hover:underline">
+        <Link to="/security" className="text-[#6E3BFF] hover:underline">
           Review security model →
         </Link>
       </div>

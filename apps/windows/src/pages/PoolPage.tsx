@@ -30,15 +30,15 @@ import { SpotlightCard } from "../components/ui/surfaces";
 import { LatticeLoader, StatusMark } from "../components/ui/feedback";
 
 function iconFor(name: string, isDir: boolean) {
-  if (isDir) return <Folder className="w-5 h-5 text-[#1E4FD8]" />;
+  if (isDir) return <Folder className="w-5 h-5 text-[#6E3BFF]" />;
   const ext = name.split(".").pop()?.toLowerCase() ?? "";
   if (["mp4", "mkv", "mov"].includes(ext))
-    return <FileVideo className="w-5 h-5 text-[#1E4FD8]" />;
+    return <FileVideo className="w-5 h-5 text-[#6E3BFF]" />;
   if (["mp3", "flac", "wav"].includes(ext))
-    return <FileAudio className="w-5 h-5 text-[#1E4FD8]" />;
+    return <FileAudio className="w-5 h-5 text-[#6E3BFF]" />;
   if (["jpg", "jpeg", "png"].includes(ext))
-    return <FileImage className="w-5 h-5 text-[#1E4FD8]" />;
-  return <File className="w-5 h-5 text-[#6A7078]" />;
+    return <FileImage className="w-5 h-5 text-[#6E3BFF]" />;
+  return <File className="w-5 h-5 text-[#9D94C7]" />;
 }
 
 function formatBytes(bytes: number): string {
@@ -144,25 +144,25 @@ export const PoolPage: React.FC = () => {
   };
 
   return (
-    <div className="p-8 max-w-5xl mx-auto space-y-6 text-[#161A22]">
+    <div className="p-8 max-w-5xl mx-auto space-y-6 text-[#F1EDFF]">
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-display font-bold tracking-tight">Pool</h1>
-          <p className="text-sm text-[#6A7078]">
+          <p className="text-sm text-[#9D94C7]">
             One file view hosted by your phone. Files stay on their own devices.
           </p>
         </div>
         <button
           onClick={() => load()}
-          className="p-2.5 bg-[#FFFFFF] hover:bg-[#E9E4D8] border border-[#DDD6C6] rounded-xl transition"
+          className="p-2.5 bg-[#171226] hover:bg-[#241B42] border border-[#2E2450] rounded-xl transition"
           title="Refresh Pool"
         >
           <RefreshCw className="w-4 h-4" />
         </button>
       </div>
 
-      <div className="bg-[#FFFFFF] border border-[#DDD6C6] rounded-2xl p-5 space-y-3">
-        <label className="text-xs font-semibold uppercase tracking-wider text-[#1E4FD8]">
+      <div className="bg-[#171226] border border-[#2E2450] rounded-2xl p-5 space-y-3">
+        <label className="text-xs font-semibold uppercase tracking-wider text-[#6E3BFF]">
           Phone host
         </label>
         <select
@@ -171,7 +171,7 @@ export const PoolPage: React.FC = () => {
             setHost(e.target.value);
             setPath("");
           }}
-          className="w-full bg-[#F4F1EA] border border-[#DDD6C6] rounded-xl px-3 py-2 text-sm text-[#161A22]"
+          className="w-full bg-[#0D0B16] border border-[#2E2450] rounded-xl px-3 py-2 text-sm text-[#F1EDFF]"
         >
           <option value="">Select a discovered phone...</option>
           {hosts.map((device) => (
@@ -182,14 +182,14 @@ export const PoolPage: React.FC = () => {
         </select>
         <div className="flex flex-wrap gap-2">
           {nodes.length === 0 ? (
-            <span className="text-sm text-[#6A7078]">No Pool nodes yet. Add trusted devices in the phone app.</span>
+            <span className="text-sm text-[#9D94C7]">No Pool nodes yet. Add trusted devices in the phone app.</span>
           ) : (
             nodes.map((node) => (
               <span
                 key={node.device_id}
                 className={`inline-flex items-center gap-1.5 px-3 py-1 text-xs rounded-full border ${
                   node.status.startsWith("online")
-                    ? "bg-[#1E4FD8]/15 text-[#1E4FD8] border-[#1E4FD8]/30"
+                    ? "bg-[#6E3BFF]/15 text-[#6E3BFF] border-[#6E3BFF]/30"
                     : "bg-[#EF4444]/10 text-[#EF4444] border-[#EF4444]/30"
                 }`}
               >
@@ -208,14 +208,14 @@ export const PoolPage: React.FC = () => {
         {path && (
           <button
             onClick={() => setPath(path.split("/").slice(0, -1).join("/"))}
-            className="p-2 rounded-lg border border-[#DDD6C6] hover:bg-[#E9E4D8]"
+            className="p-2 rounded-lg border border-[#2E2450] hover:bg-[#241B42]"
             title="Up"
           >
             <ArrowLeft className="w-4 h-4" />
           </button>
         )}
         <div className="relative flex-1">
-          <Search className="w-4 h-4 absolute left-3 top-3 text-[#6A7078]" />
+          <Search className="w-4 h-4 absolute left-3 top-3 text-[#9D94C7]" />
           <input
             value={query}
             onChange={(e) => {
@@ -223,13 +223,13 @@ export const PoolPage: React.FC = () => {
               search(e.target.value);
             }}
             placeholder="Search reachable Pool devices"
-            className="w-full bg-[#FFFFFF] border border-[#DDD6C6] rounded-xl pl-9 pr-3 py-2 text-sm outline-none focus:border-[#1E4FD8]"
+            className="w-full bg-[#171226] border border-[#2E2450] rounded-xl pl-9 pr-3 py-2 text-sm outline-none focus:border-[#6E3BFF]"
           />
         </div>
       </div>
 
       {error && (
-        <div className="flex items-start gap-2 bg-[#EF4444]/10 border border-[#EF4444]/30 rounded-xl p-3 text-sm text-[#161A22]">
+        <div className="flex items-start gap-2 bg-[#EF4444]/10 border border-[#EF4444]/30 rounded-xl p-3 text-sm text-[#F1EDFF]">
           <AlertTriangle className="w-4 h-4 mt-0.5 text-[#EF4444]" />
           <span>{error}</span>
         </div>
@@ -240,7 +240,7 @@ export const PoolPage: React.FC = () => {
           <LatticeLoader label="Loading Pool" />
         </div>
       ) : entries.length === 0 ? (
-        <div className="text-center py-16 text-[#6A7078] border border-dashed border-[#DDD6C6] rounded-2xl">
+        <div className="text-center py-16 text-[#9D94C7] border border-dashed border-[#2E2450] rounded-2xl">
           <Layers className="w-6 h-6 mx-auto mb-2" />
           {query ? "No matching files." : "This Pool folder is empty."}
         </div>
@@ -249,8 +249,8 @@ export const PoolPage: React.FC = () => {
           {entries.map((entry) => (
             <SpotlightCard
               key={`${entry.source_device_id}/${entry.source_path}`}
-              className={`rounded-xl border border-[#DDD6C6] bg-[#FFFFFF] transition ${
-                entry.transport === "offline" ? "opacity-40" : "hover:bg-[#E9E4D8]"
+              className={`rounded-xl border border-[#2E2450] bg-[#171226] transition ${
+                entry.transport === "offline" ? "opacity-40" : "hover:bg-[#241B42]"
               }`}
             >
             <button
@@ -269,14 +269,14 @@ export const PoolPage: React.FC = () => {
               {iconFor(entry.name, entry.entry_type === "dir")}
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-medium truncate">{entry.name}</p>
-                <p className="text-xs text-[#6A7078] truncate">
+                <p className="text-xs text-[#9D94C7] truncate">
                   {entry.source_device_id} · {entry.entry_type === "dir" ? "folder" : formatBytes(entry.size)}
                 </p>
               </div>
               {entry.transport === "offline" ? (
                 <CloudOff className="w-4 h-4 text-[#EF4444]" />
               ) : entry.entry_type === "file" ? (
-                <Download className="w-4 h-4 text-[#1E4FD8]" />
+                <Download className="w-4 h-4 text-[#6E3BFF]" />
               ) : null}
               {transferring === entry.name && <Loader2 className="w-4 h-4 animate-spin" />}
             </button>

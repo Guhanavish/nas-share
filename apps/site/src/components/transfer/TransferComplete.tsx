@@ -29,7 +29,7 @@ export function TransferComplete({ files, mode: _mode, onReset }: TransferComple
       initial={{ opacity: 0, scale: 0.98 }}
       animate={{ opacity: 1, scale: 1 }}
       transition={{ duration: duration.normal, ease: ease.standard }}
-      className="w-full p-8 rounded-xl border border-[#DDD6C6] bg-[#FFFFFF] text-center space-y-6"
+      className="w-full p-8 rounded-xl border border-[#2E2450] bg-[#171226] text-center space-y-6"
     >
       {/* Circle draws (0.4s), then check draws (0.25s) in SVG */}
       <div className="flex justify-center">
@@ -40,7 +40,7 @@ export function TransferComplete({ files, mode: _mode, onReset }: TransferComple
               cx="32"
               cy="32"
               r="28"
-              stroke="#E9E4D8"
+              stroke="#241B42"
               strokeWidth="2"
             />
             {/* Animated circle stroke */}
@@ -48,7 +48,7 @@ export function TransferComplete({ files, mode: _mode, onReset }: TransferComple
               cx="32"
               cy="32"
               r="28"
-              stroke="#1E4FD8"
+              stroke="#6E3BFF"
               strokeWidth="2"
               initial={reduced ? false : { pathLength: 0 }}
               animate={{ pathLength: 1 }}
@@ -57,7 +57,7 @@ export function TransferComplete({ files, mode: _mode, onReset }: TransferComple
             {/* Animated check path */}
             <motion.path
               d="M 21 33 L 29 41 L 44 23"
-              stroke="#1E4FD8"
+              stroke="#6E3BFF"
               strokeWidth="2.5"
               strokeLinecap="round"
               strokeLinejoin="round"
@@ -73,20 +73,20 @@ export function TransferComplete({ files, mode: _mode, onReset }: TransferComple
         <h3
           ref={headingRef}
           tabIndex={-1}
-          className="font-display text-2xl font-semibold tracking-tight text-[#161A22] outline-none"
+          className="font-display text-2xl font-semibold tracking-tight text-[#F1EDFF] outline-none"
         >
           Demo complete: {files.length} {files.length === 1 ? "file" : "files"}. Nothing was sent.
         </h3>
-        <p className="text-xs text-[#6A7078] max-w-md mx-auto">
+        <p className="text-xs text-[#9D94C7] max-w-md mx-auto">
           Simulated browser transfer completed. Use the Android or Windows app to transfer real files across your devices.
         </p>
 
         {/* CountUpNumber for file count and size */}
-        <div className="text-xs font-mono text-[#6A7078] flex items-center justify-center gap-1.5 flex-wrap pt-2">
+        <div className="text-xs font-mono text-[#9D94C7] flex items-center justify-center gap-1.5 flex-wrap pt-2">
           <CountUpNumber
             end={files.length}
             duration={600}
-            className="text-[#161A22] font-semibold"
+            className="text-[#F1EDFF] font-semibold"
           />
           <span>{files.length === 1 ? "item simulated" : "items simulated"}</span>
           <span>•</span>
@@ -97,7 +97,7 @@ export function TransferComplete({ files, mode: _mode, onReset }: TransferComple
                   end={totalMB}
                   decimals={1}
                   duration={600}
-                  className="text-[#161A22] font-semibold"
+                  className="text-[#F1EDFF] font-semibold"
                 />
                 <span>MB payload</span>
               </span>
@@ -113,19 +113,19 @@ export function TransferComplete({ files, mode: _mode, onReset }: TransferComple
         {files.map((file, i) => (
           <div
             key={i}
-            className="flex items-center justify-between p-3 rounded-lg bg-[#E9E4D8] border border-[#DDD6C6] text-xs font-mono"
+            className="flex items-center justify-between p-3 rounded-lg bg-[#241B42] border border-[#2E2450] text-xs font-mono"
           >
             <div className="flex items-center gap-2.5 truncate pr-2">
-              <FileCheck className="w-4 h-4 text-[#1E4FD8] shrink-0" />
-              <span className="text-[#161A22] truncate">{file.name}</span>
+              <FileCheck className="w-4 h-4 text-[#6E3BFF] shrink-0" />
+              <span className="text-[#F1EDFF] truncate">{file.name}</span>
             </div>
             <div className="flex items-center gap-3 shrink-0">
-              <span className="text-[#6A7078]">{formatBytes(file.size)}</span>
+              <span className="text-[#9D94C7]">{formatBytes(file.size)}</span>
               {file.url && (
                 <a
                   href={file.url}
                   download={file.name}
-                  className="flex items-center gap-1 text-[#1E4FD8] hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#1E4FD8]"
+                  className="flex items-center gap-1 text-[#6E3BFF] hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#6E3BFF]"
                 >
                   <Download className="w-3.5 h-3.5" />
                   <span>Save</span>
@@ -141,7 +141,7 @@ export function TransferComplete({ files, mode: _mode, onReset }: TransferComple
         <button
           type="button"
           onClick={onReset}
-          className="w-full sm:w-auto px-6 py-2.5 rounded-lg bg-[#1E4FD8] text-[#F4F1EA] font-mono font-medium text-xs hover:bg-[#2B5CFF] active:translate-y-px transition cursor-pointer flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E4FD8]"
+          className="w-full sm:w-auto px-6 py-2.5 rounded-lg bg-[#6E3BFF] text-[#F1EDFF] font-mono font-medium text-xs hover:bg-[#8A63FF] active:translate-y-px transition cursor-pointer flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6E3BFF]"
         >
           <RefreshCw className="w-3.5 h-3.5" />
           <span>Reset Demo</span>

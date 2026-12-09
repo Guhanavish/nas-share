@@ -10,8 +10,8 @@ export function ZenAudioToggle() {
       onClick={toggle}
       className={`relative flex h-9 items-center gap-2 rounded-full border px-3 text-xs font-mono transition-colors duration-200 cursor-pointer ${
         muted
-          ? "border-[#DDD6C6] bg-[#FFFFFF] text-[#6A7078] hover:border-[#C4BBA6] hover:text-[#161A22]"
-          : "border-[#1E4FD8] bg-[#E9E4D8] text-[#1E4FD8]"
+          ? "border-[#2E2450] bg-[#171226] text-[#9D94C7] hover:border-[#453873] hover:text-[#F1EDFF]"
+          : "border-[#6E3BFF] bg-[#241B42] text-[#6E3BFF]"
       }`}
       aria-label={muted ? "Unmute soundscape" : "Mute soundscape"}
       title={muted ? "Enable ambient soundscape" : "Mute soundscape"}
@@ -23,9 +23,9 @@ export function ZenAudioToggle() {
         </>
       ) : (
         <>
-          <Volume2 className="h-3.5 w-3.5 text-[#1E4FD8]" />
+          <Volume2 className="h-3.5 w-3.5 text-[#6E3BFF]" />
           <span className="hidden sm:inline">Soundscape [On]</span>
-          <span className="flex h-1.5 w-1.5 rounded-full bg-[#1E4FD8]" />
+          <span className="flex h-1.5 w-1.5 rounded-full bg-[#6E3BFF]" />
         </>
       )}
     </button>
