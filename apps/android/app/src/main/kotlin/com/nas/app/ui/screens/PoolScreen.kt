@@ -34,6 +34,10 @@ import com.nas.app.ui.adaptive.rememberUniversalPosture
 import com.nas.app.ui.adaptive.titleSp
 import com.nas.app.ui.adaptive.universalFocusable
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -81,6 +85,7 @@ fun PoolScreen(onManageNodes: () -> Unit) {
         val queue = ArrayDeque<Pair<String, Int>>()
         queue.add("" to 0)
         while (queue.isNotEmpty()) {
+            currentCoroutineContext().ensureActive()
             val (nodePath, depth) = queue.removeFirst()
             if (depth > 3 || found.size >= 200) continue
             when (val result = PoolHost.router(context).list(nodePath)) {
@@ -98,6 +103,16 @@ fun PoolScreen(onManageNodes: () -> Unit) {
         searchResults = found
         error = failures.take(3).joinToString(" | ").ifBlank { null }
         loading = false
+    }
+
+    // Debounced so typing does not launch a network walk per keystroke.
+    var searchJob by remember { mutableStateOf<Job?>(null) }
+    fun scheduleSearch(text: String) {
+        searchJob?.cancel()
+        searchJob = scope.launch {
+            delay(350)
+            search(text)
+        }
     }
 
     fun download(context: Context, virtualPath: String, entry: PoolFileEntry) {
@@ -165,7 +180,7 @@ fun PoolScreen(onManageNodes: () -> Unit) {
                 value = query,
                 onValueChange = { value ->
                     query = value
-                    scope.launch { search(value) }
+                    scheduleSearch(value)
                 },
                 label = { Text("Search reachable Pool devices") },
                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },

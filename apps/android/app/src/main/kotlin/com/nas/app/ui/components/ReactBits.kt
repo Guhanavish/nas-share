@@ -33,9 +33,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
@@ -168,13 +170,14 @@ fun ShinyText(
     modifier: Modifier = Modifier,
     color: Color = SageAccent,
 ) {
-    val transition = rememberInfiniteTransition(label = "shiny")
-    val progress by transition.animateFloat(
-        initialValue = -0.5f,
-        targetValue = 1.5f,
-        animationSpec = infiniteRepeatable(tween(2600, easing = LinearEasing)),
-        label = "shiny-progress",
-    )
+    // 20 fps is plenty for a sheen and cuts recompositions by ~3x.
+    val progress by produceState(-0.5f) {
+        val started = System.currentTimeMillis()
+        while (true) {
+            value = ((System.currentTimeMillis() - started) % 2600L) / 2600f * 2f - 0.5f
+            delay(50)
+        }
+    }
     val base = MaterialTheme.colorScheme.onSurface
     val brush = Brush.linearGradient(
         colors = listOf(
@@ -202,15 +205,20 @@ fun LatticeLoader(
         label = "lattice-wave",
     )
     Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
-        repeat(15) { index ->
-            val phase = ((index % 5 + index / 5) / 8f + elapsed) % 1f
-            val alpha = 0.15f + 0.75f * kotlin.math.sin(phase * kotlin.math.PI.toFloat()).coerceIn(0f, 1f)
-            Box(
-                Modifier
-                    .size(6.dp)
-                    .background(SageAccent.copy(alpha = alpha), RoundedCornerShape(1.dp))
-            )
-            Spacer(Modifier.width(3.dp))
+        // One Canvas instead of 15 composables: the alpha wave is a draw-phase read.
+        Canvas(Modifier.size(width = 132.dp, height = 6.dp)) {
+            val cell = 6.dp.toPx()
+            val gap = 3.dp.toPx()
+            repeat(15) { index ->
+                val phase = ((index % 5 + index / 5) / 8f + elapsed) % 1f
+                val alpha = 0.15f + 0.75f * kotlin.math.sin(phase * kotlin.math.PI.toFloat()).coerceIn(0f, 1f)
+                drawRoundRect(
+                    color = SageAccent.copy(alpha = alpha),
+                    topLeft = Offset(index * (cell + gap), 0f),
+                    size = Size(cell, cell),
+                    cornerRadius = CornerRadius(1.dp.toPx()),
+                )
+            }
         }
         Spacer(Modifier.width(8.dp))
         Text(label, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f), fontSize = 12.sp)
