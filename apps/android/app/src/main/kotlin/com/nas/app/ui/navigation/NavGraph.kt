@@ -3,9 +3,30 @@ package com.nas.app.ui.navigation
 import android.content.Context
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import com.nas.app.ui.components.MarkStatus
+import com.nas.app.ui.components.RotatingText
+import com.nas.app.ui.components.ShinyText
+import com.nas.app.ui.components.StatusMark
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Devices
 import androidx.compose.material.icons.filled.Folder
@@ -208,8 +229,11 @@ fun MainAppNavigation() {
         PairingDialogHost()
     } else {
         Scaffold(
+            containerColor = MaterialTheme.colorScheme.background,
             topBar = {
-                if (posture.useTopTabs) {
+                if (!posture.useTopTabs) {
+                    NasendCommandHeader()
+                } else {
                     SecondaryScrollableTabRow(
                         selectedTabIndex = TABS.indexOfFirst { it.route == selectedRoute }.coerceAtLeast(0),
                         modifier = Modifier.padding(horizontal = posture.horizontalPadding)
@@ -234,21 +258,115 @@ fun MainAppNavigation() {
             },
             bottomBar = {
                 if (!posture.useTopTabs && isPrimaryTab) {
-                    NavigationBar(containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp) {
-                        TABS.forEach { screen ->
-                            NavigationBarItem(
-                                icon = { Icon(screen.icon, contentDescription = screen.title) },
-                                label = { Text(screen.title, maxLines = 1, softWrap = false) },
-                                selected = selectedRoute == screen.route,
-                                onClick = { navigateTab(screen.route) }
-                            )
-                        }
-                    }
+                    NasendDock(
+                        tabs = TABS,
+                        selectedRoute = selectedRoute,
+                        onSelect = { navigateTab(it) }
+                    )
                 }
             }
         ) { padding ->
             NavHostContent(Modifier.padding(padding))
         }
         PairingDialogHost()
+    }
+}
+
+@Composable
+private fun NasendCommandHeader() {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.background)
+            .padding(horizontal = 20.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(30.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                "N",
+                fontWeight = FontWeight.Black,
+                color = MaterialTheme.colorScheme.primary
+            )
+        }
+        Spacer(Modifier.width(9.dp))
+        ShinyText(
+            text = "Nasend",
+            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+        )
+        Spacer(Modifier.weight(1f))
+        RotatingText(
+            items = listOf("LAN direct", "Relay", "Pool host", "No cloud"),
+            style = MaterialTheme.typography.labelSmall.copy(
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+            )
+        )
+        Spacer(Modifier.width(8.dp))
+        StatusMark(status = MarkStatus.Done, size = 12)
+    }
+}
+
+@Composable
+private fun NasendDock(tabs: List<Screen>, selectedRoute: String?, onSelect: (String) -> Unit) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp, vertical = 10.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Surface(
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+            shadowElevation = 10.dp
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                tabs.forEach { screen ->
+                    val active = selectedRoute == screen.route
+                    val bg by animateColorAsState(
+                        if (active) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f) else Color.Transparent,
+                        label = "dock-bg"
+                    )
+                    val fg by animateColorAsState(
+                        if (active) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
+                        label = "dock-fg"
+                    )
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(bg)
+                            .clickable { onSelect(screen.route) }
+                            .padding(horizontal = 13.dp, vertical = 8.dp)
+                    ) {
+                        Icon(
+                            screen.icon,
+                            contentDescription = screen.title,
+                            tint = fg,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        if (active) {
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                screen.title,
+                                color = fg,
+                                style = MaterialTheme.typography.labelSmall,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+            }
+        }
     }
 }

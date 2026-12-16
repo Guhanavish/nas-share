@@ -700,6 +700,7 @@ async fn handle_pair(
         pinned_at: now,
         last_seen: Some(now),
         is_revoked: false,
+        auth_grant: None,
     };
 
     state.db.add_trusted_device(trusted).map_err(|_| {
@@ -1329,87 +1330,21 @@ fn resolve_safe_path(
     requested: &str,
     require_write: bool,
 ) -> Result<PathBuf, (StatusCode, Json<serde_json::Value>)> {
-    let folders = db.get_shared_folders().map_err(|_| {
+    Security::resolve_safe_path(db, requested, require_write).map_err(|err| {
+        let (status, code) = if err.contains("read-only") || err.contains("Access denied") {
+            (StatusCode::FORBIDDEN, "DENIED")
+        } else if err.contains("Empty path") {
+            (StatusCode::BAD_REQUEST, "DENIED")
+        } else if err.contains("No active shared folders") {
+            (StatusCode::FORBIDDEN, "DENIED")
+        } else {
+            (StatusCode::INTERNAL_SERVER_ERROR, "BUSY")
+        };
         (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            Json(serde_json::json!({"ok": false, "code": "BUSY", "message": "Database query failed"})),
+            status,
+            Json(serde_json::json!({"ok": false, "code": code, "message": err})),
         )
-    })?;
-
-    let enabled_folders: Vec<_> = folders.into_iter().filter(|f| f.enabled).collect();
-    if enabled_folders.is_empty() {
-        return Err((
-            StatusCode::FORBIDDEN,
-            Json(
-                serde_json::json!({"ok": false, "code": "DENIED", "message": "No active shared folders"}),
-            ),
-        ));
-    }
-
-    let cleaned = requested.trim_matches(|c| c == '/' || c == '\\');
-    if cleaned.is_empty() {
-        return Err((
-            StatusCode::BAD_REQUEST,
-            Json(serde_json::json!({"ok": false, "code": "DENIED", "message": "Empty path"})),
-        ));
-    }
-
-    let (top_segment, sub_path) = match cleaned.find(['/', '\\']) {
-        Some(idx) => (&cleaned[..idx], &cleaned[idx + 1..]),
-        None => (cleaned, ""),
-    };
-
-    // 1. Try matching top_segment with folder.label
-    for folder in &enabled_folders {
-        if folder.label.eq_ignore_ascii_case(top_segment) {
-            if require_write && folder.acl != "READWRITE" {
-                return Err((
-                    StatusCode::FORBIDDEN,
-                    Json(
-                        serde_json::json!({"ok": false, "code": "DENIED", "message": "Folder is read-only"}),
-                    ),
-                ));
-            }
-            let base = Path::new(&folder.path);
-            let target = if sub_path.is_empty() {
-                base.to_path_buf()
-            } else {
-                Security::sanitize_path(base, sub_path).map_err(|_| {
-                    (
-                        StatusCode::FORBIDDEN,
-                        Json(serde_json::json!({"ok": false, "code": "DENIED", "message": "Access denied"})),
-                    )
-                })?
-            };
-            return Ok(target);
-        }
-    }
-
-    // 2. Direct relative match against each folder
-    for folder in &enabled_folders {
-        if require_write && folder.acl != "READWRITE" {
-            continue;
-        }
-        let base = Path::new(&folder.path);
-        if let Ok(safe) = Security::sanitize_path(base, cleaned) {
-            return Ok(safe);
-        }
-    }
-
-    // 3. Fallback for write: single file without folder prefix writes to first READWRITE folder
-    if require_write && !cleaned.contains(['/', '\\']) {
-        if let Some(folder) = enabled_folders.iter().find(|f| f.acl == "READWRITE") {
-            let base = Path::new(&folder.path);
-            if let Ok(safe) = Security::sanitize_path(base, cleaned) {
-                return Ok(safe);
-            }
-        }
-    }
-
-    Err((
-        StatusCode::FORBIDDEN,
-        Json(serde_json::json!({"ok": false, "code": "DENIED", "message": "Access denied"})),
-    ))
+    })
 }
 
 #[cfg(test)]
@@ -1437,6 +1372,7 @@ mod tests {
             pinned_at: 1000,
             last_seen: Some(1000),
             is_revoked: false,
+            auth_grant: None,
         })
         .unwrap();
 

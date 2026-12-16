@@ -9,14 +9,14 @@ use tokio::sync::{oneshot, Mutex, RwLock};
 use tokio_tungstenite::{connect_async, tungstenite::Message};
 use webrtc::data_channel::{DataChannel, DataChannelEvent};
 use webrtc::peer_connection::{
-    PeerConnection, PeerConnectionBuilder, PeerConnectionEventHandler,
-    RTCConfigurationBuilder, RTCIceCandidateInit, RTCIceServer, RTCPeerConnectionIceEvent,
-    RTCSessionDescription,
+    PeerConnection, PeerConnectionBuilder, PeerConnectionEventHandler, RTCConfigurationBuilder,
+    RTCIceCandidateInit, RTCIceServer, RTCPeerConnectionIceEvent, RTCSessionDescription,
 };
 
 use crate::db::Database;
 use crate::identity::DeviceIdentity;
-use crate::protocol::FileEntry;
+use crate::protocol::{canonical_datachannel_auth_bytes, FileEntry};
+use crate::security::Security;
 
 const MAX_DATACHANNEL_CHUNK: usize = 65536; // 64KB bounded chunk size
 
@@ -49,6 +49,12 @@ struct MeshInner {
     authenticated: bool,
 }
 
+pub struct OutstandingChallenge {
+    pub nonce: String,
+    pub session_id: String,
+    pub timestamp: i64,
+}
+
 pub struct PeerSession {
     pub peer_id: String,
     pub peer_pubkey: String,
@@ -56,6 +62,8 @@ pub struct PeerSession {
     pub dc: Arc<RwLock<Option<Arc<dyn DataChannel>>>>,
     pub pending: Arc<Mutex<HashMap<String, oneshot::Sender<Value>>>>,
     pub authenticated: Arc<AtomicBool>,
+    pub session_id: String,
+    pub outstanding_challenge: Arc<Mutex<Option<OutstandingChallenge>>>,
 }
 
 /// Authenticated presence & WebRTC DataChannel transfer mesh.
@@ -308,10 +316,15 @@ impl RelayMesh {
                 return Err("Forbidden: p2p_channel_frame over signaling socket is disabled. Use authenticated WebRTC DataChannels.".to_string());
             }
         }
-        let forbidden = ["frame", "data", "bytes", "chunk", "content", "path", "filename", "entries", "base64"];
+        let forbidden = [
+            "frame", "data", "bytes", "chunk", "content", "path", "filename", "entries", "base64",
+        ];
         for k in &forbidden {
             if val.get(*k).is_some() {
-                return Err(format!("Forbidden: file property '{}' cannot pass through signaling socket", k));
+                return Err(format!(
+                    "Forbidden: file property '{}' cannot pass through signaling socket",
+                    k
+                ));
             }
         }
 
@@ -373,10 +386,25 @@ impl RelayMesh {
             Err(_) => return vec![],
         };
 
+        let mut grants: Vec<serde_json::Value> = Vec::new();
+        if let Some(ref db) = *self.db.read().await {
+            for tid in &target_ids {
+                if let Ok(Some(trusted)) = db.get_trusted_device(tid) {
+                    if let Some(grant_str) = trusted.auth_grant {
+                        if let Ok(grant_val) = serde_json::from_str::<serde_json::Value>(&grant_str)
+                        {
+                            grants.push(grant_val);
+                        }
+                    }
+                }
+            }
+        }
+
         let req_body = serde_json::json!({
             "caller_device_id": identity.device_id,
             "caller_pubkey": identity.pubkey,
             "target_device_ids": target_ids,
+            "authorization_grants": grants,
             "timestamp": now_ms,
             "signature": sig
         });
@@ -449,39 +477,58 @@ impl RelayMesh {
                 };
                 let peers = self.peers.lock().await;
                 if let Some(peer) = peers.get(from) {
-                    let _ = peer.pc.add_ice_candidate(RTCIceCandidateInit {
-                        candidate: candidate.to_string(),
-                        ..Default::default()
-                    }).await;
+                    let _ = peer
+                        .pc
+                        .add_ice_candidate(RTCIceCandidateInit {
+                            candidate: candidate.to_string(),
+                            ..Default::default()
+                        })
+                        .await;
                 }
             }
             _ => {}
         }
     }
 
-    async fn handle_incoming_offer(&self, from: &str, peer_pubkey: &str, offer_sdp: &str) -> Result<(), String> {
-        let session = self.get_or_create_peer_session(from, peer_pubkey, false).await?;
+    async fn handle_incoming_offer(
+        &self,
+        from: &str,
+        peer_pubkey: &str,
+        offer_sdp: &str,
+    ) -> Result<(), String> {
+        let session = self
+            .get_or_create_peer_session(from, peer_pubkey, false)
+            .await?;
 
         let offer_desc = RTCSessionDescription::offer(offer_sdp.to_string())
             .map_err(|e| format!("Invalid offer SDP: {}", e))?;
-        session.pc.set_remote_description(offer_desc)
+        session
+            .pc
+            .set_remote_description(offer_desc)
             .await
             .map_err(|e| format!("Failed setting remote offer: {}", e))?;
 
-        let answer = session.pc.create_answer(None)
+        let answer = session
+            .pc
+            .create_answer(None)
             .await
             .map_err(|e| format!("Failed creating answer: {}", e))?;
 
-        session.pc.set_local_description(answer.clone())
+        session
+            .pc
+            .set_local_description(answer.clone())
             .await
             .map_err(|e| format!("Failed setting local answer: {}", e))?;
 
-        // Send answer over signaling
-        let identity = self.identity.read().await.clone().ok_or("No identity")?;
-        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_millis() as i64;
-        let grant_expires = now + 300_000;
-        let grant_canonical = format!("nasend-auth-grant-v1:{}:{}:{}:{}", from, identity.device_id, identity.pubkey.to_lowercase(), grant_expires);
-        let grant_sig = identity.sign(grant_canonical.as_bytes())?;
+        // Send answer over signaling with target's stored grant
+        let mut grant_val = serde_json::Value::Null;
+        if let Some(ref db) = *self.db.read().await {
+            if let Ok(Some(trusted)) = db.get_trusted_device(from) {
+                if let Some(g_str) = trusted.auth_grant {
+                    grant_val = serde_json::from_str(&g_str).unwrap_or(serde_json::Value::Null);
+                }
+            }
+        }
 
         let answer_msg = serde_json::json!({
             "type": "signal",
@@ -490,19 +537,18 @@ impl RelayMesh {
                 "type": "answer",
                 "sdp": answer.sdp
             },
-            "grant": {
-                "target_device_id": from,
-                "caller_device_id": identity.device_id,
-                "target_pubkey": peer_pubkey,
-                "expires_at": grant_expires,
-                "signature": grant_sig
-            }
+            "grant": grant_val
         });
 
         self.send_raw(&answer_msg).await
     }
 
-    async fn get_or_create_peer_session(&self, peer_id: &str, peer_pubkey: &str, is_initiator: bool) -> Result<Arc<PeerSession>, String> {
+    async fn get_or_create_peer_session(
+        &self,
+        peer_id: &str,
+        peer_pubkey: &str,
+        is_initiator: bool,
+    ) -> Result<Arc<PeerSession>, String> {
         let mut peers = self.peers.lock().await;
         if let Some(existing) = peers.get(peer_id) {
             return Ok(existing.clone());
@@ -540,10 +586,13 @@ impl RelayMesh {
             dc: Arc::new(RwLock::new(None)),
             pending: Arc::new(Mutex::new(HashMap::new())),
             authenticated: Arc::new(AtomicBool::new(false)),
+            session_id: uuid::Uuid::new_v4().to_string(),
+            outstanding_challenge: Arc::new(Mutex::new(None)),
         });
 
         if is_initiator {
-            let dc = pc.create_data_channel("nasend-transfer", None)
+            let dc = pc
+                .create_data_channel("nasend-transfer", None)
                 .await
                 .map_err(|e| format!("Failed to create DataChannel: {}", e))?;
 
@@ -555,13 +604,47 @@ impl RelayMesh {
             tauri::async_runtime::spawn(async move {
                 relay_clone.run_datachannel_loop(sess_clone, dc, true).await;
             });
+
+            // Create Offer and send via signaling
+            let offer = pc
+                .create_offer(None)
+                .await
+                .map_err(|e| format!("Failed creating offer: {}", e))?;
+            pc.set_local_description(offer.clone())
+                .await
+                .map_err(|e| format!("Failed setting local offer: {}", e))?;
+
+            let mut grant_val = serde_json::Value::Null;
+            if let Some(ref db) = *self.db.read().await {
+                if let Ok(Some(trusted)) = db.get_trusted_device(peer_id) {
+                    if let Some(g_str) = trusted.auth_grant {
+                        grant_val = serde_json::from_str(&g_str).unwrap_or(serde_json::Value::Null);
+                    }
+                }
+            }
+
+            let offer_msg = serde_json::json!({
+                "type": "signal",
+                "to": peer_id,
+                "signal": {
+                    "type": "offer",
+                    "sdp": offer.sdp
+                },
+                "grant": grant_val
+            });
+            self.send_raw(&offer_msg).await?;
         }
 
         peers.insert(peer_id.to_string(), session.clone());
         Ok(session)
     }
 
-    async fn run_datachannel_loop(&self, session: Arc<PeerSession>, dc: Arc<dyn DataChannel>, is_initiator: bool) {
+    async fn run_datachannel_loop(
+        &self,
+        session: Arc<PeerSession>,
+        dc: Arc<dyn DataChannel>,
+        is_initiator: bool,
+    ) {
         let identity = match self.identity.read().await.clone() {
             Some(id) => id,
             None => return,
@@ -572,13 +655,21 @@ impl RelayMesh {
                 DataChannelEvent::OnOpen => {
                     tracing::info!("WebRTC DataChannel opened to {}", session.peer_id);
                     if is_initiator {
-                        // Send Ed25519 authentication challenge
                         let mut nonce_bytes = [0u8; 32];
                         rand::RngCore::fill_bytes(&mut rand::thread_rng(), &mut nonce_bytes);
                         let nonce = hex::encode(nonce_bytes);
-                        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_millis() as i64;
+                        let now = std::time::SystemTime::now()
+                            .duration_since(std::time::UNIX_EPOCH)
+                            .unwrap_or_default()
+                            .as_millis() as i64;
+                        *session.outstanding_challenge.lock().await = Some(OutstandingChallenge {
+                            nonce: nonce.clone(),
+                            session_id: session.session_id.clone(),
+                            timestamp: now,
+                        });
                         let challenge = serde_json::json!({
                             "type": "auth_challenge",
+                            "session_id": session.session_id,
                             "nonce": nonce,
                             "timestamp": now
                         });
@@ -598,37 +689,192 @@ impl RelayMesh {
                     let msg_type = val.get("type").and_then(|t| t.as_str()).unwrap_or("");
                     match msg_type {
                         "auth_challenge" => {
+                            let sess_id = val
+                                .get("session_id")
+                                .and_then(|s| s.as_str())
+                                .unwrap_or(&session.session_id);
                             let nonce = val.get("nonce").and_then(|n| n.as_str()).unwrap_or("");
                             let ts = val.get("timestamp").and_then(|t| t.as_i64()).unwrap_or(0);
-                            let canonical = format!("nasend-datachannel-auth-v1:{}:{}", nonce, ts);
-                            if let Ok(sig) = identity.sign(canonical.as_bytes()) {
+                            let now = std::time::SystemTime::now()
+                                .duration_since(std::time::UNIX_EPOCH)
+                                .unwrap_or_default()
+                                .as_millis() as i64;
+                            if (now - ts).abs() > 60_000 || nonce.is_empty() {
+                                tracing::warn!(
+                                    "Rejected invalid/expired auth_challenge from {}",
+                                    session.peer_id
+                                );
+                                let _ = dc.close().await;
+                                break;
+                            }
+                            let canonical = canonical_datachannel_auth_bytes(
+                                sess_id,
+                                &session.peer_id,
+                                &identity.device_id,
+                                nonce,
+                                ts,
+                            );
+                            if let Ok(sig) = identity.sign(&canonical) {
                                 let resp = serde_json::json!({
                                     "type": "auth_response",
                                     "pubkey": identity.pubkey,
-                                    "signature": sig
+                                    "signature": sig,
+                                    "nonce": nonce
                                 });
                                 let _ = dc.send_text(&resp.to_string()).await;
                             }
+
+                            // If we haven't challenged this peer yet, send our challenge now (mutual authentication)
+                            let has_challenge =
+                                session.outstanding_challenge.lock().await.is_some();
+                            if !has_challenge {
+                                let mut my_nonce_bytes = [0u8; 32];
+                                rand::RngCore::fill_bytes(
+                                    &mut rand::thread_rng(),
+                                    &mut my_nonce_bytes,
+                                );
+                                let my_nonce = hex::encode(my_nonce_bytes);
+                                *session.outstanding_challenge.lock().await =
+                                    Some(OutstandingChallenge {
+                                        nonce: my_nonce.clone(),
+                                        session_id: sess_id.to_string(),
+                                        timestamp: now,
+                                    });
+                                let challenge = serde_json::json!({
+                                    "type": "auth_challenge",
+                                    "session_id": sess_id,
+                                    "nonce": my_nonce,
+                                    "timestamp": now
+                                });
+                                let _ = dc.send_text(&challenge.to_string()).await;
+                            }
                         }
                         "auth_response" => {
-                            let pubkey = val.get("pubkey").and_then(|p| p.as_str()).unwrap_or("");
-                            // Verify against pinned public key in local DB
-                            if pubkey.eq_ignore_ascii_case(&session.peer_pubkey) {
-                                session.authenticated.store(true, Ordering::SeqCst);
-                                tracing::info!("WebRTC DataChannel peer {} authenticated successfully", session.peer_id);
-                            } else {
-                                tracing::warn!("WebRTC DataChannel peer pubkey mismatch: expected {}, got {}", session.peer_pubkey, pubkey);
+                            let resp_pubkey =
+                                val.get("pubkey").and_then(|p| p.as_str()).unwrap_or("");
+                            let resp_sig =
+                                val.get("signature").and_then(|s| s.as_str()).unwrap_or("");
+                            let resp_nonce =
+                                val.get("nonce").and_then(|n| n.as_str()).unwrap_or("");
+
+                            // Consume-once check
+                            let challenge = session.outstanding_challenge.lock().await.take();
+                            let challenge = match challenge {
+                                Some(c) => c,
+                                None => {
+                                    tracing::warn!(
+                                        "Rejected unexpected or replayed auth_response from {}",
+                                        session.peer_id
+                                    );
+                                    let _ = dc.close().await;
+                                    break;
+                                }
+                            };
+
+                            let now = std::time::SystemTime::now()
+                                .duration_since(std::time::UNIX_EPOCH)
+                                .unwrap_or_default()
+                                .as_millis() as i64;
+                            if (now - challenge.timestamp).abs() > 60_000
+                                || challenge.nonce != resp_nonce
+                            {
+                                tracing::warn!(
+                                    "Rejected expired or mismatched auth_response from {}",
+                                    session.peer_id
+                                );
                                 let _ = dc.close().await;
                                 break;
+                            }
+
+                            // Verify pinned key match
+                            if !resp_pubkey.eq_ignore_ascii_case(&session.peer_pubkey) {
+                                tracing::warn!(
+                                    "Peer public key mismatch: expected {}, got {}",
+                                    session.peer_pubkey,
+                                    resp_pubkey
+                                );
+                                let _ = dc.close().await;
+                                break;
+                            }
+
+                            // Verify peer is still trusted & unrevoked in local DB
+                            let is_revoked = if let Some(ref db) = *self.db.read().await {
+                                match db.get_trusted_device(&session.peer_id) {
+                                    Ok(Some(t)) => t.is_revoked,
+                                    _ => true,
+                                }
+                            } else {
+                                true
+                            };
+                            if is_revoked {
+                                tracing::warn!(
+                                    "Peer {} is revoked or untrusted in local database",
+                                    session.peer_id
+                                );
+                                let _ = dc.close().await;
+                                break;
+                            }
+
+                            // Cryptographic verification of signature against canonical challenge bytes
+                            let canonical = canonical_datachannel_auth_bytes(
+                                &challenge.session_id,
+                                &identity.device_id,
+                                &session.peer_id,
+                                &challenge.nonce,
+                                challenge.timestamp,
+                            );
+
+                            match DeviceIdentity::verify_signature(
+                                &session.peer_pubkey,
+                                &canonical,
+                                resp_sig,
+                            ) {
+                                Ok(true) => {
+                                    session.authenticated.store(true, Ordering::SeqCst);
+                                    tracing::info!("WebRTC DataChannel peer {} mutually authenticated successfully", session.peer_id);
+                                }
+                                Ok(false) | Err(_) => {
+                                    tracing::warn!(
+                                        "WebRTC DataChannel authentication failed for {}",
+                                        session.peer_id
+                                    );
+                                    session.authenticated.store(false, Ordering::SeqCst);
+                                    let _ = dc.close().await;
+                                    break;
+                                }
                             }
                         }
                         "fileproto_req" => {
                             if !session.authenticated.load(Ordering::SeqCst) {
-                                tracing::warn!("Rejected fileproto_req on unauthenticated DataChannel from {}", session.peer_id);
+                                tracing::warn!(
+                                    "Rejected fileproto_req on unauthenticated DataChannel from {}",
+                                    session.peer_id
+                                );
                                 let _ = dc.close().await;
                                 break;
                             }
-                            let req_id = val.get("id").and_then(|i| i.as_str()).unwrap_or("").to_string();
+                            let is_revoked = if let Some(ref db) = *self.db.read().await {
+                                match db.get_trusted_device(&session.peer_id) {
+                                    Ok(Some(t)) => t.is_revoked,
+                                    _ => true,
+                                }
+                            } else {
+                                true
+                            };
+                            if is_revoked {
+                                tracing::warn!(
+                                    "Peer {} revoked; terminating DataChannel",
+                                    session.peer_id
+                                );
+                                session.authenticated.store(false, Ordering::SeqCst);
+                                let _ = dc.close().await;
+                                break;
+                            }
+                            let req_id = val
+                                .get("id")
+                                .and_then(|i| i.as_str())
+                                .unwrap_or("")
+                                .to_string();
                             let op = val.get("op").and_then(|o| o.as_str()).unwrap_or("");
                             let resp = self.handle_local_fileproto_op(op, &val).await;
                             let reply = serde_json::json!({
@@ -650,6 +896,7 @@ impl RelayMesh {
                 }
                 DataChannelEvent::OnClose => {
                     session.authenticated.store(false, Ordering::SeqCst);
+                    *session.outstanding_challenge.lock().await = None;
                     *session.dc.write().await = None;
                     break;
                 }
@@ -666,48 +913,111 @@ impl RelayMesh {
 
         match op {
             "list" => {
-                let folders = match db.get_shared_folders() {
-                    Ok(f) => f,
-                    Err(e) => return serde_json::json!({ "ok": false, "error": e.to_string() }),
-                };
-                let mut entries = Vec::new();
-                for folder in folders {
-                    if folder.enabled {
-                        let path = std::path::Path::new(&folder.path);
-                        if let Ok(read_dir) = std::fs::read_dir(path) {
-                            for item in read_dir.flatten() {
-                                if let Ok(meta) = item.metadata() {
-                                    entries.push(FileEntry {
-                                        name: item.file_name().to_string_lossy().to_string(),
-                                        entry_type: if meta.is_dir() { "dir".to_string() } else { "file".to_string() },
-                                        size: if meta.is_dir() { 0 } else { meta.len() },
-                                        mtime: meta.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_secs() as i64).unwrap_or(0),
-                                        hash: None,
-                                    });
+                let req_path = req.get("path").and_then(|p| p.as_str()).unwrap_or("");
+                let cleaned = req_path.trim_matches(|c| c == '/' || c == '\\');
+
+                if cleaned.is_empty() {
+                    let folders = match db.get_shared_folders() {
+                        Ok(f) => f,
+                        Err(e) => return serde_json::json!({ "ok": false, "error": e.to_string() }),
+                    };
+                    let mut entries = Vec::new();
+                    for folder in folders {
+                        if folder.enabled {
+                            let path = std::path::Path::new(&folder.path);
+                            if let Ok(read_dir) = std::fs::read_dir(path) {
+                                for item in read_dir.flatten() {
+                                    if let Ok(meta) = item.metadata() {
+                                        entries.push(FileEntry {
+                                            name: format!(
+                                                "{}/{}",
+                                                folder.label,
+                                                item.file_name().to_string_lossy()
+                                            ),
+                                            entry_type: if meta.is_dir() {
+                                                "dir".to_string()
+                                            } else {
+                                                "file".to_string()
+                                            },
+                                            size: if meta.is_dir() { 0 } else { meta.len() },
+                                            mtime: meta
+                                                .modified()
+                                                .ok()
+                                                .and_then(|t| {
+                                                    t.duration_since(std::time::UNIX_EPOCH).ok()
+                                                })
+                                                .map(|d| d.as_secs() as i64)
+                                                .unwrap_or(0),
+                                            hash: None,
+                                        });
+                                    }
                                 }
                             }
                         }
                     }
+                    serde_json::json!({ "ok": true, "entries": entries })
+                } else {
+                    let safe_dir = match Security::resolve_safe_path(&db, req_path, false) {
+                        Ok(p) => p,
+                        Err(e) => return serde_json::json!({ "ok": false, "error": e }),
+                    };
+                    if !safe_dir.is_dir() {
+                        return serde_json::json!({ "ok": false, "error": "Path is not a directory" });
+                    }
+                    let mut entries = Vec::new();
+                    if let Ok(read_dir) = std::fs::read_dir(&safe_dir) {
+                        for item in read_dir.flatten() {
+                            if let Ok(meta) = item.metadata() {
+                                entries.push(FileEntry {
+                                    name: item.file_name().to_string_lossy().to_string(),
+                                    entry_type: if meta.is_dir() {
+                                        "dir".to_string()
+                                    } else {
+                                        "file".to_string()
+                                    },
+                                    size: if meta.is_dir() { 0 } else { meta.len() },
+                                    mtime: meta
+                                        .modified()
+                                        .ok()
+                                        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                                        .map(|d| d.as_secs() as i64)
+                                        .unwrap_or(0),
+                                    hash: None,
+                                });
+                            }
+                        }
+                    }
+                    serde_json::json!({ "ok": true, "entries": entries })
                 }
-                serde_json::json!({ "ok": true, "entries": entries })
             }
             "stat" => {
                 let req_path = req.get("path").and_then(|p| p.as_str()).unwrap_or("");
-                let path = std::path::Path::new(req_path);
-                if !path.exists() {
+                let safe_path = match Security::resolve_safe_path(&db, req_path, false) {
+                    Ok(p) => p,
+                    Err(e) => return serde_json::json!({ "ok": false, "error": e }),
+                };
+                if !safe_path.exists() {
                     return serde_json::json!({ "ok": false, "error": "File not found" });
                 }
-                let size = std::fs::metadata(path).map(|m| m.len()).unwrap_or(0);
-                let hash = calculate_sha256(path).unwrap_or_default();
+                let size = std::fs::metadata(&safe_path).map(|m| m.len()).unwrap_or(0);
+                let hash = calculate_sha256(&safe_path).unwrap_or_default();
                 serde_json::json!({ "ok": true, "size": size, "hash": hash })
             }
             "read" => {
                 let req_path = req.get("path").and_then(|p| p.as_str()).unwrap_or("");
+                let safe_path = match Security::resolve_safe_path(&db, req_path, false) {
+                    Ok(p) => p,
+                    Err(e) => return serde_json::json!({ "ok": false, "error": e }),
+                };
                 let offset = req.get("offset").and_then(|o| o.as_u64()).unwrap_or(0);
-                let len = req.get("len").and_then(|l| l.as_u64()).unwrap_or(MAX_DATACHANNEL_CHUNK as u64).min(MAX_DATACHANNEL_CHUNK as u64) as usize;
+                let len = req
+                    .get("len")
+                    .and_then(|l| l.as_u64())
+                    .unwrap_or(MAX_DATACHANNEL_CHUNK as u64)
+                    .min(MAX_DATACHANNEL_CHUNK as u64) as usize;
 
                 use std::io::{Read, Seek, SeekFrom};
-                let mut file = match std::fs::File::open(req_path) {
+                let mut file = match std::fs::File::open(&safe_path) {
                     Ok(f) => f,
                     Err(e) => return serde_json::json!({ "ok": false, "error": e.to_string() }),
                 };
@@ -726,7 +1036,68 @@ impl RelayMesh {
                 let b64 = base64::engine::general_purpose::STANDARD.encode(&buf);
                 serde_json::json!({ "ok": true, "data_b64": b64, "bytes_read": n })
             }
-            _ => serde_json::json!({ "ok": false, "error": format!("Unsupported operation: {}", op) }),
+            "write" => {
+                let req_path = req.get("path").and_then(|p| p.as_str()).unwrap_or("");
+                let safe_path = match Security::resolve_safe_path(&db, req_path, true) {
+                    Ok(p) => p,
+                    Err(e) => return serde_json::json!({ "ok": false, "error": e }),
+                };
+                let offset = req.get("offset").and_then(|o| o.as_u64()).unwrap_or(0);
+                let b64 = req.get("data_b64").and_then(|d| d.as_str()).unwrap_or("");
+                let bytes = match base64::engine::general_purpose::STANDARD.decode(b64) {
+                    Ok(b) => b,
+                    Err(e) => {
+                        return serde_json::json!({ "ok": false, "error": format!("Invalid base64: {}", e) })
+                    }
+                };
+
+                let part_path = safe_path.with_extension("part-upload");
+                if let Some(parent) = part_path.parent() {
+                    let _ = std::fs::create_dir_all(parent);
+                }
+
+                use std::io::{Seek, SeekFrom, Write};
+                let mut part_file = match std::fs::OpenOptions::new()
+                    .create(true)
+                    .write(true)
+                    .truncate(false)
+                    .open(&part_path)
+                {
+                    Ok(f) => f,
+                    Err(e) => return serde_json::json!({ "ok": false, "error": e.to_string() }),
+                };
+
+                if part_file.seek(SeekFrom::Start(offset)).is_err() {
+                    return serde_json::json!({ "ok": false, "error": "Offset seek error" });
+                }
+
+                if let Err(e) = part_file.write_all(&bytes) {
+                    return serde_json::json!({ "ok": false, "error": e.to_string() });
+                }
+
+                let total_size = req
+                    .get("total_size")
+                    .and_then(|s| s.as_u64())
+                    .unwrap_or(offset + bytes.len() as u64);
+                let current_len = part_file.metadata().map(|m| m.len()).unwrap_or(0);
+
+                if current_len >= total_size {
+                    let expected_hash = req
+                        .get("hash")
+                        .and_then(|h| h.as_str())
+                        .map(|s| s.to_string());
+                    drop(part_file);
+                    if let Err(e) = finalize_download_atomic(&part_path, &safe_path, expected_hash)
+                    {
+                        return serde_json::json!({ "ok": false, "error": e });
+                    }
+                }
+
+                serde_json::json!({ "ok": true, "bytes_written": bytes.len() })
+            }
+            _ => {
+                serde_json::json!({ "ok": false, "error": format!("Unsupported operation: {}", op) })
+            }
         }
     }
 
@@ -746,7 +1117,9 @@ impl RelayMesh {
             return Err(format!("Device '{}' is revoked", device_id));
         }
 
-        let session = self.get_or_create_peer_session(device_id, &trusted.pubkey, true).await?;
+        let session = self
+            .get_or_create_peer_session(device_id, &trusted.pubkey, true)
+            .await?;
 
         // Await DataChannel authentication
         let dc = self.ensure_datachannel_ready(&session).await?;
@@ -762,13 +1135,16 @@ impl RelayMesh {
         let (tx, rx) = oneshot::channel();
         session.pending.lock().await.insert(req_id.clone(), tx);
 
-        dc.send_text(&list_msg.to_string()).await
+        dc.send_text(&list_msg.to_string())
+            .await
             .map_err(|e| format!("Failed sending list request over DataChannel: {}", e))?;
 
         match tokio::time::timeout(std::time::Duration::from_secs(15), rx).await {
             Ok(Ok(resp)) => {
                 if let Some(entries_val) = resp.get("entries") {
-                    if let Ok(entries) = serde_json::from_value::<Vec<FileEntry>>(entries_val.clone()) {
+                    if let Ok(entries) =
+                        serde_json::from_value::<Vec<FileEntry>>(entries_val.clone())
+                    {
                         return Ok(entries);
                     }
                 }
@@ -777,7 +1153,10 @@ impl RelayMesh {
                 }
                 Ok(vec![])
             }
-            _ => Err(format!("WebRTC DataChannel request to '{}' timed out", device_id)),
+            _ => Err(format!(
+                "WebRTC DataChannel request to '{}' timed out",
+                device_id
+            )),
         }
     }
 
@@ -801,13 +1180,19 @@ impl RelayMesh {
             return Err(format!("Device '{}' is revoked", device_id));
         }
 
-        let session = self.get_or_create_peer_session(device_id, &trusted.pubkey, true).await?;
+        let session = self
+            .get_or_create_peer_session(device_id, &trusted.pubkey, true)
+            .await?;
         let dc = self.ensure_datachannel_ready(&session).await?;
 
         // 1. Stat remote file
         let stat_id = uuid::Uuid::new_v4().to_string();
         let (stat_tx, stat_rx) = oneshot::channel();
-        session.pending.lock().await.insert(stat_id.clone(), stat_tx);
+        session
+            .pending
+            .lock()
+            .await
+            .insert(stat_id.clone(), stat_tx);
 
         let stat_msg = serde_json::json!({
             "type": "fileproto_req",
@@ -816,7 +1201,8 @@ impl RelayMesh {
             "path": remote_path,
         });
 
-        dc.send_text(&stat_msg.to_string()).await
+        dc.send_text(&stat_msg.to_string())
+            .await
             .map_err(|e| format!("Failed sending stat over DataChannel: {}", e))?;
 
         let stat_resp = tokio::time::timeout(std::time::Duration::from_secs(15), stat_rx)
@@ -829,7 +1215,10 @@ impl RelayMesh {
         }
 
         let total_size = stat_resp.get("size").and_then(|s| s.as_u64()).unwrap_or(0);
-        let expected_hash = stat_resp.get("hash").and_then(|h| h.as_str()).map(|s| s.to_string());
+        let expected_hash = stat_resp
+            .get("hash")
+            .and_then(|h| h.as_str())
+            .map(|s| s.to_string());
 
         // 2. Prepare part file for atomic replacement
         if let Some(parent) = local_path.parent() {
@@ -845,7 +1234,11 @@ impl RelayMesh {
         while downloaded < total_size {
             let chunk_req_id = uuid::Uuid::new_v4().to_string();
             let (chunk_tx, chunk_rx) = oneshot::channel();
-            session.pending.lock().await.insert(chunk_req_id.clone(), chunk_tx);
+            session
+                .pending
+                .lock()
+                .await
+                .insert(chunk_req_id.clone(), chunk_tx);
 
             let chunk_req = serde_json::json!({
                 "type": "fileproto_req",
@@ -856,7 +1249,8 @@ impl RelayMesh {
                 "len": MAX_DATACHANNEL_CHUNK
             });
 
-            dc.send_text(&chunk_req.to_string()).await
+            dc.send_text(&chunk_req.to_string())
+                .await
                 .map_err(|e| format!("Failed reading chunk at {}: {}", downloaded, e))?;
 
             let chunk_resp = tokio::time::timeout(std::time::Duration::from_secs(15), chunk_rx)
@@ -864,12 +1258,16 @@ impl RelayMesh {
                 .map_err(|_| format!("Chunk read timed out at {}", downloaded))?
                 .map_err(|_| "Chunk response dropped".to_string())?;
 
-            let b64 = chunk_resp.get("data_b64").and_then(|d| d.as_str()).unwrap_or("");
+            let b64 = chunk_resp
+                .get("data_b64")
+                .and_then(|d| d.as_str())
+                .unwrap_or("");
             if b64.is_empty() {
                 break;
             }
 
-            let bytes = base64::engine::general_purpose::STANDARD.decode(b64)
+            let bytes = base64::engine::general_purpose::STANDARD
+                .decode(b64)
                 .map_err(|e| format!("Corrupted base64 at {}: {}", downloaded, e))?;
             if bytes.is_empty() {
                 break;
@@ -885,7 +1283,92 @@ impl RelayMesh {
         finalize_download_atomic(&part_path, local_path, expected_hash)
     }
 
-    async fn ensure_datachannel_ready(&self, session: &Arc<PeerSession>) -> Result<Arc<dyn DataChannel>, String> {
+    /// Connects via WebRTC DataChannel, uploads local file with bounded 64KB chunks and verification
+    pub async fn upload_remote(
+        &self,
+        device_id: &str,
+        local_path: &std::path::Path,
+        remote_path: &str,
+    ) -> Result<(), String> {
+        let db = match self.db.read().await.clone() {
+            Some(d) => d,
+            None => return Err("Database unavailable".to_string()),
+        };
+
+        let trusted = db
+            .get_trusted_device(device_id)
+            .map_err(|e| e.to_string())?
+            .ok_or_else(|| format!("Device '{}' is not trusted or known", device_id))?;
+        if trusted.is_revoked {
+            return Err(format!("Device '{}' is revoked", device_id));
+        }
+
+        if !local_path.exists() {
+            return Err("Local file does not exist".to_string());
+        }
+
+        let total_size = std::fs::metadata(local_path).map(|m| m.len()).unwrap_or(0);
+        let hash = calculate_sha256(local_path)?;
+
+        let session = self
+            .get_or_create_peer_session(device_id, &trusted.pubkey, true)
+            .await?;
+        let dc = self.ensure_datachannel_ready(&session).await?;
+
+        use std::io::{Read, Seek, SeekFrom};
+        let mut file = std::fs::File::open(local_path).map_err(|e| e.to_string())?;
+        let mut uploaded: u64 = 0;
+
+        while uploaded < total_size {
+            let chunk_req_id = uuid::Uuid::new_v4().to_string();
+            let (chunk_tx, chunk_rx) = oneshot::channel();
+            session
+                .pending
+                .lock()
+                .await
+                .insert(chunk_req_id.clone(), chunk_tx);
+
+            let mut buf = vec![0u8; MAX_DATACHANNEL_CHUNK];
+            file.seek(SeekFrom::Start(uploaded))
+                .map_err(|e| e.to_string())?;
+            let n = file.read(&mut buf).map_err(|e| e.to_string())?;
+            buf.truncate(n);
+
+            let b64 = base64::engine::general_purpose::STANDARD.encode(&buf);
+            let chunk_req = serde_json::json!({
+                "type": "fileproto_req",
+                "id": chunk_req_id,
+                "op": "write",
+                "path": remote_path,
+                "offset": uploaded,
+                "data_b64": b64,
+                "total_size": total_size,
+                "hash": hash
+            });
+
+            dc.send_text(&chunk_req.to_string())
+                .await
+                .map_err(|e| format!("Failed writing chunk at {}: {}", uploaded, e))?;
+
+            let chunk_resp = tokio::time::timeout(std::time::Duration::from_secs(15), chunk_rx)
+                .await
+                .map_err(|_| format!("Chunk write timed out at {}", uploaded))?
+                .map_err(|_| "Chunk response dropped".to_string())?;
+
+            if let Some(err) = chunk_resp.get("error").and_then(|e| e.as_str()) {
+                return Err(err.to_string());
+            }
+
+            uploaded += n as u64;
+        }
+
+        Ok(())
+    }
+
+    async fn ensure_datachannel_ready(
+        &self,
+        session: &Arc<PeerSession>,
+    ) -> Result<Arc<dyn DataChannel>, String> {
         let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(15);
         loop {
             if let Some(dc) = session.dc.read().await.clone() {
@@ -894,7 +1377,10 @@ impl RelayMesh {
                 }
             }
             if tokio::time::Instant::now() > deadline {
-                return Err(format!("WebRTC DataChannel connection to '{}' timed out", session.peer_id));
+                return Err(format!(
+                    "WebRTC DataChannel connection to '{}' timed out",
+                    session.peer_id
+                ));
             }
             tokio::time::sleep(std::time::Duration::from_millis(100)).await;
         }
@@ -909,18 +1395,14 @@ struct MeshPeerEventHandler {
 #[async_trait::async_trait]
 impl PeerConnectionEventHandler for MeshPeerEventHandler {
     async fn on_ice_candidate(&self, event: RTCPeerConnectionIceEvent) {
-        let identity = match self.relay.identity.read().await.clone() {
-            Some(id) => id,
-            None => return,
-        };
-
-        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_millis() as i64;
-        let grant_expires = now + 300_000;
-        let grant_canonical = format!("nasend-auth-grant-v1:{}:{}:{}:{}", self.target_peer_id, identity.device_id, identity.pubkey.to_lowercase(), grant_expires);
-        let grant_sig = match identity.sign(grant_canonical.as_bytes()) {
-            Ok(s) => s,
-            Err(_) => return,
-        };
+        let mut grant_val = serde_json::Value::Null;
+        if let Some(ref db) = *self.relay.db.read().await {
+            if let Ok(Some(trusted)) = db.get_trusted_device(&self.target_peer_id) {
+                if let Some(g_str) = trusted.auth_grant {
+                    grant_val = serde_json::from_str(&g_str).unwrap_or(serde_json::Value::Null);
+                }
+            }
+        }
 
         let ice_msg = serde_json::json!({
             "type": "signal",
@@ -929,27 +1411,26 @@ impl PeerConnectionEventHandler for MeshPeerEventHandler {
                 "type": "ice",
                 "candidate": event.candidate
             },
-            "grant": {
-                "target_device_id": self.target_peer_id,
-                "caller_device_id": identity.device_id,
-                "target_pubkey": identity.pubkey,
-                "expires_at": grant_expires,
-                "signature": grant_sig
-            }
+            "grant": grant_val
         });
 
         let _ = self.relay.send_raw(&ice_msg).await;
     }
 
     async fn on_data_channel(&self, data_channel: Arc<dyn DataChannel>) {
-        tracing::info!("Received incoming WebRTC DataChannel from {}", self.target_peer_id);
+        tracing::info!(
+            "Received incoming WebRTC DataChannel from {}",
+            self.target_peer_id
+        );
         let peers = self.relay.peers.lock().await;
         if let Some(session) = peers.get(&self.target_peer_id) {
             *session.dc.write().await = Some(data_channel.clone());
             let sess_clone = session.clone();
             let relay_clone = self.relay.clone();
             tauri::async_runtime::spawn(async move {
-                relay_clone.run_datachannel_loop(sess_clone, data_channel, false).await;
+                relay_clone
+                    .run_datachannel_loop(sess_clone, data_channel, false)
+                    .await;
             });
         }
     }
@@ -1071,8 +1552,109 @@ mod tests {
             dc: Arc::new(RwLock::new(None)),
             pending: Arc::new(Mutex::new(HashMap::new())),
             authenticated: Arc::new(AtomicBool::new(false)),
+            session_id: "test-session".to_string(),
+            outstanding_challenge: Arc::new(Mutex::new(None)),
         });
 
         assert!(!session.authenticated.load(Ordering::SeqCst));
+    }
+
+    #[tokio::test]
+    async fn test_datachannel_mutual_challenge_response_verification() {
+        use ed25519_dalek::{Signer, SigningKey};
+        use rand::rngs::OsRng;
+
+        let mut csprng = OsRng;
+        let responder_signing_key = SigningKey::generate(&mut csprng);
+        let responder_pubkey = hex::encode(responder_signing_key.verifying_key().to_bytes());
+
+        let session_id = "test-session-uuid-123";
+        let challenger_id = "device-challenger";
+        let responder_id = "device-responder";
+        let nonce = "11".repeat(32);
+        let timestamp = 1700000000000i64;
+
+        let canonical = canonical_datachannel_auth_bytes(
+            session_id,
+            challenger_id,
+            responder_id,
+            &nonce,
+            timestamp,
+        );
+
+        let expected_canonical = format!(
+            "nasend-datachannel-auth-v2:{}:{}:{}:{}:{}",
+            session_id, challenger_id, responder_id, nonce, timestamp
+        );
+        assert_eq!(
+            String::from_utf8(canonical.clone()).unwrap(),
+            expected_canonical
+        );
+
+        // Valid signature by responder
+        let signature = hex::encode(responder_signing_key.sign(&canonical).to_bytes());
+        let verified = DeviceIdentity::verify_signature(&responder_pubkey, &canonical, &signature);
+        assert!(verified.is_ok() && verified.unwrap());
+
+        // Forged signature
+        let forged_sig = "00".repeat(64);
+        let forged_res =
+            DeviceIdentity::verify_signature(&responder_pubkey, &canonical, &forged_sig);
+        assert!(forged_res.is_err() || !forged_res.unwrap());
+
+        // Tampered session ID
+        let tampered_canonical = canonical_datachannel_auth_bytes(
+            "tampered-session",
+            challenger_id,
+            responder_id,
+            &nonce,
+            timestamp,
+        );
+        let tampered_res =
+            DeviceIdentity::verify_signature(&responder_pubkey, &tampered_canonical, &signature);
+        assert!(tampered_res.is_err() || !tampered_res.unwrap());
+    }
+
+    #[test]
+    fn test_shared_folder_boundary_enforcement_and_acl() {
+        use crate::db::SharedFolder;
+
+        let db = Database::ephemeral().unwrap();
+        let temp_dir = std::env::temp_dir().join(format!("nasend_test_{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&temp_dir).unwrap();
+        let safe_file = temp_dir.join("allowed.txt");
+        std::fs::write(&safe_file, b"safe data").unwrap();
+
+        db.add_shared_folder(SharedFolder {
+            id: "share-rw".to_string(),
+            path: temp_dir.to_string_lossy().to_string(),
+            label: "TestDocs".to_string(),
+            acl: "READONLY".to_string(),
+            enabled: true,
+        })
+        .unwrap();
+
+        // 1. Authorized read inside share succeeds
+        let resolved = Security::resolve_safe_path(&db, "TestDocs/allowed.txt", false);
+        assert!(
+            resolved.is_ok(),
+            "Expected valid path resolution inside share"
+        );
+
+        // 2. Traversal attempt blocked
+        let traversal = Security::resolve_safe_path(&db, "TestDocs/../../windows/system32", false);
+        assert!(
+            traversal.is_err(),
+            "Expected traversal attempt to be blocked"
+        );
+
+        // 3. Write on READONLY share rejected
+        let write_attempt = Security::resolve_safe_path(&db, "TestDocs/new_file.txt", true);
+        assert!(
+            write_attempt.is_err(),
+            "Expected write on READONLY share to be rejected"
+        );
+
+        let _ = std::fs::remove_dir_all(&temp_dir);
     }
 }

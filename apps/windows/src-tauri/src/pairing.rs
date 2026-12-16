@@ -162,6 +162,91 @@ impl PairingTranscript {
     }
 }
 
+pub fn create_authorization_grant(
+    target_identity: &DeviceIdentity,
+    caller_device_id: &str,
+    caller_pubkey: &str,
+    duration_ms: i64,
+) -> Result<serde_json::Value, String> {
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_err(|e| e.to_string())?
+        .as_millis() as i64;
+    let expires_at = now + duration_ms;
+    let canonical = format!(
+        "nasend-auth-grant-v1:{}:{}:{}:{}",
+        target_identity.device_id,
+        caller_device_id,
+        caller_pubkey.to_lowercase(),
+        expires_at
+    );
+    let sig = target_identity.sign(canonical.as_bytes())?;
+    Ok(json!({
+        "target_device_id": target_identity.device_id,
+        "caller_device_id": caller_device_id,
+        "target_pubkey": target_identity.pubkey,
+        "expires_at": expires_at,
+        "signature": sig
+    }))
+}
+
+pub fn verify_received_authorization_grant(
+    grant_val: &serde_json::Value,
+    expected_target_id: &str,
+    expected_target_pubkey: &str,
+    local_device_id: &str,
+    local_pubkey: &str,
+) -> Result<(), String> {
+    let target_id = grant_val
+        .get("target_device_id")
+        .and_then(|v| v.as_str())
+        .unwrap_or("");
+    let caller_id = grant_val
+        .get("caller_device_id")
+        .and_then(|v| v.as_str())
+        .unwrap_or("");
+    let target_pk = grant_val
+        .get("target_pubkey")
+        .and_then(|v| v.as_str())
+        .unwrap_or("");
+    let expires_at = grant_val
+        .get("expires_at")
+        .and_then(|v| v.as_i64())
+        .unwrap_or(0);
+    let sig = grant_val
+        .get("signature")
+        .and_then(|v| v.as_str())
+        .unwrap_or("");
+
+    if target_id != expected_target_id {
+        return Err("Grant target device ID mismatch".to_string());
+    }
+    if caller_id != local_device_id {
+        return Err("Grant caller device ID mismatch".to_string());
+    }
+    if !target_pk.eq_ignore_ascii_case(expected_target_pubkey) {
+        return Err("Grant target public key mismatch".to_string());
+    }
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_err(|e| e.to_string())?
+        .as_millis() as i64;
+    if now > expires_at {
+        return Err("Grant has expired".to_string());
+    }
+
+    let canonical = format!(
+        "nasend-auth-grant-v1:{}:{}:{}:{}",
+        target_id,
+        caller_id,
+        local_pubkey.to_lowercase(),
+        expires_at
+    );
+    DeviceIdentity::verify_signature(target_pk, canonical.as_bytes(), sig)
+        .map_err(|e| format!("Invalid grant signature: {e}"))?;
+    Ok(())
+}
+
 pub struct PairingManager;
 
 impl PairingManager {
@@ -286,11 +371,18 @@ impl PairingManager {
                             expires_at,
                         };
 
-                        // Sign canonical bytes
+                        // Sign canonical bytes and attach authorization grant
                         let my_sig = identity.sign(&transcript.canonical_bytes())?;
+                        let my_grant = create_authorization_grant(
+                            identity,
+                            peer_id,
+                            peer_pubkey,
+                            365 * 24 * 3600 * 1000,
+                        )?;
                         let sign_msg = json!({
                             "type": "pairing_sign",
-                            "signature": my_sig
+                            "signature": my_sig,
+                            "grant": my_grant
                         });
                         let _ = write.send(Message::Text(sign_msg.to_string())).await;
                     } else if msg_type == "pairing_sign" {
@@ -348,7 +440,19 @@ impl PairingManager {
                         )
                         .map_err(|e| format!("Joiner signature verification failed: {}", e))?;
 
-                        // Save trusted device
+                        // Verify Joiner's grant authorizing us
+                        let peer_grant = val.get("grant").ok_or_else(|| {
+                            "Rejected pairing: missing authorization grant from joiner".to_string()
+                        })?;
+                        verify_received_authorization_grant(
+                            peer_grant,
+                            peer_id,
+                            peer_pubkey,
+                            &identity.device_id,
+                            &identity.pubkey,
+                        )?;
+
+                        // Save trusted device with grant
                         let pinned_now = SystemTime::now()
                             .duration_since(UNIX_EPOCH)
                             .map_err(|e| e.to_string())?
@@ -361,6 +465,7 @@ impl PairingManager {
                             pinned_at: pinned_now,
                             last_seen: Some(pinned_now),
                             is_revoked: false,
+                            auth_grant: Some(peer_grant.to_string()),
                         })?;
 
                         // Send complete notice
@@ -539,15 +644,37 @@ impl PairingManager {
                         )
                         .map_err(|e| format!("Initiator signature verification failed: {}", e))?;
 
+                        // Verify Initiator's grant authorizing Joiner
+                        let peer_grant = val.get("grant").ok_or_else(|| {
+                            "Rejected pairing: missing authorization grant from initiator"
+                                .to_string()
+                        })?;
+                        verify_received_authorization_grant(
+                            peer_grant,
+                            init_id,
+                            init_pubkey,
+                            &identity.device_id,
+                            &identity.pubkey,
+                        )?;
+
+                        // Generate grant authorizing Initiator to query and signal Joiner
+                        let my_grant = create_authorization_grant(
+                            identity,
+                            init_id,
+                            init_pubkey,
+                            365 * 24 * 3600 * 1000,
+                        )?;
+
                         // Sign canonical transcript as Joiner
                         let my_sig = identity.sign(&transcript.canonical_bytes())?;
                         let sign_msg = json!({
                             "type": "pairing_sign",
-                            "signature": my_sig
+                            "signature": my_sig,
+                            "grant": my_grant
                         });
                         let _ = write.send(Message::Text(sign_msg.to_string())).await;
 
-                        // Save trusted device
+                        // Save trusted device with grant
                         let pinned_now = SystemTime::now()
                             .duration_since(UNIX_EPOCH)
                             .map_err(|e| e.to_string())?
@@ -560,6 +687,7 @@ impl PairingManager {
                             pinned_at: pinned_now,
                             last_seen: Some(pinned_now),
                             is_revoked: false,
+                            auth_grant: Some(peer_grant.to_string()),
                         })?;
 
                         let _ = write.send(Message::Close(None)).await;

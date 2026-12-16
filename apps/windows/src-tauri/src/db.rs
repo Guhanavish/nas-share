@@ -11,6 +11,8 @@ pub struct TrustedDevice {
     pub pinned_at: i64,
     pub last_seen: Option<i64>,
     pub is_revoked: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub auth_grant: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -53,7 +55,8 @@ impl Database {
                 pubkey TEXT NOT NULL,
                 pinned_at INTEGER NOT NULL,
                 last_seen INTEGER,
-                is_revoked INTEGER NOT NULL DEFAULT 0
+                is_revoked INTEGER NOT NULL DEFAULT 0,
+                auth_grant TEXT
             );
 
             CREATE TABLE IF NOT EXISTS shared_folders (
@@ -78,6 +81,8 @@ impl Database {
             "#,
         )
         .map_err(|e| e.to_string())?;
+
+        let _ = conn.execute("ALTER TABLE trusted_devices ADD COLUMN auth_grant TEXT", []);
 
         // Auto-seed Downloads folder if table is empty
         let count: i64 = conn
@@ -109,7 +114,8 @@ impl Database {
                 pubkey TEXT NOT NULL,
                 pinned_at INTEGER NOT NULL,
                 last_seen INTEGER,
-                is_revoked INTEGER NOT NULL DEFAULT 0
+                is_revoked INTEGER NOT NULL DEFAULT 0,
+                auth_grant TEXT
             );
 
             CREATE TABLE IF NOT EXISTS shared_folders (
@@ -156,7 +162,7 @@ impl Database {
     pub fn get_trusted_devices(&self) -> Result<Vec<TrustedDevice>, String> {
         let conn = self.conn.lock().map_err(|e| e.to_string())?;
         let mut stmt = conn
-            .prepare("SELECT device_id, device_name, pubkey, pinned_at, last_seen, is_revoked FROM trusted_devices WHERE is_revoked = 0 ORDER BY pinned_at DESC")
+            .prepare("SELECT device_id, device_name, pubkey, pinned_at, last_seen, is_revoked, auth_grant FROM trusted_devices WHERE is_revoked = 0 ORDER BY pinned_at DESC")
             .map_err(|e| e.to_string())?;
 
         let rows = stmt
@@ -168,6 +174,7 @@ impl Database {
                     pinned_at: row.get(3)?,
                     last_seen: row.get(4)?,
                     is_revoked: row.get::<_, i32>(5)? != 0,
+                    auth_grant: row.get(6)?,
                 })
             })
             .map_err(|e| e.to_string())?;
@@ -182,14 +189,15 @@ impl Database {
     pub fn add_trusted_device(&self, device: TrustedDevice) -> Result<(), String> {
         let conn = self.conn.lock().map_err(|e| e.to_string())?;
         conn.execute(
-            "INSERT OR REPLACE INTO trusted_devices (device_id, device_name, pubkey, pinned_at, last_seen, is_revoked) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+            "INSERT OR REPLACE INTO trusted_devices (device_id, device_name, pubkey, pinned_at, last_seen, is_revoked, auth_grant) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
             params![
                 device.device_id,
                 device.device_name,
                 device.pubkey,
                 device.pinned_at,
                 device.last_seen,
-                if device.is_revoked { 1 } else { 0 }
+                if device.is_revoked { 1 } else { 0 },
+                device.auth_grant
             ],
         )
         .map_err(|e| e.to_string())?;
@@ -209,7 +217,7 @@ impl Database {
     pub fn get_trusted_device(&self, device_id: &str) -> Result<Option<TrustedDevice>, String> {
         let conn = self.conn.lock().map_err(|e| e.to_string())?;
         let mut stmt = conn
-            .prepare("SELECT device_id, device_name, pubkey, pinned_at, last_seen, is_revoked FROM trusted_devices WHERE device_id = ?1")
+            .prepare("SELECT device_id, device_name, pubkey, pinned_at, last_seen, is_revoked, auth_grant FROM trusted_devices WHERE device_id = ?1")
             .map_err(|e| e.to_string())?;
 
         let mut rows = stmt
@@ -221,6 +229,7 @@ impl Database {
                     pinned_at: row.get(3)?,
                     last_seen: row.get(4)?,
                     is_revoked: row.get::<_, i32>(5)? != 0,
+                    auth_grant: row.get(6)?,
                 })
             })
             .map_err(|e| e.to_string())?;

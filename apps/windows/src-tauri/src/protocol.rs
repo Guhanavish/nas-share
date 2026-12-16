@@ -514,3 +514,17 @@ impl FileProtoClient {
         Ok(())
     }
 }
+
+pub fn canonical_datachannel_auth_bytes(
+    session_id: &str,
+    challenger_device_id: &str,
+    responder_device_id: &str,
+    nonce: &str,
+    timestamp: i64,
+) -> Vec<u8> {
+    format!(
+        "nasend-datachannel-auth-v2:{}:{}:{}:{}:{}",
+        session_id, challenger_device_id, responder_device_id, nonce, timestamp
+    )
+    .into_bytes()
+}

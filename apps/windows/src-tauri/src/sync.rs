@@ -313,7 +313,8 @@ impl SyncEngine {
                     match make_conflict_path(&local_path, &identity.device_id) {
                         Ok(conflict_path) => {
                             // Preserve local file until remote version is completely downloaded and verified!
-                            let temp_dest = local_path.with_extension(format!("part-sync-{}", uuid::Uuid::new_v4()));
+                            let temp_dest = local_path
+                                .with_extension(format!("part-sync-{}", uuid::Uuid::new_v4()));
                             if let Err(e) = FileProtoClient::download_file(
                                 peer_address,
                                 &path,
@@ -322,13 +323,23 @@ impl SyncEngine {
                             )
                             .await
                             {
-                                tracing::error!("Sync conflict download failed for {}: {}", path, e);
+                                tracing::error!(
+                                    "Sync conflict download failed for {}: {}",
+                                    path,
+                                    e
+                                );
                                 let _ = fs::remove_file(&temp_dest);
                                 continue;
                             }
 
-                            if let Err(v_err) = verify_downloaded_sync_file(&temp_dest, remote_size, &remote_hash) {
-                                tracing::error!("Sync conflict verification failed for {}: {}", path, v_err);
+                            if let Err(v_err) =
+                                verify_downloaded_sync_file(&temp_dest, remote_size, &remote_hash)
+                            {
+                                tracing::error!(
+                                    "Sync conflict verification failed for {}: {}",
+                                    path,
+                                    v_err
+                                );
                                 let _ = fs::remove_file(&temp_dest);
                                 continue;
                             }
@@ -343,11 +354,19 @@ impl SyncEngine {
                                         last_synced_at: now,
                                         is_tombstone: false,
                                     }) {
-                                        tracing::error!("Failed to update sync record for {}: {}", path, e);
+                                        tracing::error!(
+                                            "Failed to update sync record for {}: {}",
+                                            path,
+                                            e
+                                        );
                                     }
                                 }
                                 Err(ConflictRecoveryError::RenameLocalFailed(e)) => {
-                                    tracing::error!("Failed to rename local file to conflict path for {}: {}", path, e);
+                                    tracing::error!(
+                                        "Failed to rename local file to conflict path for {}: {}",
+                                        path,
+                                        e
+                                    );
                                     let _ = fs::remove_file(&temp_dest);
                                 }
                                 Err(ConflictRecoveryError::InstallRemoteFailed {
@@ -437,10 +456,15 @@ impl SyncEngine {
                         local_path: None,
                         local_size: None,
                         remote_size: Some(remote_size),
-                        rationale: "Remote file is new or updated since last synchronization".to_string(),
+                        rationale: "Remote file is new or updated since last synchronization"
+                            .to_string(),
                     });
                 }
-                SyncAction::Upload { local_path, local_size, .. } => {
+                SyncAction::Upload {
+                    local_path,
+                    local_size,
+                    ..
+                } => {
                     total_uploads += 1;
                     items.push(SyncPreviewItem {
                         virtual_path: path,
@@ -448,7 +472,8 @@ impl SyncEngine {
                         local_path: Some(local_path.to_string_lossy().to_string()),
                         local_size: Some(local_size),
                         remote_size: None,
-                        rationale: "Local file is new or modified since last synchronization".to_string(),
+                        rationale: "Local file is new or modified since last synchronization"
+                            .to_string(),
                     });
                 }
                 SyncAction::DeleteLocal { local_path } => {
@@ -459,10 +484,16 @@ impl SyncEngine {
                         local_path: Some(local_path.to_string_lossy().to_string()),
                         local_size: None,
                         remote_size: None,
-                        rationale: "File was previously synchronized and has been deleted on remote device".to_string(),
+                        rationale:
+                            "File was previously synchronized and has been deleted on remote device"
+                                .to_string(),
                     });
                 }
-                SyncAction::Conflict { local_path, remote_size, .. } => {
+                SyncAction::Conflict {
+                    local_path,
+                    remote_size,
+                    ..
+                } => {
                     total_conflicts += 1;
                     let l_size = local_manifest.get(&path).map(|m| m.1);
                     items.push(SyncPreviewItem {
@@ -899,11 +930,23 @@ mod tests {
         assert!(res.is_ok(), "Conflict atomic resolution failed: {:?}", res);
 
         // BOTH files MUST survive!
-        assert!(local_file.exists(), "Original path must exist with remote content");
-        assert!(conflict_file.exists(), "Conflict path must exist with local content");
+        assert!(
+            local_file.exists(),
+            "Original path must exist with remote content"
+        );
+        assert!(
+            conflict_file.exists(),
+            "Conflict path must exist with local content"
+        );
 
-        assert_eq!(fs::read_to_string(&local_file).unwrap(), "REMOTE_VERSION_V2");
-        assert_eq!(fs::read_to_string(&conflict_file).unwrap(), "LOCAL_VERSION_V1");
+        assert_eq!(
+            fs::read_to_string(&local_file).unwrap(),
+            "REMOTE_VERSION_V2"
+        );
+        assert_eq!(
+            fs::read_to_string(&conflict_file).unwrap(),
+            "LOCAL_VERSION_V1"
+        );
 
         let _ = fs::remove_dir_all(&temp_dir);
     }
@@ -924,7 +967,8 @@ mod tests {
 
         // 2. Correct size, wrong checksum
         let actual_len = corrupted_temp.metadata().unwrap().len();
-        let res_hash = verify_downloaded_sync_file(&corrupted_temp, actual_len, "00".repeat(32).as_str());
+        let res_hash =
+            verify_downloaded_sync_file(&corrupted_temp, actual_len, "00".repeat(32).as_str());
         assert!(res_hash.is_err());
         assert!(res_hash.unwrap_err().contains("checksum mismatch"));
 
@@ -943,7 +987,10 @@ mod tests {
         fs::write(&remote_temp, "remote data").unwrap();
 
         let res = resolve_conflict_atomic(&nonexistent_local, &conflict_path, &remote_temp);
-        assert!(matches!(res, Err(ConflictRecoveryError::RenameLocalFailed(_))));
+        assert!(matches!(
+            res,
+            Err(ConflictRecoveryError::RenameLocalFailed(_))
+        ));
 
         // Remote temp was untouched
         assert!(remote_temp.exists());
@@ -975,7 +1022,10 @@ mod tests {
 
         // Original local file was successfully restored via rollback!
         assert!(local_file.exists());
-        assert_eq!(fs::read_to_string(&local_file).unwrap(), "ORIGINAL_LOCAL_CONTENT");
+        assert_eq!(
+            fs::read_to_string(&local_file).unwrap(),
+            "ORIGINAL_LOCAL_CONTENT"
+        );
         assert!(!conflict_file.exists());
 
         let _ = fs::remove_dir_all(&temp_dir);
@@ -995,11 +1045,17 @@ mod tests {
         fs::write(locked_dir.join("child.txt"), "hello").unwrap();
 
         let res = execute_sync_deletion(&locked_dir, "cannot_remove_with_remove_file", 1000, &db);
-        assert!(res.is_err(), "Filesystem removal on directory with remove_file must fail");
+        assert!(
+            res.is_err(),
+            "Filesystem removal on directory with remove_file must fail"
+        );
 
         // Tombstone MUST NOT be recorded!
         let records = db.get_all_sync_records().unwrap();
-        assert!(records.is_empty(), "Tombstone must never be written when deletion failed");
+        assert!(
+            records.is_empty(),
+            "Tombstone must never be written when deletion failed"
+        );
 
         let _ = fs::remove_dir_all(&temp_dir);
     }

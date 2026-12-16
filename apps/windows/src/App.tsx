@@ -8,13 +8,15 @@ import { SyncPage } from "./pages/SyncPage";
 import { TransfersPage } from "./pages/TransfersPage";
 import { PairingDialog } from "./pages/PairingDialog";
 import { getDeviceInfo } from "./lib/tauri";
-import {
-  DotGrid,
-  LineSidebar,
-  RotatingText,
-  ShinyText,
-  type LineSidebarItem,
-} from "./components/ui/feedback";
+
+import StarBorder from "./reactbits/StarBorder/StarBorder";
+import DotGrid from "./reactbits/DotGrid/DotGrid";
+import Magnet from "./reactbits/Magnet/Magnet";
+import ClickSpark from "./reactbits/ClickSpark/ClickSpark";
+import RotatingText from "./reactbits/RotatingText/RotatingText";
+import DecryptedText from "./reactbits/DecryptedText/DecryptedText";
+import StatusMark from "./reactbits/StatusMark/StatusMark";
+import CountUp from "./reactbits/CountUp/CountUp";
 
 type Tab = "devices" | "pool" | "files" | "share" | "sync" | "transfers";
 
@@ -38,86 +40,134 @@ export default function App() {
     setActiveTab("files");
   };
 
+  const navItems = [
+    { key: "devices" as Tab, label: "Devices", icon: Laptop },
+    { key: "pool" as Tab, label: "Pool", icon: Layers },
+    ...(selectedDevice
+      ? [{ key: "files" as Tab, label: "Files", icon: Folder }]
+      : []),
+    { key: "share" as Tab, label: "Shared", icon: Share2 },
+    { key: "sync" as Tab, label: "Sync", icon: RefreshCw },
+    { key: "transfers" as Tab, label: "Transfers", icon: ArrowDownUp },
+  ];
+
   return (
-    <div className="flex h-screen bg-[#0C0D0C] text-[#F2F3F0] font-sans antialiased">
-      {/* Sidebar navigation */}
-      <aside className="w-72 bg-[#1B1D1B] border-r border-[#343934] flex flex-col justify-between p-4 flex-shrink-0 select-none shadow-[1px_0_0_0_rgba(20,24,31,0.04)]">
-        <div className="space-y-6">
-          {/* Logo / Brand Header */}
-          <div className="flex items-center gap-3 px-2 py-2">
-            <div className="w-9 h-9 rounded-xl bg-[#0C0D0C] border border-[#343934] flex items-center justify-center shadow-sm overflow-hidden p-1">
-              <img src="/logo.png" alt="Nasend Emblem" className="w-full h-full object-contain" />
-            </div>
-            <div>
-              <h1 className="font-display font-bold text-base leading-tight tracking-tight">
-                <ShinyText text="Nasend" />
-              </h1>
-              <RotatingText
-                items={["v0.1.0 • P2P NAS", "Your devices are the cloud", "LAN first • relay fallback"]}
-                className="text-xs text-[#A3B899] font-mono"
-              />
-            </div>
+    <div className="relative flex h-screen overflow-hidden bg-[#0C0D0C] text-[#F2F3F0] font-sans antialiased">
+      {/* Living dot field behind everything */}
+      <div className="pointer-events-none absolute inset-0 z-0 opacity-50">
+        <DotGrid
+          dotSize={2}
+          gap={26}
+          baseColor="#343934"
+          activeColor="#A3B899"
+          proximity={150}
+          shockRadius={90}
+          shockStrength={3}
+        />
+      </div>
+
+      {/* Icon rail */}
+      <aside className="relative z-10 flex w-[84px] shrink-0 flex-col items-center justify-between border-r border-[#343934] bg-[#0C0D0C]/80 py-5 backdrop-blur">
+        <div className="flex flex-col items-center gap-8">
+          <div className="flex h-11 w-11 items-center justify-center overflow-hidden rounded-2xl border border-[#343934] bg-[#1B1D1B] p-1.5">
+            <img src="/logo.png" alt="Nasend" className="h-full w-full object-contain" />
           </div>
 
-          {/* Navigation Links: cursor-proximity sidebar */}
-          <LineSidebar
-            items={[
-              { key: "devices", label: "Devices", icon: <Laptop className="w-4 h-4" />, active: activeTab === "devices", onClick: () => setActiveTab("devices") },
-              { key: "pool", label: "Pool", icon: <Layers className="w-4 h-4" />, active: activeTab === "pool", onClick: () => setActiveTab("pool") },
-              ...(selectedDevice
-                ? [{ key: "files", label: `Files (${selectedDevice.name})`, icon: <Folder className="w-4 h-4" />, active: activeTab === "files", onClick: () => setActiveTab("files") } as LineSidebarItem]
-                : []),
-              { key: "share", label: "Shared Folders", icon: <Share2 className="w-4 h-4" />, active: activeTab === "share", onClick: () => setActiveTab("share") },
-              { key: "sync", label: "Sync & Backup", icon: <RefreshCw className="w-4 h-4" />, active: activeTab === "sync", onClick: () => setActiveTab("sync") },
-              { key: "transfers", label: "Transfers", icon: <ArrowDownUp className="w-4 h-4" />, active: activeTab === "transfers", onClick: () => setActiveTab("transfers") },
-            ]}
-          />
+          <nav className="flex flex-col items-center gap-2" aria-label="Main">
+            {navItems.map((item) => (
+              <Magnet key={item.key} magnetStrength={5} padding={4}>
+                <button
+                  onClick={() => setActiveTab(item.key)}
+                  aria-label={item.label}
+                  aria-current={activeTab === item.key ? "page" : undefined}
+                  className={`flex h-11 w-11 items-center justify-center rounded-xl border transition ${
+                    activeTab === item.key
+                      ? "border-[#A3B899]/40 bg-[#A3B899]/12 text-[#A3B899]"
+                      : "border-transparent text-[#929690] hover:bg-[#1B1D1B] hover:text-[#F2F3F0]"
+                  }`}
+                >
+                  <item.icon className="h-5 w-5" />
+                </button>
+              </Magnet>
+            ))}
+          </nav>
         </div>
 
-        {/* Local device status footer */}
-        <div className="bg-[#0C0D0C] border border-[#343934] rounded-xl p-3 flex items-center justify-between">
-          <div className="truncate mr-2">
-            <p className="text-xs text-[#929690]">This Device</p>
-            <p className="text-sm font-semibold text-[#F2F3F0] truncate">{localDeviceName}</p>
-          </div>
-          <span
-            className="w-2.5 h-2.5 rounded-full bg-[#A3B899] shadow-[0_0_8px_rgba(163, 184, 153,0.5)] animate-pulse flex-shrink-0"
-            title="P2P Service Active"
-          />
+        <div className="flex flex-col items-center gap-2 text-[9px] font-mono uppercase tracking-wider text-[#676B66]">
+          <StatusMark status="done" size={16} />
+          <span>Live</span>
         </div>
       </aside>
 
-      {/* Main Content Area */}
-      <main className="relative flex-1 overflow-y-auto bg-[#0C0D0C]">
-        <DotGrid className="fixed opacity-70" />
-        <div className="relative z-10">
-        {activeTab === "devices" && (
-          <DevicesPage
-            onSelectDevice={handleSelectDevice}
-            onOpenPairing={() => setPairingOpen(true)}
-          />
-        )}
+      {/* Work area */}
+      <div className="relative z-10 flex min-w-0 flex-1 flex-col">
+        <header className="flex h-16 shrink-0 items-center justify-between border-b border-[#343934] bg-[#0C0D0C]/70 px-6 backdrop-blur">
+          <div className="flex items-center gap-3 font-mono text-xs text-[#929690]">
+            <span className="uppercase tracking-wider">Transport</span>
+            <span className="h-3 w-px bg-[#343934]" />
+            <RotatingText
+              texts={["LAN direct", "WebRTC relay", "Pool host", "Zero cloud storage", "Ed25519 pinned"]}
+              className="text-[#A3B899]"
+            />
+          </div>
 
-        {activeTab === "pool" && <PoolPage />}
+          <div className="flex items-center gap-5">
+            <span className="font-mono text-[11px] text-[#929690]">
+              Port <CountUp to={8743} duration={1.8} className="text-[#F2F3F0]" />
+            </span>
+            <StarBorder
+              onClick={() => setPairingOpen(true)}
+              color="#A3B899"
+              thickness={1}
+              radius={12}
+              className="px-4 py-2 text-xs font-mono !bg-transparent text-[#A3B899]"
+            >
+              Pair Device
+            </StarBorder>
+          </div>
+        </header>
 
-        {activeTab === "files" && selectedDevice && (
-          <FilesPage
-            device={selectedDevice}
-            onBack={() => setActiveTab("devices")}
-          />
-        )}
+        <ClickSpark
+          sparkColor="#A3B899"
+          sparkSize={9}
+          sparkRadius={28}
+          sparkCount={10}
+          duration={520}
+          className="relative min-h-0 flex-1 overflow-y-auto"
+        >
+          {activeTab === "devices" && (
+            <DevicesPage
+              onSelectDevice={handleSelectDevice}
+              onOpenPairing={() => setPairingOpen(true)}
+            />
+          )}
 
-        {activeTab === "share" && (
-          <SharePage onOpenPairing={() => setPairingOpen(true)} />
-        )}
+          {activeTab === "pool" && <PoolPage />}
 
-        {activeTab === "sync" && <SyncPage />}
+          {activeTab === "files" && selectedDevice && (
+            <FilesPage device={selectedDevice} onBack={() => setActiveTab("devices")} />
+          )}
 
-        {activeTab === "transfers" && <TransfersPage />}
-        </div>
-      </main>
+          {activeTab === "share" && <SharePage onOpenPairing={() => setPairingOpen(true)} />}
 
-      {/* Pairing Dialog Modal */}
+          {activeTab === "sync" && <SyncPage />}
+
+          {activeTab === "transfers" && <TransfersPage />}
+        </ClickSpark>
+
+        <footer className="flex h-10 shrink-0 items-center justify-between border-t border-[#343934] bg-[#0C0D0C]/80 px-6 font-mono text-[10px] text-[#929690] backdrop-blur">
+          <span className="flex items-center gap-2">
+            <StatusMark status="done" size={12} />
+            <DecryptedText text={localDeviceName} speed={40} maxIterations={6} />
+          </span>
+          <span className="flex items-center gap-3">
+            <span>Nasend v0.1.0</span>
+            <span className="h-3 w-px bg-[#343934]" />
+            <span>P2P NAS</span>
+          </span>
+        </footer>
+      </div>
+
       {pairingOpen && (
         <PairingDialog
           onClose={() => setPairingOpen(false)}

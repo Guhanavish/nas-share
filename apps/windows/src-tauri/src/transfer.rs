@@ -514,7 +514,8 @@ impl TransferManager {
                                     total_bytes: meta.expected_size,
                                     last_error: None,
                                     is_destination_safe: is_safe,
-                                    can_resume: part_path.exists() && verified_bytes <= meta.expected_size,
+                                    can_resume: part_path.exists()
+                                        && verified_bytes <= meta.expected_size,
                                 });
                             }
                         }
@@ -525,7 +526,11 @@ impl TransferManager {
     }
 
     /// Discards partial file and removes its metadata permanently
-    pub fn discard_partial_file(&self, destination: &Path, transfer_id: &str) -> Result<(), String> {
+    pub fn discard_partial_file(
+        &self,
+        destination: &Path,
+        transfer_id: &str,
+    ) -> Result<(), String> {
         let (part_path, meta_path) = Self::get_temp_paths(destination, transfer_id);
         let _ = fs::remove_file(&part_path);
         let _ = fs::remove_file(&meta_path);
