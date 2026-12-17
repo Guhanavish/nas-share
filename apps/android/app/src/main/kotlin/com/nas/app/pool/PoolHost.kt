@@ -29,7 +29,8 @@ object PoolHost {
             installed?.let { return it }
             val app = NasApplication.instance
             val store = membershipStore(context)
-            val localId = com.nas.app.pairing.DeviceIdentity.getOrCreate(context).deviceId
+            val localIdentity = com.nas.app.pairing.DeviceIdentity.getOrCreate(context)
+            val localId = localIdentity.deviceId
             val client = FileProtoClient()
             val remote = RemoteFileClient()
 
@@ -37,6 +38,7 @@ object PoolHost {
                 membership = store,
                 trustedDevices = { trusted },
                 localDeviceId = localId,
+                localDeviceName = localIdentity.deviceName,
                 localTransport = LocalPoolTransport(context),
                 lanTransport = LanPoolTransport(client) { addresses[it] },
                 rtcTransport = RtcPoolTransport(remote),

@@ -43,13 +43,27 @@ class PoolRouter(
     private val membership: PoolMembershipStore,
     private val trustedDevices: () -> List<TrustedDeviceEntity>,
     private val localDeviceId: String,
+    private val localDeviceName: String = "This Device",
     private val localTransport: PoolTransport,
     private val lanTransport: PoolTransport,
     private val rtcTransport: PoolTransport,
     private val lanAddress: (String) -> String? = { null },
     private val presenceOnline: (String) -> Boolean = { false },
 ) {
-    private fun nodes(): List<PoolNode> = PoolMembership.activeNodes(membership, trustedDevices())
+    /**
+     * The host is a Pool node too: its own shared folders appear under its
+     * device folder, exactly like every other node. Members follow after.
+     */
+    private fun nodes(): List<PoolNode> {
+        val host = PoolNode(
+            deviceId = localDeviceId,
+            displayName = localDeviceName,
+            addedAt = 0L,
+            status = "online-local",
+        )
+        return listOf(host) + PoolMembership.activeNodes(membership, trustedDevices())
+            .filter { it.deviceId != localDeviceId }
+    }
 
     private fun transportFor(nodeId: String): Pair<PoolTransport, String>? {
         if (nodeId == localDeviceId) return localTransport to "local"

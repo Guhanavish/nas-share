@@ -53,6 +53,12 @@ function formatBytes(bytes: number): string {
 export const PoolPage: React.FC = () => {
   const [hosts, setHosts] = useState<DiscoveredDevice[]>([]);
   const [host, setHost] = useState<string>("");
+  const [manualHost, setManualHost] = useState<string>(
+    () => localStorage.getItem("nasend-pool-manual-host") ?? ""
+  );
+  const [manualInput, setManualInput] = useState<string>(
+    () => localStorage.getItem("nasend-pool-manual-host") ?? ""
+  );
   const [nodes, setNodes] = useState<PoolNode[]>([]);
   const [entries, setEntries] = useState<PoolEntry[]>([]);
   const [path, setPath] = useState("");
@@ -66,7 +72,9 @@ export const PoolPage: React.FC = () => {
       .then((found) => {
         setHosts(found);
         const saved = localStorage.getItem("nasend-pool-host");
-        setHost(saved && found.some((d) => d.address === saved) ? saved : found[0]?.address ?? "");
+        const manual = localStorage.getItem("nasend-pool-manual-host");
+        const valid = saved && (found.some((d) => d.address === saved) || saved === manual);
+        setHost(valid ? saved : found.find((d) => d.address !== "")?.address ?? manual ?? "");
       })
       .catch(() => setHosts([]));
   }, []);
@@ -179,7 +187,40 @@ export const PoolPage: React.FC = () => {
               {device.device_name} ({device.address})
             </option>
           ))}
+          {manualHost && (
+            <option value={manualHost}>Manual host ({manualHost})</option>
+          )}
         </select>
+
+        <div className="flex gap-2">
+          <input
+            value={manualInput}
+            onChange={(e) => setManualInput(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && manualInput.trim()) {
+                setManualHost(manualInput.trim());
+                setHost(manualInput.trim());
+                localStorage.setItem("nasend-pool-manual-host", manualInput.trim());
+                setPath("");
+              }
+            }}
+            placeholder="Phone address, e.g. 192.168.1.25:8743 or 127.0.0.1:8899"
+            className="flex-1 bg-[#0C0D0C] border border-[#343934] rounded-xl px-3 py-2 text-sm font-mono text-[#F2F3F0] placeholder:text-[#676B66] outline-none focus:border-[#A3B899]"
+          />
+          <button
+            onClick={() => {
+              const value = manualInput.trim();
+              if (!value) return;
+              setManualHost(value);
+              setHost(value);
+              localStorage.setItem("nasend-pool-manual-host", value);
+              setPath("");
+            }}
+            className="px-4 py-2 rounded-xl bg-[#A3B899] text-[#0C0D0C] text-xs font-semibold hover:bg-[#B5C8AC] transition"
+          >
+            Connect
+          </button>
+        </div>
         <div className="flex flex-wrap gap-2">
           {nodes.length === 0 ? (
             <span className="text-sm text-[#929690]">No Pool nodes yet. Add trusted devices in the phone app.</span>

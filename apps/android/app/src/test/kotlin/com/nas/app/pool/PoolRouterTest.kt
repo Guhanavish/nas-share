@@ -50,6 +50,7 @@ class PoolRouterTest {
         membership = store,
         trustedDevices = { listOf(trust("phone", "Phone"), trust("pc", "PC"), trust("tablet", "Tablet")) },
         localDeviceId = "phone",
+        localDeviceName = "Host",
         localTransport = local,
         lanTransport = lan,
         rtcTransport = rtc,
@@ -67,8 +68,7 @@ class PoolRouterTest {
         val result = router(store, FakeTransport(), FakeTransport(), FakeTransport()).list("")
         val entries = (result as PoolResult.Success).value
         assertEquals(3, entries.size)
-        assertEquals(3, entries.map { it.name }.toSet().size)
-        assertTrue(entries.map { it.name }.all { it.startsWith("Phone") || it == "Tablet" })
+        assertEquals(setOf("Host", "Phone", "Tablet"), entries.map { it.name }.toSet())
         assertEquals(setOf("phone", "pc", "tablet"), entries.map { it.sourceDeviceId }.toSet())
         assertTrue(entries.all { it.entryType == "dir" && it.sourcePath == "/" })
     }
@@ -83,7 +83,7 @@ class PoolRouterTest {
         val lan = FakeTransport(mapOf("/" to listOf(PoolFileEntry("note.txt", "file", 2, 2, "pc", "note.txt"))))
 
         val r = router(store, local, lan, FakeTransport(), lanAddresses = mapOf("pc" to "10.0.0.2:8743"))
-        val phone = r.list("Phone") as PoolResult.Success
+        val phone = r.list("Host") as PoolResult.Success
         val pc = r.list("PC") as PoolResult.Success
 
         assertEquals("phone", phone.value.first().sourceDeviceId)
