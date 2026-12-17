@@ -20,12 +20,14 @@ class MdnsManager(private val context: Context) {
     private val nsdManager = context.getSystemService(Context.NSD_SERVICE) as NsdManager
     private val serviceType = "_nas-share._tcp."
     private var registrationListener: NsdManager.RegistrationListener? = null
+    @Volatile private var ownDeviceId: String? = null
 
     companion object {
         private const val TAG = "MdnsManager"
     }
 
     fun registerService(port: Int, deviceId: String, deviceName: String) {
+        ownDeviceId = deviceId
         val serviceInfo = NsdServiceInfo().apply {
             this.serviceName = "Nasend-$deviceName"
             this.serviceType = this@MdnsManager.serviceType
@@ -94,6 +96,13 @@ class MdnsManager(private val context: Context) {
                                     ?: serviceInfo.serviceName
                                 val deviceNameAttr = serviceInfo.attributes["device_name"]?.let { String(it) }
                                     ?: serviceInfo.serviceName
+
+                                // Skip our own advertisement: listing self causes
+                                // pointless self-connections and 401s.
+                                if (deviceIdAttr == ownDeviceId) {
+                                    resolved.complete(Unit)
+                                    return
+                                }
 
                                 val device = DiscoveredDevice(
                                     deviceId = deviceIdAttr,

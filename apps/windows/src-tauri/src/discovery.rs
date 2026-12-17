@@ -17,6 +17,7 @@ pub struct DiscoveredDevice {
 pub struct MdnsDiscovery {
     daemon: ServiceDaemon,
     discovered: Arc<Mutex<HashMap<String, DiscoveredDevice>>>,
+    own_device_id: Arc<Mutex<Option<String>>>,
 }
 
 pub fn get_primary_ipv4() -> Option<String> {
@@ -37,6 +38,7 @@ impl MdnsDiscovery {
         Ok(Self {
             daemon,
             discovered: Arc::new(Mutex::new(HashMap::new())),
+            own_device_id: Arc::new(Mutex::new(None)),
         })
     }
 
@@ -48,6 +50,9 @@ impl MdnsDiscovery {
     ) -> Result<(), String> {
         let service_type = "_nas-share._tcp.local.";
         let instance_name = format!("Nasend-{}", device_name);
+        if let Ok(mut own) = self.own_device_id.lock() {
+            *own = Some(device_id.to_string());
+        }
         let host_name = format!("{}.local.", device_name);
 
         let mut properties = HashMap::new();
@@ -141,8 +146,18 @@ impl MdnsDiscovery {
     }
 
     pub fn get_discovered(&self) -> Vec<DiscoveredDevice> {
+        // Never list this device as its own peer: it would try to
+        // authenticate against itself and always fail with 401.
+        let own = self
+            .own_device_id
+            .lock()
+            .ok()
+            .and_then(|guard| guard.clone());
         if let Ok(map) = self.discovered.lock() {
-            map.values().cloned().collect()
+            map.values()
+                .filter(|device| own.as_deref() != Some(device.device_id.as_str()))
+                .cloned()
+                .collect()
         } else {
             Vec::new()
         }
