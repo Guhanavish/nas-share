@@ -181,7 +181,7 @@ async fn revoke_device(state: State<'_, AppState>, device_id: String) -> Result<
 async fn get_settings(state: State<'_, AppState>) -> Result<Settings, String> {
     Ok(Settings {
         port: 8743,
-        autostart: true,
+        autostart: false,
         bandwidth_limit: 0,
         worker_url: state.worker_url.clone(),
     })
@@ -333,7 +333,7 @@ async fn diagnose_connection(
             .timeout(std::time::Duration::from_millis(1500))
             .build()
             .map_err(|e| e.to_string())?;
-        let test_url = format!("http://{}/api/device", peer.address);
+        let test_url = format!("http://{}/api/info", peer.address);
         match client.get(&test_url).send().await {
             Ok(resp) if resp.status().is_success() => {
                 lan_reachable = true;

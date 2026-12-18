@@ -151,6 +151,15 @@ impl TransferManager {
         expected_size: u64,
         sha256: Option<String>,
     ) -> Result<TransferMeta, TransferError> {
+        // The id becomes part of a file name: reject separators and traversal.
+        if transfer_id.is_empty()
+            || transfer_id.len() > 64
+            || !transfer_id
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+        {
+            return Err(TransferError::Internal("Invalid transfer id".to_string()));
+        }
         let (part_path, meta_path) = Self::get_temp_paths(destination, transfer_id);
 
         let mut dests = self.active_destinations.lock().unwrap();
@@ -166,6 +175,13 @@ impl TransferManager {
         if meta_path.exists() {
             if let Ok(content) = fs::read_to_string(&meta_path) {
                 if let Ok(mut meta) = serde_json::from_str::<TransferMeta>(&content) {
+                    // Metadata is attacker-writable file content: never trust
+                    // its destination. It must equal the server-resolved path.
+                    if Path::new(&meta.destination) != destination {
+                        return Err(TransferError::Internal(
+                            "Destination mismatch in transfer metadata".to_string(),
+                        ));
+                    }
                     if meta.source_device_id != source_device_id {
                         return Err(TransferError::DeviceMismatch);
                     }
@@ -688,5 +704,44 @@ mod tests {
         assert_eq!(fs::metadata(&dest).unwrap().len(), 0);
 
         let _ = fs::remove_dir_all(&temp_dir);
+    }
+
+    #[test]
+    fn test_transfer_id_cannot_escape_share() {
+        let manager = TransferManager::new();
+        let destination = std::env::temp_dir().join("nasend-note.txt");
+        for bad in ["../escape", "..\\escape", "a/b", "a\\b", ""] {
+            assert!(
+                manager
+                    .init_or_resume(bad, &destination, "dev-1", 5, None)
+                    .is_err(),
+                "accepted transfer id: {bad}"
+            );
+        }
+    }
+
+    #[test]
+    fn test_forged_metadata_destination_is_ignored() {
+        let dir = std::env::temp_dir().join(format!("nasend_meta_{}", uuid::Uuid::new_v4()));
+        fs::create_dir_all(&dir).unwrap();
+        let destination = dir.join("note.txt");
+        let manager = TransferManager::new();
+
+        manager
+            .init_or_resume("abc123", &destination, "dev-1", 5, None)
+            .unwrap();
+        let meta_path = dir.join(".note.txt.nas-abc123.meta.json");
+        let victim = dir.join("victim.txt");
+        let forged = fs::read_to_string(&meta_path).unwrap().replace(
+            &destination.to_string_lossy().to_string(),
+            &victim.to_string_lossy().to_string(),
+        );
+        fs::write(&meta_path, forged).unwrap();
+
+        let resumed = manager
+            .init_or_resume("abc123", &destination, "dev-1", 5, None)
+            .unwrap();
+        assert_eq!(Path::new(&resumed.destination), destination);
+        let _ = fs::remove_dir_all(&dir);
     }
 }

@@ -118,14 +118,19 @@ fun PoolScreen(onManageNodes: () -> Unit) {
     fun download(context: Context, virtualPath: String, entry: PoolFileEntry) {
         scope.launch {
             progress = "Downloading ${entry.name}"
+            val downloads = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+            val destination = File(downloads, entry.name)
+            val part = File(downloads, ".${entry.name}.${java.util.UUID.randomUUID()}.pool-part")
+            val backup = File(downloads, ".${entry.name}.pool-bak")
             try {
-                val downloads = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
-                val final = File(downloads, entry.name)
-                val part = File(downloads, ".${entry.name}.pool-part")
+                val expected = when (val meta = PoolHost.router(context).stat(virtualPath)) {
+                    is PoolResult.Success -> meta.value.size
+                    is PoolResult.Failure -> throw IllegalStateException("${meta.code}: ${meta.message}")
+                }
                 withContext(Dispatchers.IO) {
                     FileOutputStream(part, false).use { output ->
                         var offset = 0L
-                        while (true) {
+                        while (offset < expected) {
                             when (val chunk = PoolHost.router(context).read(virtualPath, offset, 64 * 1024)) {
                                 is PoolResult.Success -> {
                                     if (chunk.value.isEmpty()) break
@@ -135,13 +140,31 @@ fun PoolScreen(onManageNodes: () -> Unit) {
                                 is PoolResult.Failure -> throw IllegalStateException("${chunk.code}: ${chunk.message}")
                             }
                         }
+                        output.fd.sync()
                     }
-                    // Keep the existing destination until the full file is received.
-                    if (final.exists() && !final.delete()) throw IllegalStateException("Could not replace existing file")
-                    if (!part.renameTo(final)) throw IllegalStateException("Could not save downloaded file")
+
+                    val received = part.length()
+                    if (received != expected) {
+                        throw IllegalStateException("Incomplete download: $received of $expected bytes")
+                    }
+
+                    // Swap atomically and roll back if the final rename fails.
+                    if (destination.exists()) {
+                        backup.delete()
+                        if (!destination.renameTo(backup)) throw IllegalStateException("Could not stage existing file")
+                    }
+                    if (!part.renameTo(destination)) {
+                        if (backup.exists()) backup.renameTo(destination)
+                        throw IllegalStateException("Could not save downloaded file")
+                    }
+                    backup.delete()
                 }
                 progress = "Saved ${entry.name}"
             } catch (e: Exception) {
+                withContext(Dispatchers.IO) {
+                    part.delete()
+                    if (backup.exists() && !destination.exists()) backup.renameTo(destination)
+                }
                 progress = "Download failed: ${e.message}. The previous file was kept."
             }
         }

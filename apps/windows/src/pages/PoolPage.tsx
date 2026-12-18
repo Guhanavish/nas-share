@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   Folder,
   File,
@@ -66,6 +66,15 @@ export const PoolPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [transferring, setTransferring] = useState<string | null>(null);
+  const searchTimer = useRef<number | null>(null);
+  const searchSeq = useRef(0);
+  // Search results come from many folders; remember where each one lives.
+  const searchPaths = useRef<Map<string, string>>(new Map());
+
+  const entryKey = (entry: PoolEntry) => `${entry.source_device_id}/${entry.source_path}`;
+  const virtualPathOf = (entry: PoolEntry) =>
+    searchPaths.current.get(entryKey(entry)) ??
+    (path ? `${path}/${entry.name}` : entry.name);
 
   useEffect(() => {
     getDiscoveredDevices()
@@ -112,6 +121,8 @@ export const PoolPage: React.FC = () => {
 
   const search = async (text: string) => {
     if (!text.trim()) return load(host, path);
+    const seq = ++searchSeq.current;
+    searchPaths.current.clear();
     setLoading(true);
     const found: PoolEntry[] = [];
     const failures: string[] = [];
@@ -122,18 +133,29 @@ export const PoolPage: React.FC = () => {
       try {
         const files = await listPoolFiles(host, current);
         files.forEach((entry) => {
-          if (entry.name.toLowerCase().includes(text.toLowerCase())) found.push(entry);
+          const virtual = current ? `${current}/${entry.name}` : entry.name;
+          if (entry.name.toLowerCase().includes(text.toLowerCase())) {
+            found.push(entry);
+            searchPaths.current.set(entryKey(entry), virtual);
+          }
           if (entry.entry_type === "dir" && entry.transport !== "offline") {
-            queue.push([current ? `${current}/${entry.name}` : entry.name, depth + 1]);
+            queue.push([virtual, depth + 1]);
           }
         });
       } catch (e) {
         failures.push(String(e));
       }
     }
+    // Ignore results from a slower, older search.
+    if (seq !== searchSeq.current) return;
     setEntries(found);
     setError(failures.length ? `Partial results: ${failures[0]}` : null);
     setLoading(false);
+  };
+
+  const scheduleSearch = (text: string) => {
+    if (searchTimer.current) window.clearTimeout(searchTimer.current);
+    searchTimer.current = window.setTimeout(() => search(text), 300);
   };
 
   const download = async (entry: PoolEntry) => {
@@ -141,8 +163,7 @@ export const PoolPage: React.FC = () => {
     try {
       const target = await save({ defaultPath: entry.name });
       if (!target) return;
-      const virtual = path ? `${path}/${entry.name}` : entry.name;
-      await downloadPoolFile(host, virtual, target);
+      await downloadPoolFile(host, virtualPathOf(entry), target);
       setError(null);
     } catch (e) {
       setError(`Download failed. Your existing file was kept. ${String(e)}`);
@@ -261,7 +282,7 @@ export const PoolPage: React.FC = () => {
             value={query}
             onChange={(e) => {
               setQuery(e.target.value);
-              search(e.target.value);
+              scheduleSearch(e.target.value);
             }}
             placeholder="Search reachable Pool devices"
             className="w-full bg-[#1B1D1B] border border-[#343934] rounded-xl pl-9 pr-3 py-2 text-sm outline-none focus:border-[#A3B899]"
@@ -297,8 +318,8 @@ export const PoolPage: React.FC = () => {
             <button
               onClick={() => {
                 if (entry.entry_type === "dir") {
+                  setPath(virtualPathOf(entry));
                   setQuery("");
-                  setPath(path ? `${path}/${entry.name}` : entry.name);
                   setEntries([]);
                 } else {
                   download(entry);

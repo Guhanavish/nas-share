@@ -87,7 +87,14 @@ class PoolRouter(
     } catch (e: SecurityException) {
         PoolResult.Failure("DENIED", e.message ?: "Path denied")
     } catch (e: Exception) {
-        PoolResult.Failure("BUSY", e.message ?: "Pool request failed")
+        val message = e.message ?: "Pool request failed"
+        val code = when {
+            message.contains("OFFLINE", true) -> "OFFLINE"
+            message.contains("DENIED", true) -> "DENIED"
+            message.contains("NOT_FOUND", true) -> "NOT_FOUND"
+            else -> "BUSY"
+        }
+        PoolResult.Failure(code, message)
     }
 
     suspend fun list(path: String): PoolResult<List<PoolFileEntry>> = guarded {

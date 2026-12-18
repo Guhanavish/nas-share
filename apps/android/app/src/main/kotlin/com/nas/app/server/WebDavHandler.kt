@@ -150,7 +150,7 @@ class WebDavHandler {
         dao.getAll().firstOrNull().orEmpty()
             .filter { it.enabled && PathSecurity.isSafeFilename(it.label) }
 
-    private suspend fun resolve(rawPath: String): Target {
+    private suspend fun resolve(rawPath: String, requireWrite: Boolean = false): Target {
         val parts = rawPath.trim('/')
             .split('/')
             .filter { it.isNotEmpty() }
@@ -163,6 +163,12 @@ class WebDavHandler {
 
         val folder = enabledFolders().firstOrNull { it.label == label }
             ?: throw SecurityException("Unknown or disabled share")
+
+        // Mutations must respect the share ACL and never target the share root.
+        if (requireWrite) {
+            if (folder.acl != "READWRITE") throw SecurityException("Share is read-only")
+            if (parts.size == 1) throw SecurityException("Operation not allowed on share root")
+        }
 
         val base = File(folder.path)
         val relative = parts.drop(1).joinToString("/")
@@ -294,7 +300,7 @@ class WebDavHandler {
     }
 
     private suspend fun upload(call: ApplicationCall, rawPath: String) {
-        val target = resolve(rawPath)
+        val target = resolve(rawPath, requireWrite = true)
         if (target.file.isDirectory) {
             call.respond(HttpStatusCode.Conflict)
             return
@@ -323,7 +329,7 @@ class WebDavHandler {
     }
 
     private suspend fun makeCollection(call: ApplicationCall, rawPath: String) {
-        val target = resolve(rawPath)
+        val target = resolve(rawPath, requireWrite = true)
         if (target.file.exists()) {
             call.respond(HttpStatusCode.MethodNotAllowed)
             return
@@ -333,7 +339,7 @@ class WebDavHandler {
     }
 
     private suspend fun delete(call: ApplicationCall, rawPath: String) {
-        val target = resolve(rawPath)
+        val target = resolve(rawPath, requireWrite = true)
         if (!target.file.exists()) {
             call.respond(HttpStatusCode.NotFound)
             return
@@ -351,8 +357,8 @@ class WebDavHandler {
         val index = urlPath.indexOf(marker, ignoreCase = true)
         if (index < 0) throw SecurityException("Invalid Destination path")
         val targetPath = URLDecoder.decode(urlPath.substring(index + marker.length), "UTF-8")
-        val target = resolve(targetPath)
-        val source = resolve(rawPath)
+        val target = resolve(targetPath, requireWrite = true)
+        val source = resolve(rawPath, requireWrite = true)
 
         if (target.file.exists()) {
             call.respond(HttpStatusCode.Conflict)

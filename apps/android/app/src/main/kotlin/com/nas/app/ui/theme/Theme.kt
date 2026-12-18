@@ -1,11 +1,11 @@
 package com.nas.app.ui.theme
 
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.lightColorScheme
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
-private val GraphiteSageColorScheme = lightColorScheme(
+private val GraphiteSageColorScheme = darkColorScheme(
     primary = Primary,
     onPrimary = GraphitePrimary,
     primaryContainer = GraphiteElevated,
@@ -28,8 +28,8 @@ private val GraphiteSageColorScheme = lightColorScheme(
     outlineVariant = BorderStrong,
     error = ErrorColor,
     onError = Color.White,
-    errorContainer = Color(0xFFFDECEC),
-    onErrorContainer = Color(0xFF7F1D1D),
+    errorContainer = Color(0xFF3B1414),
+    onErrorContainer = Color(0xFFFECACA),
 )
 
 @Composable

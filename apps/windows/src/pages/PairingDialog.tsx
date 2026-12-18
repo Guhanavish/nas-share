@@ -49,9 +49,24 @@ export const PairingDialog: React.FC<PairingDialogProps> = ({
   };
 
   useEffect(() => {
-    if (initialCode) {
-      initShowMode();
-    }
+    if (!initialCode) return;
+    // Use the code we were given instead of generating a different one.
+    setMode("show");
+    setCode(initialCode);
+    setTimeLeft(300);
+    setStatusMessage("Listening for peer...");
+    startInitiatorPairing(initialCode)
+      .then((peerName) => {
+        setStatusMessage(`Verified and paired with ${peerName}!`);
+        setTimeout(() => {
+          onSuccess(peerName);
+          onClose();
+        }, 1500);
+      })
+      .catch((e) => {
+        setError(String(e));
+        setStatusMessage("");
+      });
   }, [initialCode]);
 
   useEffect(() => {

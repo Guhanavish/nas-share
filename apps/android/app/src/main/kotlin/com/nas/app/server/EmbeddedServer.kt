@@ -381,6 +381,26 @@ class EmbeddedServer(private val port: Int = 8743) {
         }
     }
 
+    /**
+     * Pool requests are proxied with the host's credentials, so the caller
+     * must be an active Pool member, not merely a paired device.
+     */
+    private suspend fun ApplicationCall.authenticatePoolCaller(): String? {
+        val callerId = authenticateDevice() ?: return null
+        val members = PoolMembership.activeNodes(
+            PoolHost.membershipStore(NasApplication.instance),
+            PoolHost.trustedSnapshot()
+        )
+        if (members.none { it.deviceId == callerId }) {
+            respond(
+                HttpStatusCode.Forbidden,
+                ErrorJson(code = "FORBIDDEN", message = "Device is not a Pool member")
+            )
+            return null
+        }
+        return callerId
+    }
+
     private fun Application.configureRouting() {
         routing {
             // Discovery Info (Non-sensitive)
@@ -467,16 +487,19 @@ class EmbeddedServer(private val port: Int = 8743) {
 
             // Pool host: authenticated virtual namespace over all trusted nodes.
             get("/api/pool/nodes") {
-                if (call.authenticateDevice() == null) return@get
+                if (call.authenticatePoolCaller() == null) return@get
                 val context = NasApplication.instance
-                val nodes = PoolMembership.list(PoolHost.membershipStore(context)).map { node ->
+                val nodes = PoolMembership.activeNodes(
+                    PoolHost.membershipStore(context),
+                    PoolHost.trustedSnapshot()
+                ).map { node ->
                     PoolNodeDto(node.deviceId, node.displayName, node.status)
                 }
                 call.respond(PoolNodesResponse(nodes = nodes))
             }
 
             get("/api/pool/list") {
-                if (call.authenticateDevice() == null) return@get
+                if (call.authenticatePoolCaller() == null) return@get
                 val path = call.request.queryParameters["path"] ?: ""
                 when (val result = PoolHost.router(NasApplication.instance).list(path)) {
                     is PoolResult.Success -> call.respond(
@@ -502,7 +525,7 @@ class EmbeddedServer(private val port: Int = 8743) {
             }
 
             get("/api/pool/stat") {
-                if (call.authenticateDevice() == null) return@get
+                if (call.authenticatePoolCaller() == null) return@get
                 val path = call.request.queryParameters["path"] ?: ""
                 when (val result = PoolHost.router(NasApplication.instance).stat(path)) {
                     is PoolResult.Success -> call.respond(
@@ -522,7 +545,7 @@ class EmbeddedServer(private val port: Int = 8743) {
             }
 
             get("/api/pool/read") {
-                if (call.authenticateDevice() == null) return@get
+                if (call.authenticatePoolCaller() == null) return@get
                 val path = call.request.queryParameters["path"] ?: ""
                 val offset = call.request.queryParameters["offset"]?.toLongOrNull() ?: 0L
                 val len = (call.request.queryParameters["len"]?.toIntOrNull() ?: 64 * 1024)
@@ -857,6 +880,11 @@ class EmbeddedServer(private val port: Int = 8743) {
 
                 val resolved = resolveSafePath(path, requireWrite = true) ?: run {
                     call.respond(HttpStatusCode.Forbidden, ErrorJson(code = "DENIED", message = "Write not permitted"))
+                    return@post
+                }
+
+                if (resolved.isDirectory) {
+                    call.respond(HttpStatusCode.BadRequest, ErrorJson(code = "INVALID_TARGET", message = "Destination is a directory"))
                     return@post
                 }
 

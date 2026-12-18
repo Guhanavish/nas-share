@@ -17,11 +17,14 @@ import java.util.concurrent.ConcurrentHashMap
 /** Singleton host wiring shared by the Android UI and the embedded Pool server. */
 object PoolHost {
     private val addresses = ConcurrentHashMap<String, String>()
-    private var onlineNodes: Set<String> = emptySet()
-    private var trusted: List<TrustedDeviceEntity> = emptyList()
-    private var installed: PoolRouter? = null
+    @Volatile private var onlineNodes: Set<String> = emptySet()
+    @Volatile private var trusted: List<TrustedDeviceEntity> = emptyList()
+    @Volatile private var installed: PoolRouter? = null
 
     fun membershipStore(context: Context): PoolMembershipStore = SharedPreferencesPoolStore(context.applicationContext)
+
+    /** Last refreshed trust snapshot, including revoked devices. */
+    fun trustedSnapshot(): List<TrustedDeviceEntity> = trusted
 
     fun router(context: Context): PoolRouter {
         installed?.let { return it }
@@ -53,7 +56,8 @@ object PoolHost {
     /** Refresh LAN addresses, presence, and trust. Safe to call repeatedly. */
     suspend fun refresh(context: Context) = withContext(Dispatchers.IO) {
         val dao = NasApplication.instance.database.trustedDeviceDao()
-        trusted = dao.getAllTrusted().first()
+        // Include revoked records so status can say "revoked" instead of "offline".
+        trusted = dao.getAll().first()
         try {
             onlineNodes = RemoteMesh.fetchOnline()
         } catch (_: Exception) {
@@ -67,6 +71,10 @@ object PoolHost {
         val manager = MdnsManager(context.applicationContext)
         scope.launch(Dispatchers.IO) {
             manager.discoverServices().collect { found ->
+                // Each emission is a full snapshot: drop nodes that went away
+                // instead of keeping stale LAN addresses forever.
+                val current = found.map { it.deviceId }.toSet()
+                addresses.keys.retainAll(current)
                 found.forEach { device ->
                     if (device.address.isNotBlank()) addresses[device.deviceId] = device.address
                 }

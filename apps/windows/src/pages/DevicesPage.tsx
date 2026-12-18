@@ -194,22 +194,8 @@ export const DevicesPage: React.FC<DevicesPageProps> = ({
   };
 
   // Security Audit Log state
-  const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([
-    {
-      id: "log-1",
-      timestamp: Date.now() - 3600000 * 2,
-      type: "auth_success",
-      title: "LAN Challenge Verified",
-      detail: "Ed25519 challenge-response handshake succeeded for LAN session (TTL: 3600s)",
-    },
-    {
-      id: "log-2",
-      timestamp: Date.now() - 3600000 * 5,
-      type: "pairing",
-      title: "Signed Transcript Verified",
-      detail: "Crockford Base32 single-use pairing code matched. Dual-signed transcript pinned.",
-    },
-  ]);
+  // Only real events are recorded; nothing is seeded.
+  const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([]);
 
   const loadDevices = async () => {
     try {

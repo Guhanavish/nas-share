@@ -52,6 +52,8 @@ class TransferManager {
     private val json = Json { ignoreUnknownKeys = true }
 
     fun getTempPaths(destination: File, transferId: String): Pair<File, File> {
+        // Never let a caller-supplied id escape the share via path separators.
+        require(TRANSFER_ID.matches(transferId)) { "Invalid transfer id" }
         val parent = destination.parentFile ?: File(".")
         val filename = destination.name
         val partFile = File(parent, ".$filename.nas-$transferId.part")
@@ -80,6 +82,11 @@ class TransferManager {
             try {
                 val content = metaFile.readText()
                 val meta = json.decodeFromString<TransferMeta>(content)
+                // The metadata file is just data on disk: never trust its
+                // destination. It must match the path resolved by the server.
+                if (File(meta.destination).canonicalPath != canonDest) {
+                    throw IllegalStateException("Destination mismatch in transfer metadata")
+                }
                 if (meta.source_device_id != sourceDeviceId) {
                     throw TransferException.DeviceMismatch()
                 }
@@ -311,6 +318,8 @@ class TransferManager {
     }
 
     companion object {
+        private val TRANSFER_ID = Regex("^[A-Za-z0-9_-]{1,64}$")
+
         fun calculateSha256(file: File): String {
             val digest = MessageDigest.getInstance("SHA-256")
             file.inputStream().use { input ->

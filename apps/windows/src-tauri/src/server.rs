@@ -995,6 +995,14 @@ async fn handle_write(
     let caller_id = authenticate_request(&headers, &state)?;
 
     let target = resolve_safe_path(&state.db, &query.path, true)?;
+    if target.is_dir() {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            Json(
+                serde_json::json!({"ok": false, "code": "INVALID_TARGET", "message": "Destination is a directory"}),
+            ),
+        ));
+    }
 
     let transfer_id = query
         .transfer_id

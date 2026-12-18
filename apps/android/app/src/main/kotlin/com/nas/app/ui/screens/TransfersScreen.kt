@@ -23,7 +23,9 @@ import com.nas.app.ui.adaptive.universalFocusable
 import com.nas.app.ui.theme.Secondary
 import com.nas.app.ui.theme.SageAccent
 import com.nas.app.ui.theme.Warning
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import java.io.File
 
 data class AndroidTransferItem(
@@ -62,7 +64,10 @@ fun TransfersScreen(onBack: () -> Unit = {}) {
         while (true) {
             val mgr = com.nas.app.service.NasService.serverInstance?.transferManager
             val activeMetas = mgr?.getActiveTransfers() ?: emptyList()
-            val incomplete = mgr?.discoverIncompleteTransfers(storageDirs) ?: emptyList()
+            // Directory scan does disk I/O: never run it on the main thread.
+            val incomplete = withContext(Dispatchers.IO) {
+                mgr?.discoverIncompleteTransfers(storageDirs) ?: emptyList()
+            }
             incompleteTransfers = incomplete
 
             val now = System.currentTimeMillis()

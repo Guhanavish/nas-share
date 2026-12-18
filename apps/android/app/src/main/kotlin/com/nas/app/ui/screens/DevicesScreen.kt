@@ -103,7 +103,7 @@ suspend fun probeDevice(device: TrustedDeviceEntity, discoveredList: List<Discov
                 .readTimeout(1500, TimeUnit.MILLISECONDS)
                 .build()
             val req = Request.Builder()
-                .url("http://${matched.address}/api/device")
+                .url("http://${matched.address}/api/info")
                 .get()
                 .build()
             client.newCall(req).execute().use { resp ->

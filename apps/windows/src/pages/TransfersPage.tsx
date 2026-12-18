@@ -3,8 +3,6 @@ import {
   ArrowDownUp,
   CheckCircle2,
   XCircle,
-  Pause,
-  Play,
   Trash2,
   RotateCcw,
   Clock,
@@ -125,14 +123,6 @@ export const TransfersPage: React.FC = () => {
     };
   }, []);
 
-  const handlePause = (_id: string) => {
-    // Pausing transfer
-  };
-
-  const handleResume = (_id: string) => {
-    // Resuming transfer
-  };
-
   const handleCancel = async (id: string) => {
     try {
       await cancelTransfer(id);
@@ -142,10 +132,6 @@ export const TransfersPage: React.FC = () => {
         t.id === id ? { ...t, status: "failed", error: "Canceled by user", speedBytesPerSec: 0 } : t
       )
     );
-  };
-
-  const handleRetry = (_id: string) => {
-    // Retry initiates fresh resumption
   };
 
   const handleClearHistory = () => {
@@ -270,22 +256,6 @@ export const TransfersPage: React.FC = () => {
 
                     <div className="flex items-center gap-2 flex-shrink-0">
                       <button
-                        onClick={() => handleResume(inc.transfer_id)}
-                        className="flex items-center gap-1.5 px-3.5 py-2 bg-[#A3B899]/15 hover:bg-[#A3B899]/25 text-[#A3B899] border border-[#A3B899]/30 rounded-xl text-xs font-semibold transition shadow-sm"
-                        title="Resume transfer from verified offset"
-                      >
-                        <Play className="w-3.5 h-3.5 fill-current" />
-                        Resume
-                      </button>
-                      <button
-                        onClick={() => handleRetry(inc.transfer_id)}
-                        className="flex items-center gap-1.5 px-3.5 py-2 bg-[#252825] hover:bg-[#343934] text-[#F2F3F0] border border-[#343934] rounded-xl text-xs font-semibold transition"
-                        title="Retry transfer"
-                      >
-                        <RotateCcw className="w-3.5 h-3.5" />
-                        Retry
-                      </button>
-                      <button
                         onClick={() => setDiscardTarget(inc)}
                         className="flex items-center gap-1.5 px-3.5 py-2 bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 rounded-xl text-xs font-semibold transition"
                         title="Discard partial file"
@@ -372,23 +342,6 @@ export const TransfersPage: React.FC = () => {
                     </div>
 
                     <div className="flex items-center gap-2">
-                      {t.status === "active" ? (
-                        <button
-                          onClick={() => handlePause(t.id)}
-                          className="p-2 bg-[#252825] hover:bg-[#343934] rounded-lg text-[#F2F3F0] border border-[#343934] transition"
-                          title="Pause"
-                        >
-                          <Pause className="w-3.5 h-3.5" />
-                        </button>
-                      ) : (
-                        <button
-                          onClick={() => handleResume(t.id)}
-                          className="p-2 bg-[#A3B899]/15 text-[#A3B899] hover:bg-[#A3B899]/25 rounded-lg border border-[#A3B899]/30 transition"
-                          title="Resume"
-                        >
-                          <Play className="w-3.5 h-3.5" />
-                        </button>
-                      )}
                       <button
                         onClick={() => handleCancel(t.id)}
                         className="p-2 bg-red-500/10 text-red-400 hover:bg-red-500/20 rounded-lg border border-red-500/20 transition"
@@ -467,15 +420,6 @@ export const TransfersPage: React.FC = () => {
                     </div>
                   </div>
 
-                  {!isCompleted && (
-                    <button
-                      onClick={() => handleRetry(t.id)}
-                      className="flex items-center gap-1.5 px-3 py-1.5 bg-[#A3B899]/15 text-[#A3B899] hover:bg-[#A3B899]/25 rounded-lg text-xs font-semibold transition border border-[#A3B899]/30"
-                    >
-                      <RotateCcw className="w-3.5 h-3.5" />
-                      Retry
-                    </button>
-                  )}
                 </div>
               );
             })}
