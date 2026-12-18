@@ -21,6 +21,7 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.File
 import java.io.RandomAccessFile
+import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
@@ -183,12 +184,16 @@ class FileProtoClient {
         remotePath: String,
         destinationFile: File,
         offset: Long = 0,
+        expectedSha256: String? = null,
+        expectedSize: Long? = null,
         onProgress: (bytesDownloaded: Long, totalBytes: Long) -> Unit = { _, _ -> }
     ) = withContext(Dispatchers.IO) {
         destinationFile.parentFile?.mkdirs()
         val partFile = File(destinationFile.parentFile, ".${destinationFile.name}.nas-part")
 
-        val initialOffset = if (offset > 0) offset else if (partFile.exists()) partFile.length() else 0L
+        var initialOffset = if (offset > 0) offset else if (partFile.exists()) partFile.length() else 0L
+        // A part longer than the expected file cannot be resumed: start over.
+        if (expectedSize != null && initialOffset > expectedSize) initialOffset = 0L
         val encoded = java.net.URLEncoder.encode(remotePath, "UTF-8")
         val url = "http://$peerAddress/api/read?path=$encoded&offset=$initialOffset"
         var token = getSessionToken(peerAddress)
@@ -239,6 +244,29 @@ class FileProtoClient {
                     raf.write(buffer, 0, bytesRead)
                     downloaded += bytesRead
                     onProgress(downloaded, totalBytes)
+                }
+            }
+
+            // Never present unverified or truncated content as a complete file.
+            if (expectedSize != null && partFile.length() != expectedSize) {
+                throw java.io.IOException(
+                    "Incomplete download: ${partFile.length()} of $expectedSize bytes"
+                )
+            }
+            if (!expectedSha256.isNullOrBlank()) {
+                val digest = MessageDigest.getInstance("SHA-256")
+                partFile.inputStream().use { input ->
+                    val buf = ByteArray(64 * 1024)
+                    var n: Int
+                    while (input.read(buf).also { n = it } != -1) {
+                        digest.update(buf, 0, n)
+                    }
+                }
+                val actual = digest.digest().joinToString("") { "%02x".format(it) }
+                if (!actual.equals(expectedSha256, ignoreCase = true)) {
+                    // Corrupt content cannot be resumed: keep nothing misleading.
+                    partFile.delete()
+                    throw java.io.IOException("Checksum mismatch: expected $expectedSha256, got $actual")
                 }
             }
 
@@ -356,6 +384,9 @@ class FileProtoClient {
             if (!resp.isSuccessful) throw Exception("Failed to get sync manifest: HTTP ${resp.code}")
             val bodyString = resp.body?.string() ?: throw Exception("Empty response")
             val manifestResp = json.decodeFromString<SyncManifestApiResult>(bodyString)
+            // An error response must never be mistaken for an empty manifest:
+            // the sync engine treats absence as a remote deletion.
+            if (!manifestResp.ok) throw Exception("Sync manifest request was rejected")
             manifestResp.entries
         }
     }

@@ -276,7 +276,7 @@ fun PairingDialog(
                                 }
                             },
                             label = { Text("8-Character Code") },
-                            placeholder = { Text("K7M2-Q9XD") },
+                            placeholder = { Text("8-character code") },
                             textStyle = LocalTextStyle.current.copy(
                                 fontFamily = FontFamily.Monospace,
                                 fontWeight = FontWeight.Bold,

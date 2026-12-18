@@ -50,6 +50,8 @@ pub struct TrustedDevice {
     pub pinned_at: i64,
     pub last_seen: Option<i64>,
     pub is_revoked: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub auth_grant: Option<String>,
 }
 
 // ---------------------------------------------------------------------------
@@ -332,10 +334,34 @@ pub struct PairingHello {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AuthorizationGrant {
+    pub target_device_id: String,
+    pub caller_device_id: String,
+    pub target_pubkey: String,
+    pub expires_at: i64,
+    pub signature: String,
+}
+
+impl AuthorizationGrant {
+    pub fn canonical_bytes(&self, caller_pubkey: &str) -> Vec<u8> {
+        format!(
+            "nasend-auth-grant-v1:{}:{}:{}:{}",
+            self.target_device_id,
+            self.caller_device_id,
+            caller_pubkey.to_lowercase(),
+            self.expires_at
+        )
+        .into_bytes()
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PairingSign {
     #[serde(rename = "type")]
     pub msg_type: String, // "pairing_sign"
     pub signature: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub grant: Option<AuthorizationGrant>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -345,6 +371,41 @@ pub struct PairingComplete {
     pub ok: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub message: Option<String>,
+}
+
+// ---------------------------------------------------------------------------
+// WebRTC DataChannel Mutual Authentication
+// ---------------------------------------------------------------------------
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DataChannelAuthChallenge {
+    #[serde(rename = "type")]
+    pub msg_type: String, // "auth_challenge"
+    pub nonce: String,
+    pub session_id: String,
+    pub timestamp: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DataChannelAuthResponse {
+    #[serde(rename = "type")]
+    pub msg_type: String, // "auth_response"
+    pub pubkey: String,
+    pub signature: String,
+    pub nonce: String,
+}
+
+pub fn canonical_datachannel_auth_bytes(
+    session_id: &str,
+    challenger_device_id: &str,
+    responder_device_id: &str,
+    nonce: &str,
+    timestamp: i64,
+) -> Vec<u8> {
+    format!(
+        "nasend-datachannel-auth-v2:{}:{}:{}:{}:{}",
+        session_id, challenger_device_id, responder_device_id, nonce, timestamp
+    )
+    .into_bytes()
 }
 
 // ---------------------------------------------------------------------------

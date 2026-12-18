@@ -74,6 +74,14 @@ class SyncEngine(private val context: Context) {
                 return@withContext SyncResult(error = "Failed to fetch remote manifest: ${e.message}")
             }
             val remoteManifest = remoteEntries.associateBy { it.path }
+            // Absence in the manifest is interpreted as a remote deletion below.
+            // An empty manifest (peer offline shares, unreadable files skipped,
+            // or an error response) must never wipe the local mirror.
+            if (remoteManifest.isEmpty() && localManifest.isNotEmpty()) {
+                return@withContext SyncResult(
+                    error = "Remote manifest is empty; refusing to delete local files"
+                )
+            }
             val historyList = db.syncHistoryDao().getAll()
             val history = historyList.associateBy { it.path }
             val now = System.currentTimeMillis()
@@ -100,7 +108,10 @@ class SyncEngine(private val context: Context) {
                     val targetFile = resolveLocalDestination(path, sharedFolders)
                     if (targetFile != null) {
                         try {
-                            client.downloadFile(peerAddress, remote.path, targetFile)
+                            client.downloadFile(
+                                peerAddress, remote.path, targetFile,
+                                expectedSha256 = remote.sha256, expectedSize = remote.size
+                            )
                             downloaded++
                             totalBytes += remote.size
                             db.syncHistoryDao().upsert(
@@ -167,7 +178,10 @@ class SyncEngine(private val context: Context) {
                         // Only remote changed
                         if (local.isWritable) {
                             try {
-                                client.downloadFile(peerAddress, remote.path, local.file)
+                                client.downloadFile(
+                                    peerAddress, remote.path, local.file,
+                                    expectedSha256 = remote.sha256, expectedSize = remote.size
+                                )
                                 downloaded++
                                 totalBytes += remote.size
                                 db.syncHistoryDao().upsert(

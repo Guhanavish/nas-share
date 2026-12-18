@@ -384,7 +384,11 @@ class WebDavHandler {
     }
 
     private fun isIgnored(name: String): Boolean =
-        name.startsWith(".") || name.endsWith(".tmp") || name.endsWith(".part")
+        name.startsWith(".") ||
+            name.endsWith(".tmp", true) ||
+            name.endsWith(".part", true) ||
+            name.endsWith(".part-upload", true) ||
+            Regex("\\.(bak|part-sync)-[0-9a-fA-F-]{8,}$").containsMatchIn(name)
 
     companion object {
         private val XML_CONTENT = ContentType.parse("application/xml; charset=utf-8")

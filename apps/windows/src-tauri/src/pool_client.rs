@@ -217,34 +217,51 @@ pub async fn download(
             .open(&part)
             .map_err(|e| e.to_string())?;
         let mut offset = 0u64;
+        let mut auth_retries = 0u32;
         while offset < expected {
             let len = min(MAX_CHUNK as u64, expected - offset) as usize;
             let full = format!(
                 "http://{}/api/pool/read?path={}&offset={}&len={}",
                 address, query, offset, len
             );
-            let response = http
+            let mut response = http
                 .get(&full)
                 .header("Authorization", format!("Bearer {}", token))
                 .send()
                 .await
                 .map_err(|e| e.to_string())?;
             if response.status() == reqwest::StatusCode::UNAUTHORIZED {
+                // One re-auth per request: retrying forever would hang.
+                if auth_retries >= 1 {
+                    let _ = fs::remove_file(&part);
+                    return Err("Pool host kept rejecting the session".to_string());
+                }
+                auth_retries += 1;
                 FileProtoClient::invalidate_session(address);
                 token = FileProtoClient::get_session_token(address, identity).await?;
                 continue;
             }
+            auth_retries = 0;
             if !response.status().is_success() {
                 let _ = fs::remove_file(&part);
                 return Err(format!("Pool read failed: HTTP {}", response.status()));
             }
-            let bytes = response.bytes().await.map_err(|e| e.to_string())?;
-            if bytes.len() > len {
-                let _ = fs::remove_file(&part);
-                return Err("Pool host sent more bytes than requested".to_string());
+            // Bounded read: never buffer more than the requested chunk.
+            let mut received = 0usize;
+            while received < len {
+                match response.chunk().await.map_err(|e| e.to_string())? {
+                    Some(chunk) => {
+                        let take = min(chunk.len(), len - received);
+                        file.write_all(&chunk[..take]).map_err(|e| e.to_string())?;
+                        received += take;
+                        if chunk.len() > take {
+                            let _ = fs::remove_file(&part);
+                            return Err("Pool host sent more bytes than requested".to_string());
+                        }
+                    }
+                    None => break,
+                }
             }
-            let received = bytes.len();
-            file.write_all(bytes.as_ref()).map_err(|e| e.to_string())?;
             offset += received as u64;
             if received == 0 {
                 break;

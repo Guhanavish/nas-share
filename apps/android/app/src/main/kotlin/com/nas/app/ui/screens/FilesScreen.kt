@@ -82,8 +82,31 @@ fun FilesScreen(
         } else {
             scope.launch {
                 try {
-                    val downloadsDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
-                    val localFile = File(downloadsDir, entry.name)
+                    // A peer-supplied name must never escape the download folder.
+                    val safeName = entry.name.substringAfterLast('/').substringAfterLast('\\')
+                        .ifBlank { "download" }
+                    val downloadsDir = if (
+                        android.os.Build.VERSION.SDK_INT >= 30 &&
+                        !Environment.isExternalStorageManager()
+                    ) {
+                        // Without "All files access", public Downloads is not
+                        // writable: save somewhere that actually works.
+                        context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
+                            ?: context.filesDir
+                    } else {
+                        Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+                    }
+                    downloadsDir.mkdirs()
+                    // Never silently overwrite an existing file.
+                    val stem = safeName.substringBeforeLast('.', safeName)
+                    val ext = safeName.substringAfterLast('.', "")
+                    var localFile = File(downloadsDir, safeName)
+                    var counter = 1
+                    while (localFile.exists()) {
+                        val candidate = if (ext.isEmpty()) "$stem ($counter)" else "$stem ($counter).$ext"
+                        localFile = File(downloadsDir, candidate)
+                        counter++
+                    }
                     progressMessage = "Downloading ${entry.name}..."
                     val remoteFilePath = if (currentPath == "/") entry.name else "$currentPath/${entry.name}"
                     client.downloadFile(
@@ -97,7 +120,7 @@ fun FilesScreen(
                             }
                         }
                     )
-                    Toast.makeText(context, "Downloaded to ${localFile.name}", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, "Downloaded to ${localFile.absolutePath}", Toast.LENGTH_SHORT).show()
                 } catch (e: Exception) {
                     Toast.makeText(context, "Download failed: ${e.message}", Toast.LENGTH_SHORT).show()
                 } finally {

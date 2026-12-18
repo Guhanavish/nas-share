@@ -104,16 +104,19 @@ fun TransfersScreen(onBack: () -> Unit = {}) {
                 (it.status == "completed" || it.status == "failed") && !currentIds.contains(it.id)
             }
 
-            val newlyCompleted = transfers.filter { it.status == "active" && !currentIds.contains(it.id) }.map {
+            // A transfer that vanished is only "completed" if the last
+            // observation showed every byte received; otherwise it failed.
+            val newlyFinished = transfers.filter { it.status == "active" && !currentIds.contains(it.id) }.map {
+                val succeeded = it.totalBytes > 0 && it.transferredBytes >= it.totalBytes
                 it.copy(
-                    transferredBytes = it.totalBytes,
-                    status = "completed",
+                    transferredBytes = if (succeeded) it.totalBytes else it.transferredBytes,
+                    status = if (succeeded) "completed" else "failed",
                     speedBytesPerSec = 0L,
                     completedAt = now
                 )
             }
 
-            transfers = updatedActive + newlyCompleted + historical
+            transfers = updatedActive + newlyFinished + historical
             delay(1500)
         }
     }

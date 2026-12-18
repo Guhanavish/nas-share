@@ -344,10 +344,16 @@ class EmbeddedServer(private val port: Int = 8743) {
         "dist", "__pycache__", ".cache", ".thumbnails", ".Trash", "\$RECYCLE.BIN", ".vercel"
     )
     private val ignoredFiles = setOf(".DS_Store", "Thumbs.db", "desktop.ini")
+    private val MAX_MANIFEST_ENTRIES = 20_000
+    private val MAX_WRITE_BODY = 16L * 1024 * 1024
 
     private fun isIgnoredDir(name: String): Boolean = ignoredDirs.contains(name.lowercase())
     private fun isIgnoredFile(name: String): Boolean =
-        ignoredFiles.contains(name.lowercase()) || name.endsWith(".tmp", true) || name.endsWith(".part", true)
+        ignoredFiles.contains(name.lowercase()) ||
+            name.endsWith(".tmp", true) ||
+            name.endsWith(".part", true) ||
+            name.endsWith(".part-upload", true) ||
+            Regex("\\.(bak|part-sync)-[0-9a-fA-F-]{8,}$").containsMatchIn(name)
 
     private suspend fun ApplicationCall.authenticateDevice(): String? {
         val authHeader = request.header(HttpHeaders.Authorization) ?: request.header("Nasend-Session")
@@ -721,7 +727,7 @@ class EmbeddedServer(private val port: Int = 8743) {
                 }
 
                 val entries = withContext(Dispatchers.IO) {
-                    resolved.listFiles()?.map { file ->
+                    resolved.listFiles()?.filterNot { isIgnoredFile(it.name) }?.map { file ->
                         FileEntryResponse(
                             name = file.name,
                             entry_type = if (file.isDirectory) "dir" else "file",
@@ -888,7 +894,16 @@ class EmbeddedServer(private val port: Int = 8743) {
                     return@post
                 }
 
+                val declared = call.request.contentLength()
+                if (declared != null && declared > MAX_WRITE_BODY) {
+                    call.respond(HttpStatusCode.PayloadTooLarge, ErrorJson(code = "TOO_LARGE", message = "Write body too large"))
+                    return@post
+                }
                 val bytes = withContext(Dispatchers.IO) { call.receive<ByteArray>() }
+                if (bytes.size > MAX_WRITE_BODY) {
+                    call.respond(HttpStatusCode.PayloadTooLarge, ErrorJson(code = "TOO_LARGE", message = "Write body too large"))
+                    return@post
+                }
                 val totalSize = call.request.queryParameters["total_size"]?.toLongOrNull() ?: (offset + bytes.size)
 
                 try {
@@ -999,8 +1014,10 @@ class EmbeddedServer(private val port: Int = 8743) {
                     }
 
                     fun scanDir(prefix: String, dir: File) {
+                        if (result.size >= MAX_MANIFEST_ENTRIES) return
                         val files = dir.listFiles() ?: return
                         for (file in files) {
+                            if (result.size >= MAX_MANIFEST_ENTRIES) return
                             val fileName = file.name
                             if (file.isDirectory) {
                                 if (isIgnoredDir(fileName)) continue
@@ -1009,19 +1026,17 @@ class EmbeddedServer(private val port: Int = 8743) {
                             } else if (file.isFile) {
                                 if (isIgnoredFile(fileName)) continue
                                 val relPath = if (prefix.isEmpty()) fileName else "$prefix/$fileName"
-                                try {
-                                    val hash = calculateSha256(file)
-                                    result.add(
-                                        SyncManifestItem(
-                                            path = relPath,
-                                            size = file.length(),
-                                            mtime = file.lastModified(),
-                                            sha256 = hash
-                                        )
+                                // Never omit a file: the sync engine treats
+                                // absence from the manifest as a deletion.
+                                val hash = calculateSha256(file)
+                                result.add(
+                                    SyncManifestItem(
+                                        path = relPath,
+                                        size = file.length(),
+                                        mtime = file.lastModified(),
+                                        sha256 = hash
                                     )
-                                } catch (_: Exception) {
-                                    // Skip unreadable files
-                                }
+                                )
                             }
                         }
                     }

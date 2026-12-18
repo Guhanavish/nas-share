@@ -45,7 +45,7 @@ object RemoteResponder {
                     for (folder in sharedFolders) {
                         val f = File(folder.path)
                         if (f.exists() && f.isDirectory) {
-                            f.listFiles()?.forEach { file ->
+                            f.listFiles()?.filterNot { isInternalFile(it.name) }?.forEach { file ->
                                 entries.add(
                                     RelayFileEntry(
                                         name = "${folder.label}/${file.name}",
@@ -64,7 +64,7 @@ object RemoteResponder {
                         FileProtoResp(ok = false, error = "Directory not found or access denied")
                     } else {
                         val entries = mutableListOf<RelayFileEntry>()
-                        safeDir.listFiles()?.forEach { file ->
+                        safeDir.listFiles()?.filterNot { isInternalFile(it.name) }?.forEach { file ->
                             entries.add(
                                 RelayFileEntry(
                                     name = file.name,
@@ -125,7 +125,13 @@ object RemoteResponder {
                 } else {
                     val b64 = op.data_b64 ?: ""
                     val bytes = if (b64.isNotEmpty()) Base64.getDecoder().decode(b64) else ByteArray(0)
-                    val partFile = File(file.parentFile, "${file.name}.part-upload")
+                    // A write must be verifiable, and the hash identifies the
+                    // transfer so concurrent uploads never share a part file.
+                    val expectedHash = op.hash
+                    if (expectedHash.isNullOrBlank()) {
+                        return@withContext FileProtoResp(ok = false, error = "Checksum required for write")
+                    }
+                    val partFile = File(file.parentFile, "${file.name}.${expectedHash.take(16)}.part-upload")
                     partFile.parentFile?.mkdirs()
                     RandomAccessFile(partFile, "rw").use { raf ->
                         raf.seek(op.offset.coerceAtLeast(0))
@@ -133,12 +139,10 @@ object RemoteResponder {
                     }
                     val totalSize = op.total_size ?: (op.offset + bytes.size)
                     if (partFile.length() >= totalSize) {
-                        if (!op.hash.isNullOrBlank()) {
-                            val actualHash = calculateSha256(partFile)
-                            if (!actualHash.equals(op.hash, ignoreCase = true)) {
-                                partFile.delete()
-                                return@withContext FileProtoResp(ok = false, error = "Checksum mismatch: expected ${op.hash}, calculated $actualHash")
-                            }
+                        val actualHash = calculateSha256(partFile)
+                        if (!actualHash.equals(expectedHash, ignoreCase = true)) {
+                            partFile.delete()
+                            return@withContext FileProtoResp(ok = false, error = "Checksum mismatch: expected $expectedHash, calculated $actualHash")
                         }
                         if (file.exists()) {
                             val bak = File(file.parentFile, "${file.name}.bak-${UUID.randomUUID()}")
@@ -165,6 +169,12 @@ object RemoteResponder {
             else -> FileProtoResp(ok = false, error = "Unsupported op: ${op.op}")
         }
     }
+
+    /** Partial and rollback files must never be listed as real content. */
+    private fun isInternalFile(name: String): Boolean =
+        listOf(".part-upload", ".part", ".tmp", ".nas-part", ".pool-part", ".pool-bak")
+            .any { name.endsWith(it, ignoreCase = true) } ||
+            Regex("\\.(bak|part-sync)-[0-9a-fA-F-]{8,}$").containsMatchIn(name)
 
     private fun calculateSha256(file: File): String {
         val digest = MessageDigest.getInstance("SHA-256")

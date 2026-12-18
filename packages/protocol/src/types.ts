@@ -55,6 +55,7 @@ export interface TrustedDevice extends DeviceInfo {
   pinned_at: number;      // Unix timestamp ms
   last_seen?: number;     // Unix timestamp ms
   is_revoked: boolean;
+  auth_grant?: string;    // JSON-serialized AuthorizationGrant
 }
 
 // ---------------------------------------------------------------------------
@@ -317,15 +318,55 @@ export interface PairingHello {
   created_at: number;
 }
 
+export interface AuthorizationGrant {
+  target_device_id: string;
+  caller_device_id: string;
+  target_pubkey: string;
+  expires_at: number;
+  signature: string;
+}
+
+export function canonicalAuthGrantBytes(grant: AuthorizationGrant, callerPubkey: string): string {
+  return `nasend-auth-grant-v1:${grant.target_device_id}:${grant.caller_device_id}:${callerPubkey.toLowerCase()}:${grant.expires_at}`;
+}
+
 export interface PairingSign {
   type: "pairing_sign";
   signature: string;          // 128 hex
+  grant?: AuthorizationGrant;
 }
 
 export interface PairingComplete {
   type: "pairing_complete";
   ok: boolean;
   message?: string;
+}
+
+// ---------------------------------------------------------------------------
+// WebRTC DataChannel Mutual Authentication
+// ---------------------------------------------------------------------------
+export interface DataChannelAuthChallenge {
+  type: "auth_challenge";
+  nonce: string;       // 64 hex
+  session_id: string;  // UUID
+  timestamp: number;   // ms
+}
+
+export interface DataChannelAuthResponse {
+  type: "auth_response";
+  pubkey: string;      // 64 hex
+  signature: string;   // 128 hex
+  nonce: string;       // 64 hex
+}
+
+export function canonicalDataChannelAuthBytes(
+  sessionId: string,
+  challengerDeviceId: string,
+  responderDeviceId: string,
+  nonce: string,
+  timestamp: number
+): string {
+  return `nasend-datachannel-auth-v2:${sessionId}:${challengerDeviceId}:${responderDeviceId}:${nonce}:${timestamp}`;
 }
 
 // ---------------------------------------------------------------------------

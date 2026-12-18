@@ -21,6 +21,45 @@ const MAX_PAYLOAD_BYTES = 64 * 1024; // 64KB max for signaling/SDP
 const ROOM_TTL_MS = 5 * 60 * 1000; // 5 minutes
 const MAX_JOINS_PER_MIN = 5;
 
+// Keys that carry file content or file-system metadata. "payload" is the
+// envelope's own field, so it is only recursed into, never rejected by name.
+const FILE_BEARING_KEYS = new Set([
+  "file",
+  "files",
+  "data",
+  "bytes",
+  "chunk",
+  "content",
+  "contents",
+  "path",
+  "paths",
+  "filename",
+  "filenames",
+  "entries",
+  "listing",
+  "base64",
+  "b64",
+  "blob",
+  "body",
+]);
+
+export function containsFileMetadata(value: unknown, depth = 0, isRoot = true): boolean {
+  if (depth > 8) return true; // pathological nesting: reject
+  if (Array.isArray(value)) {
+    return value.some((v) => containsFileMetadata(v, depth + 1, false));
+  }
+  if (value && typeof value === "object") {
+    for (const [key, nested] of Object.entries(value as Record<string, unknown>)) {
+      const lower = key.toLowerCase();
+      if (!(isRoot && lower === "payload") && FILE_BEARING_KEYS.has(lower)) {
+        return true;
+      }
+      if (containsFileMetadata(nested, depth + 1, false)) return true;
+    }
+  }
+  return false;
+}
+
 const ALLOWED_SIGNALING_TYPES = new Set([
   "offer",
   "answer",
@@ -177,6 +216,18 @@ export class Room implements DurableObject {
     // Ping handled locally
     if (msg.type === "ping") {
       ws.send(JSON.stringify({ type: "pong", payload: { ts: Date.now() } }));
+      return;
+    }
+
+    // File bytes and file-system metadata must never transit the Worker.
+    // Reject them at any depth, including renamed or nested fields.
+    if (containsFileMetadata(msg)) {
+      ws.send(
+        JSON.stringify({
+          type: "error",
+          payload: { code: "FILE_DATA_REJECTED", message: "File data or metadata is not allowed" },
+        })
+      );
       return;
     }
 

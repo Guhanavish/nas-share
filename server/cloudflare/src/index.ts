@@ -15,7 +15,7 @@ import {
   Presence,
   getPresenceShardName,
   verifyEd25519,
-  verifyAuthorizationGrant,
+  deriveDeviceId,
   AuthorizationGrant,
 } from "./presence";
 
@@ -32,6 +32,35 @@ interface Env {
 function getPresenceShardId(deviceId: string, env: Env): DurableObjectId {
   const shardName = getPresenceShardName(deviceId);
   return env.PRESENCE.idFromName(shardName);
+}
+
+/**
+ * A caller id may only authorize things if it is derived from the presented
+ * key, or pinned to it on the id's own shard. Prevents impersonating another
+ * device id to bypass its revocation state.
+ */
+async function callerIdMatchesPubkey(
+  env: Env,
+  deviceId: string,
+  pubkeyHex: string
+): Promise<boolean> {
+  const key = (pubkeyHex ?? "").toLowerCase();
+  if (!deviceId || !/^[0-9a-f]{64}$/.test(key)) return false;
+  const derived = await deriveDeviceId(key);
+  if (deviceId.toLowerCase() === derived.toLowerCase()) return true;
+  try {
+    const stub = env.PRESENCE.get(getPresenceShardId(deviceId, env));
+    const resp = await stub.fetch("https://presence/identity", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ device_id: deviceId }),
+    });
+    if (!resp.ok) return false;
+    const data = (await resp.json()) as { ok: boolean; pubkey?: string };
+    return !!data.ok && data.pubkey?.toLowerCase() === key;
+  } catch {
+    return false;
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -151,6 +180,11 @@ app.post("/api/presence/query", async (c) => {
     return c.json({ error: "Invalid presence query signature" }, 401);
   }
 
+  // The claimed caller id must belong to the signing key.
+  if (!(await callerIdMatchesPubkey(c.env, caller_device_id, caller_pubkey))) {
+    return c.json({ error: "Caller device id does not match public key" }, 401);
+  }
+
   // Map authorization grants
   const grantsMap = new Map<string, AuthorizationGrant>();
   if (Array.isArray(authorization_grants)) {
@@ -163,17 +197,17 @@ app.post("/api/presence/query", async (c) => {
     }
   }
 
-  // Filter target devices by valid cryptographic authorization grant
-  // Unauthorized targets are silently rejected without revealing online status or metadata
-  const authorizedTargets: string[] = [];
-  for (const tid of targetIds) {
+  // Structural filter only: the cryptographic grant check happens in the
+  // target's presence shard, which knows the target's real public key.
+  // Unauthorized targets are silently rejected without revealing metadata.
+  const authorizedTargets: string[] = targetIds.filter((tid) => {
     const grant = grantsMap.get(tid);
-    if (!grant) continue;
-    const isGrantValid = await verifyAuthorizationGrant(grant, caller_device_id, caller_pubkey);
-    if (isGrantValid && grant.target_device_id === tid) {
-      authorizedTargets.push(tid);
-    }
-  }
+    return (
+      !!grant &&
+      grant.target_device_id === tid &&
+      grant.caller_device_id === caller_device_id
+    );
+  });
 
   if (authorizedTargets.length === 0) {
     return c.json({ ok: true, devices: [] });
@@ -195,10 +229,20 @@ app.post("/api/presence/query", async (c) => {
     try {
       const doId = c.env.PRESENCE.idFromName(shardName);
       const stub = c.env.PRESENCE.get(doId);
+      const grantsForShard: Record<string, AuthorizationGrant> = {};
+      for (const id of ids) {
+        const grant = grantsMap.get(id);
+        if (grant) grantsForShard[id] = grant;
+      }
       const resp = await stub.fetch("https://presence/status", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ caller_device_id, device_ids: ids }),
+        body: JSON.stringify({
+          caller_device_id,
+          caller_pubkey,
+          device_ids: ids,
+          authorization_grants: grantsForShard,
+        }),
       });
       if (resp.ok) {
         const data = (await resp.json()) as { ok: boolean; devices: Array<{ device_id: string; device_name: string }> };
@@ -228,6 +272,10 @@ app.post("/api/presence/revoke", async (c) => {
 
   if (!body?.revoker_device_id || !body?.revoker_pubkey || !body?.revoked_device_id || !body?.signature || typeof body?.timestamp !== "number") {
     return c.json({ error: "Missing required revocation fields" }, 400);
+  }
+
+  if (!(await callerIdMatchesPubkey(c.env, body.revoker_device_id, body.revoker_pubkey))) {
+    return c.json({ error: "Revoker device id does not match public key" }, 401);
   }
 
   const doId = getPresenceShardId(body.revoker_device_id, c.env);

@@ -10,6 +10,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -24,8 +25,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import com.nas.app.ui.components.MarkStatus
-import com.nas.app.ui.components.RotatingText
-import com.nas.app.ui.components.ShinyText
 import com.nas.app.ui.components.StatusMark
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Devices
@@ -295,19 +294,26 @@ private fun NasendCommandHeader() {
             )
         }
         Spacer(Modifier.width(9.dp))
-        ShinyText(
+        // Plain text: the animated sheen ran an infinite 20 fps loop on every screen.
+        Text(
             text = "Nasend",
-            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+            color = MaterialTheme.colorScheme.onSurface
         )
         Spacer(Modifier.weight(1f))
-        RotatingText(
-            items = listOf("LAN direct", "Relay", "Pool host", "No cloud"),
+        // Real state only: no rotating slogans or permanent green check.
+        val serving = com.nas.app.service.NasService.serverInstance != null
+        Text(
+            text = if (serving) "Serving" else "Stopped",
             style = MaterialTheme.typography.labelSmall.copy(
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
             )
         )
         Spacer(Modifier.width(8.dp))
-        StatusMark(status = MarkStatus.Done, size = 12)
+        StatusMark(
+            status = if (serving) MarkStatus.Done else MarkStatus.Idle,
+            size = 12
+        )
     }
 }
 
@@ -343,11 +349,14 @@ private fun NasendDock(tabs: List<Screen>, selectedRoute: String?, onSelect: (St
                     )
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
                         modifier = Modifier
                             .clip(CircleShape)
                             .background(bg)
                             .clickable { onSelect(screen.route) }
                             .padding(horizontal = 13.dp, vertical = 8.dp)
+                            // Minimum 48dp touch target.
+                            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                     ) {
                         Icon(
                             screen.icon,

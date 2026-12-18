@@ -126,7 +126,11 @@ object WebRtcTransferManager {
 
         sendOverDataChannel(dc, reqMsg.toString())
 
-        val respText = withTimeout(15_000L) { deferred.await() }
+        val respText = try {
+            withTimeout(15_000L) { deferred.await() }
+        } finally {
+            session.pending.remove(reqId)
+        }
         val root = json.parseToJsonElement(respText).jsonObject
         val result = root["result"]?.jsonObject ?: root
 
@@ -160,7 +164,12 @@ object WebRtcTransferManager {
                 put("path", path)
             }.toString()
         )
-        val root = json.parseToJsonElement(withTimeout(15_000L) { deferred.await() }).jsonObject
+        val respText = try {
+            withTimeout(15_000L) { deferred.await() }
+        } finally {
+            session.pending.remove(reqId)
+        }
+        val root = json.parseToJsonElement(respText).jsonObject
         val result = root["result"]?.jsonObject ?: root
         if (result["ok"]?.jsonPrimitive?.content?.toBoolean() != true) return@withContext null
         result["size"]?.jsonPrimitive?.longOrNull
@@ -184,7 +193,12 @@ object WebRtcTransferManager {
                 put("len", minOf(len, MAX_CHUNK_SIZE))
             }.toString()
         )
-        val root = json.parseToJsonElement(withTimeout(15_000L) { deferred.await() }).jsonObject
+        val respText = try {
+            withTimeout(15_000L) { deferred.await() }
+        } finally {
+            session.pending.remove(reqId)
+        }
+        val root = json.parseToJsonElement(respText).jsonObject
         val result = root["result"]?.jsonObject ?: root
         if (result["ok"]?.jsonPrimitive?.content?.toBoolean() != true) {
             throw IllegalStateException(result["error"]?.jsonPrimitive?.content ?: "Remote read failed")
@@ -214,7 +228,11 @@ object WebRtcTransferManager {
         session.pending[statId] = statDeferred
         sendOverDataChannel(dc, statReq.toString())
 
-        val statRespText = withTimeout(15_000L) { statDeferred.await() }
+        val statRespText = try {
+            withTimeout(15_000L) { statDeferred.await() }
+        } finally {
+            session.pending.remove(statId)
+        }
         val statRoot = json.parseToJsonElement(statRespText).jsonObject
         val statResult = statRoot["result"]?.jsonObject ?: statRoot
 
@@ -234,6 +252,20 @@ object WebRtcTransferManager {
         try {
             var downloaded = offset
             val digest = MessageDigest.getInstance("SHA-256")
+            // The expected hash covers the whole file: on resume, hash the
+            // already-downloaded prefix before appending new bytes.
+            if (offset > 0 && partFile.exists()) {
+                partFile.inputStream().use { input ->
+                    var remaining = offset
+                    val buf = ByteArray(65536)
+                    while (remaining > 0) {
+                        val n = input.read(buf, 0, minOf(buf.size.toLong(), remaining).toInt())
+                        if (n <= 0) break
+                        digest.update(buf, 0, n)
+                        remaining -= n
+                    }
+                }
+            }
             FileOutputStream(partFile, offset > 0).use { fos ->
                 while (downloaded < totalSize) {
                     val chunkId = UUID.randomUUID().toString()
@@ -249,9 +281,20 @@ object WebRtcTransferManager {
                     session.pending[chunkId] = chunkDeferred
                     sendOverDataChannel(dc, chunkReq.toString())
 
-                    val chunkRespText = withTimeout(15_000L) { chunkDeferred.await() }
+                    val chunkRespText = try {
+                        withTimeout(15_000L) { chunkDeferred.await() }
+                    } finally {
+                        session.pending.remove(chunkId)
+                    }
                     val chunkRoot = json.parseToJsonElement(chunkRespText).jsonObject
                     val chunkResult = chunkRoot["result"]?.jsonObject ?: chunkRoot
+
+                    // An error response is not end-of-file: surface it.
+                    if (chunkResult["ok"]?.jsonPrimitive?.content?.toBoolean() == false) {
+                        throw IllegalStateException(
+                            chunkResult["error"]?.jsonPrimitive?.content ?: "Remote read failed"
+                        )
+                    }
 
                     val b64 = chunkResult["data_b64"]?.jsonPrimitive?.content ?: ""
                     if (b64.isEmpty()) break
@@ -303,7 +346,17 @@ object WebRtcTransferManager {
 
     private suspend fun getOrConnectPeer(targetDeviceId: String): PeerSession = withContext(Dispatchers.IO) {
         val existing = peers[targetDeviceId]
-        if (existing != null) return@withContext existing
+        if (existing != null) {
+            // Revocation must invalidate an already-established session.
+            val revoked = NasApplication.instance.database
+                .trustedDeviceDao().getById(targetDeviceId)?.isRevoked == true
+            if (revoked) {
+                existing.pc.close()
+                peers.remove(targetDeviceId)
+                throw IllegalStateException("Device '$targetDeviceId' is revoked")
+            }
+            return@withContext existing
+        }
 
         val db = NasApplication.instance.database
         val trusted = db.trustedDeviceDao().getById(targetDeviceId)
@@ -313,6 +366,60 @@ object WebRtcTransferManager {
             throw IllegalStateException("Device '$targetDeviceId' is revoked")
         }
 
+        val session = newPeerSession(targetDeviceId, trusted.pubkey)
+
+        // Create outgoing DataChannel
+        val dcInit = DataChannel.Init()
+        val dc = session.pc.createDataChannel("nasend-transfer", dcInit)
+        session.dc = dc
+        setupDataChannel(session, dc, isInitiator = true)
+
+        // Create and send SDP Offer
+        val constraints = MediaConstraints()
+        val offerDeferred = CompletableDeferred<SessionDescription>()
+        session.pc.createOffer(object : SdpObserver {
+            override fun onCreateSuccess(sdp: SessionDescription) {
+                session.pc.setLocalDescription(object : SdpObserver {
+                    override fun onCreateSuccess(p0: SessionDescription?) {}
+                    override fun onSetSuccess() { offerDeferred.complete(sdp) }
+                    override fun onCreateFailure(p0: String?) {}
+                    override fun onSetFailure(err: String?) { offerDeferred.completeExceptionally(IllegalStateException(err)) }
+                }, sdp)
+            }
+            override fun onSetSuccess() {}
+            override fun onCreateFailure(err: String?) { offerDeferred.completeExceptionally(IllegalStateException(err)) }
+            override fun onSetFailure(p0: String?) {}
+        }, constraints)
+
+        val offer = withTimeout(15_000L) { offerDeferred.await() }
+        val offerSignal = buildJsonObject {
+            put("type", "offer")
+            put("sdp", offer.description)
+        }
+        RemoteMesh.sendSignal(targetDeviceId, offerSignal)
+
+        peers[targetDeviceId] = session
+        session
+    }
+
+    /**
+     * Creates a PeerConnection without offering. Used when an offer arrives:
+     * the receiver must answer, never emit a competing offer (glare).
+     */
+    private suspend fun getOrAcceptPeer(fromDeviceId: String): PeerSession = withContext(Dispatchers.IO) {
+        val trusted = NasApplication.instance.database
+            .trustedDeviceDao().getById(fromDeviceId)
+            ?: throw IllegalStateException("Device '$fromDeviceId' is not trusted")
+        if (trusted.isRevoked) {
+            throw IllegalStateException("Device '$fromDeviceId' is revoked")
+        }
+        val session = newPeerSession(fromDeviceId, trusted.pubkey)
+        // Store before processing the offer so ICE candidates can route.
+        peers[fromDeviceId] = session
+        session
+    }
+
+    private fun newPeerSession(targetDeviceId: String, peerPubkey: String): PeerSession {
         val pcFactory = getFactory()
         val iceServers = listOf(
             PeerConnection.IceServer.builder("stun:stun.l.google.com:19302").createIceServer()
@@ -355,42 +462,10 @@ object WebRtcTransferManager {
 
         session = PeerSession(
             peerDeviceId = targetDeviceId,
-            peerPubkey = trusted.pubkey,
+            peerPubkey = peerPubkey,
             pc = pc
         )
-
-        // Create outgoing DataChannel
-        val dcInit = DataChannel.Init()
-        val dc = pc.createDataChannel("nasend-transfer", dcInit)
-        session.dc = dc
-        setupDataChannel(session, dc, isInitiator = true)
-
-        // Create and send SDP Offer
-        val constraints = MediaConstraints()
-        val offerDeferred = CompletableDeferred<SessionDescription>()
-        pc.createOffer(object : SdpObserver {
-            override fun onCreateSuccess(sdp: SessionDescription) {
-                pc.setLocalDescription(object : SdpObserver {
-                    override fun onCreateSuccess(p0: SessionDescription?) {}
-                    override fun onSetSuccess() { offerDeferred.complete(sdp) }
-                    override fun onCreateFailure(p0: String?) {}
-                    override fun onSetFailure(err: String?) { offerDeferred.completeExceptionally(IllegalStateException(err)) }
-                }, sdp)
-            }
-            override fun onSetSuccess() {}
-            override fun onCreateFailure(err: String?) { offerDeferred.completeExceptionally(IllegalStateException(err)) }
-            override fun onSetFailure(p0: String?) {}
-        }, constraints)
-
-        val offer = withTimeout(15_000L) { offerDeferred.await() }
-        val offerSignal = buildJsonObject {
-            put("type", "offer")
-            put("sdp", offer.description)
-        }
-        RemoteMesh.sendSignal(targetDeviceId, offerSignal)
-
-        peers[targetDeviceId] = session
-        session
+        return session
     }
 
     private fun setupDataChannel(session: PeerSession, dc: DataChannel, isInitiator: Boolean) {
@@ -694,7 +769,14 @@ object WebRtcTransferManager {
      */
     suspend fun handleSignal(fromDeviceId: String, signal: kotlinx.serialization.json.JsonObject) {
         val type = signal["type"]?.jsonPrimitive?.content ?: return
-        val session = peers[fromDeviceId] ?: getOrConnectPeer(fromDeviceId)
+        val existing = peers[fromDeviceId]
+        val session = when {
+            existing != null -> existing
+            // An offer is answered passively; never emit a competing offer.
+            type == "offer" -> getOrAcceptPeer(fromDeviceId)
+            // Answer/ICE without a session has nothing to match.
+            else -> return
+        }
 
         when (type) {
             "offer" -> {

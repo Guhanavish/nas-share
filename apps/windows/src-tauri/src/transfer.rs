@@ -162,14 +162,15 @@ impl TransferManager {
         }
         let (part_path, meta_path) = Self::get_temp_paths(destination, transfer_id);
 
+        // Lock order is transfers -> destinations everywhere; the reverse
+        // order here would deadlock against write_chunk.
+        let mut transfers = self.transfers.lock().unwrap();
         let mut dests = self.active_destinations.lock().unwrap();
         if let Some(existing_tid) = dests.get(destination) {
             if existing_tid != transfer_id {
                 return Err(TransferError::DestinationLocked);
             }
         }
-
-        let mut transfers = self.transfers.lock().unwrap();
 
         // 1. Check if meta file exists on disk
         if meta_path.exists() {
@@ -325,8 +326,18 @@ impl TransferManager {
                 let calculated = Self::calculate_sha256(&part_path)?;
                 if !calculated.eq_ignore_ascii_case(expected_hash) {
                     // Preserve original destination! Do not overwrite destination.
+                    // Drop the corrupt part and release the locks so the
+                    // uploader can retry instead of being wedged forever.
+                    let expected = expected_hash.clone();
+                    let destination = meta.destination.clone();
+                    let _ = fs::remove_file(&part_path);
+                    let _ = fs::remove_file(&meta_path);
+                    transfers.remove(transfer_id);
+                    if let Ok(mut dests) = self.active_destinations.lock() {
+                        dests.remove(&destination);
+                    }
                     return Err(TransferError::ChecksumMismatch {
-                        expected: expected_hash.clone(),
+                        expected,
                         calculated,
                     });
                 }
@@ -742,6 +753,26 @@ mod tests {
             .init_or_resume("abc123", &destination, "dev-1", 5, None)
             .unwrap();
         assert_eq!(Path::new(&resumed.destination), destination);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn test_checksum_mismatch_releases_destination_for_retry() {
+        let dir = std::env::temp_dir().join(format!("nasend_chk_{}", uuid::Uuid::new_v4()));
+        fs::create_dir_all(&dir).unwrap();
+        let destination = dir.join("note.txt");
+        let manager = TransferManager::new();
+
+        manager
+            .init_or_resume("tx1", &destination, "dev-1", 4, Some("00".repeat(32)))
+            .unwrap();
+        let err = manager.write_chunk("tx1", 0, b"abcd", "dev-1").unwrap_err();
+        assert!(matches!(err, TransferError::ChecksumMismatch { .. }));
+
+        // The failed transfer must not wedge the destination forever.
+        manager
+            .init_or_resume("tx2", &destination, "dev-1", 4, None)
+            .unwrap();
         let _ = fs::remove_dir_all(&dir);
     }
 }

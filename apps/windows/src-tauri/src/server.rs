@@ -768,9 +768,17 @@ async fn handle_list(
         ));
     }
 
+    const MAX_LIST: usize = 5000;
     let mut entries = Vec::new();
     if let Ok(read_dir) = fs::read_dir(&target) {
         for entry in read_dir.flatten() {
+            if entries.len() >= MAX_LIST {
+                break;
+            }
+            let name = entry.file_name().to_string_lossy().to_string();
+            if is_internal_file(&name) {
+                continue;
+            }
             let meta = match entry.metadata() {
                 Ok(m) => m,
                 Err(_) => continue,
@@ -785,7 +793,7 @@ async fn handle_list(
                 .unwrap_or(0);
 
             entries.push(FileEntryJson {
-                name: entry.file_name().to_string_lossy().to_string(),
+                name,
                 entry_type: if is_dir {
                     "dir".to_string()
                 } else {
@@ -1254,12 +1262,18 @@ async fn handle_sync_manifest(
         if IGNORED_FILES.iter().any(|f| f.eq_ignore_ascii_case(name)) {
             return true;
         }
-        name.ends_with(".tmp") || name.ends_with(".part")
+        is_internal_file(name)
     }
 
-    fn scan_dir(prefix: &str, dir: &Path, entries: &mut Vec<SyncManifestItem>) {
+    // Bounded so a huge tree cannot exhaust memory or blow the response size.
+    const MAX_MANIFEST_ENTRIES: usize = 20_000;
+
+    fn scan_dir(prefix: &str, dir: &Path, entries: &mut Vec<SyncManifestItem>, failed: &mut bool) {
         if let Ok(read_dir) = fs::read_dir(dir) {
             for entry in read_dir.flatten() {
+                if entries.len() >= MAX_MANIFEST_ENTRIES {
+                    return;
+                }
                 let path = entry.path();
                 let file_name = entry.file_name().to_string_lossy().to_string();
 
@@ -1272,7 +1286,7 @@ async fn handle_sync_manifest(
                     } else {
                         format!("{}/{}", prefix, file_name)
                     };
-                    scan_dir(&rel_path, &path, entries);
+                    scan_dir(&rel_path, &path, entries, failed);
                 } else if path.is_file() {
                     if is_ignored_file(&file_name) {
                         continue;
@@ -1291,13 +1305,16 @@ async fn handle_sync_manifest(
                             .map(|d| d.as_millis() as i64)
                             .unwrap_or(0);
 
-                        if let Ok(hash) = calculate_sha256(&path) {
-                            entries.push(SyncManifestItem {
+                        // Never omit a file: absence from the manifest is
+                        // treated as a deletion by the sync client.
+                        match calculate_sha256(&path) {
+                            Ok(hash) => entries.push(SyncManifestItem {
                                 path: rel_path,
                                 size,
                                 mtime,
                                 sha256: hash,
-                            });
+                            }),
+                            Err(_) => *failed = true,
                         }
                     }
                 }
@@ -1305,14 +1322,37 @@ async fn handle_sync_manifest(
         }
     }
 
+    let mut failed = false;
     for (pfx, dir) in target_dirs {
-        scan_dir(&pfx, &dir, &mut entries);
+        scan_dir(&pfx, &dir, &mut entries, &mut failed);
+    }
+    if failed {
+        // An incomplete manifest could make the peer delete files.
+        return Err((
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({
+                "ok": false,
+                "code": "BUSY",
+                "message": "Could not read every file in the manifest"
+            })),
+        ));
     }
 
     Ok(Json(serde_json::json!({
         "ok": true,
         "entries": entries
     })))
+}
+
+/// Partial, rollback and temp files are implementation detail, never content.
+fn is_internal_file(name: &str) -> bool {
+    let lower = name.to_ascii_lowercase();
+    lower.ends_with(".tmp")
+        || lower.ends_with(".part")
+        || lower.ends_with(".part-upload")
+        || lower.ends_with(".pool-part")
+        || lower.ends_with(".pool-bak")
+        || lower.contains(".bak-")
 }
 
 fn calculate_sha256(path: &Path) -> Result<String, std::io::Error> {

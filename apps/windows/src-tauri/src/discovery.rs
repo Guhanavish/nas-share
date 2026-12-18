@@ -11,6 +11,9 @@ pub struct DiscoveredDevice {
     pub address: String,
     pub connection_type: String,
     pub signal_strength: Option<i32>,
+    /// mDNS service fullname, used to remove exactly the service that left.
+    #[serde(default, skip_serializing)]
+    pub service_fullname: String,
 }
 
 #[derive(Clone)]
@@ -125,6 +128,7 @@ impl MdnsDiscovery {
                                 address,
                                 connection_type: "lan".to_string(),
                                 signal_strength: Some(100),
+                                service_fullname: info.get_fullname().to_string(),
                             };
 
                             if let Ok(mut map) = discovered.lock() {
@@ -133,8 +137,10 @@ impl MdnsDiscovery {
                         }
                     }
                     ServiceEvent::ServiceRemoved(_, fullname) => {
+                        // Match the exact service: a stale entry must vanish
+                        // instead of being shown as online.
                         if let Ok(mut map) = discovered.lock() {
-                            map.retain(|_, v| !fullname.contains(&v.device_name));
+                            map.retain(|_, v| v.service_fullname != fullname);
                         }
                     }
                     _ => {}

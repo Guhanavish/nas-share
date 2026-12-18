@@ -333,13 +333,62 @@ describe("Signaling & Presence Unit Tests", () => {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         caller_device_id: callerId,
+        caller_pubkey: caller.pubkeyHex,
         device_ids: [targetAuthId], // only authorized was forwarded
+        authorization_grants: { [targetAuthId]: grant },
       }),
     }));
 
     const statusData = await statusResp.json() as any;
     expect(statusData.devices.length).toBe(1);
     expect(statusData.devices[0].device_id).toBe(targetAuthId);
+  });
+
+  it("Rejects a grant whose target_pubkey is not the target's real key", async () => {
+    const caller = await generateEd25519Key();
+    const callerId = "caller-forged-grant";
+    const target = await generateEd25519Key();
+    const targetId = "target-real-key";
+    const attacker = await generateEd25519Key();
+
+    const expiresAt = Date.now() + 600_000;
+    const grantCanonical = `nasend-auth-grant-v1:${targetId}:${callerId}:${caller.pubkeyHex.toLowerCase()}:${expiresAt}`;
+    // Signed by the attacker over a grant that names the attacker's own key
+    // as the target key.
+    const grantSig = await signMessage(attacker.keyPair, grantCanonical);
+    const forgedGrant: AuthorizationGrant = {
+      target_device_id: targetId,
+      caller_device_id: callerId,
+      target_pubkey: attacker.pubkeyHex,
+      expires_at: expiresAt,
+      signature: grantSig,
+    };
+
+    const targetShardState = new MockDurableObjectState();
+    const targetPresence = new Presence(targetShardState as any, {});
+    const targetWs = new MockWebSocket();
+    targetWs.serializeAttachment({
+      stage: "authenticated",
+      deviceId: targetId,
+      deviceName: "Real Target",
+      pubkey: target.pubkeyHex,
+      lastPing: Date.now(),
+    });
+    targetShardState.sockets.push(targetWs);
+
+    const statusResp = await targetPresence.fetch(new Request("https://presence/status", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        caller_device_id: callerId,
+        caller_pubkey: caller.pubkeyHex,
+        device_ids: [targetId],
+        authorization_grants: { [targetId]: forgedGrant },
+      }),
+    }));
+
+    const statusData = await statusResp.json() as any;
+    expect(statusData.devices.length).toBe(0);
   });
 
   it("Enforces revocation: revoked caller cannot query presence or send signals to target", async () => {
@@ -352,6 +401,9 @@ describe("Signaling & Presence Unit Tests", () => {
     const now = Date.now();
     const state = new MockDurableObjectState();
     const presence = new Presence(state as any, {});
+
+    // The revoker connected before revoking, so its key is pinned on its shard.
+    await state.storage.put(`pinned_pubkey:${targetId}`, target.pubkeyHex.toLowerCase());
 
     // 1. Target revokes caller
     const revokeCanonical = `nasend-presence-revoke-v1:${targetId}:${callerId}:${now}`;
